@@ -7,6 +7,10 @@ uniform float gore : hint_range(0.0, 1.0) = 0.35;
 uniform vec4 chips[8];   // rest position and size of each bullet mark
 instance uniform vec4 jaw = vec4(0.0); instance uniform vec4 head_x = vec4(1.0, 0.0, 0.0, 0.0); instance uniform vec4 head_y = vec4(0.0, 1.0, 0.0, 0.0); instance uniform vec4 head_z = vec4(0.0, 0.0, 1.0, 0.0);
 #include "res://shaders/jaw.gdshaderinc"
+#ifdef SEVER
+#include "res://shaders/sever.gdshaderinc"
+varying flat float v_limb;
+#endif
 #ifdef CRACK   // face.gd makes this version for a demon whose skull is broken; the others keep the cheaper one
 uniform vec4 holes[8];   // rest position and radius
 uniform vec3 inward[8];  // which way is into the skull there
@@ -17,8 +21,15 @@ varying mat3 v_turn;
 float h3(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float vn(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(h3(i), h3(i + vec3(1, 0, 0)), f.x), mix(h3(i + vec3(0, 1, 0)), h3(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(h3(i + vec3(0, 0, 1)), h3(i + vec3(1, 0, 1)), f.x), mix(h3(i + vec3(0, 1, 1)), h3(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
 float fbm(vec3 p) { return 0.5 * vn(p) + 0.25 * vn(p * 2.03 + 7.0) + 0.125 * vn(p * 4.1 + 3.0) + 0.0625 * vn(p * 8.3); }
-void vertex() { if (CUSTOM0.w > 0.5) { jaw_move(VERTEX, NORMAL, TANGENT, CUSTOM0.xyz, 1.0, 0.0, jaw, head_x, head_y, head_z); } v_o = CUSTOM0.xyz; v_b = COLOR.rg; vec3 a = CUSTOM1.xyz, t = normalize(TANGENT + vec3(1e-7)), n = normalize(NORMAL + vec3(1e-7)), r = normalize(CUSTOM2.xyz + vec3(1e-7)); v_turn = mat3(MODELVIEW_MATRIX) * mat3(t, cross(n, t), n) * transpose(mat3(a, cross(r, a), r)); }   // rest space to view space, from how the skeleton turned this point
+void vertex() {
+#ifdef SEVER
+	v_limb = UV.y;
+#endif
+ if (CUSTOM0.w > 0.5) { jaw_move(VERTEX, NORMAL, TANGENT, CUSTOM0.xyz, 1.0, 0.0, jaw, head_x, head_y, head_z); } v_o = CUSTOM0.xyz; v_b = COLOR.rg; vec3 a = CUSTOM1.xyz, t = normalize(TANGENT + vec3(1e-7)), n = normalize(NORMAL + vec3(1e-7)), r = normalize(CUSTOM2.xyz + vec3(1e-7)); v_turn = mat3(MODELVIEW_MATRIX) * mat3(t, cross(n, t), n) * transpose(mat3(a, cross(r, a), r)); }   // rest space to view space, from how the skeleton turned this point
 void fragment() {
+#ifdef SEVER
+	if (severed(v_o, v_limb, (fbm(v_o * 300.0) - 0.45) * 0.02 - 0.012) < 0.0) { discard; }   // the bone sticks out a little
+#endif
 	float big = fbm(v_o * 38.0), fine = fbm(v_o * vec3(260.0, 120.0, 260.0)), cav = smoothstep(0.2, 0.95, v_b.x), fw = length(fwidth(v_o));
 	float lod = 1.0 - smoothstep(0.00035, 0.0011, fw);
 	vec3 alb = mix(pale, warm, clamp(smoothstep(0.3, 0.72, big) * 0.6 + (fine - 0.45) * 0.45, 0.0, 1.0));

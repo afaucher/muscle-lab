@@ -17,6 +17,20 @@ const COL_Z := [4.9, -0.3, -5.5, -10.7, -15.9]
 const COL := 0.82
 const BLOCK := AABB(Vector3(-7.2, 0, -12.6), Vector3(3.5, 4.2, 5.4))   # the walled-off corner on the left, with the first shutter
 
+## Four halls make the ring. Same columns, other things standing about, other light.
+var variant := 0
+const NAMES := ["Loading hall", "Pump hall", "Cold store", "Boiler hall"]
+const TINT := [[Color(1.0, 0.89, 0.77), Color(0.72, 0.90, 1.0), Color(0.050, 0.060, 0.065)], [Color(0.93, 1.0, 0.78), Color(0.70, 1.0, 0.72), Color(0.044, 0.064, 0.050)], [Color(0.80, 0.90, 1.0), Color(0.55, 0.75, 1.0), Color(0.040, 0.055, 0.078)], [Color(1.0, 0.78, 0.55), Color(1.0, 0.74, 0.44), Color(0.074, 0.055, 0.040)]]
+const EXIT := Vector3(7.2, 0, -13.4)      # the door to the next hall, in the right-hand wall
+const ENTRY := Vector3(0, 0, 8.0)         # the door you come in by
+const CRATES := [
+	[],
+	[[Vector3(1.45, 0, -5.0), 0.2, Vector3(1.2, 1.15, 1.15)], [Vector3(1.5, 1.165, -5.05), -0.2, Vector3(0.85, 0.8, 0.8)], [Vector3(-2.1, 0, -2.7), 0.3, Vector3(1.0, 0.9, 0.95)], [Vector3(-6.2, 0, -2.2), 0.1, Vector3(1.1, 1.1, 1.1)], [Vector3(5.7, 0, -8.6), 0.2, Vector3(1.2, 1.2, 1.1)], [Vector3(-0.6, 0, -13.6), 0.4, Vector3(1.2, 1.15, 1.2)], [Vector3(-0.65, 1.165, -13.6), 0.1, Vector3(0.9, 0.85, 0.9)]],
+	[[Vector3(-0.9, 0, -6.6), -0.1, Vector3(1.3, 1.2, 1.2)], [Vector3(-0.95, 1.215, -6.6), 0.15, Vector3(1.0, 0.9, 0.95)], [Vector3(1.9, 0, -1.9), 0.25, Vector3(0.9, 0.85, 0.9)], [Vector3(2.0, 0, -9.0), -0.3, Vector3(1.2, 1.1, 1.1)], [Vector3(2.05, 1.115, -9.0), -0.1, Vector3(0.9, 0.85, 0.85)], [Vector3(-6.3, 0, -4.4), 0.0, Vector3(1.0, 1.0, 1.0)], [Vector3(5.9, 0, -2.5), 0.3, Vector3(1.1, 1.0, 1.1)]],
+	[[Vector3(0.9, 0, -3.9), 0.1, Vector3(1.1, 1.1, 1.1)], [Vector3(0.95, 1.115, -3.9), 0.3, Vector3(0.8, 0.8, 0.8)], [Vector3(-1.9, 0, -8.4), -0.2, Vector3(1.2, 1.15, 1.2)], [Vector3(-1.9, 1.165, -8.4), 0.0, Vector3(0.9, 0.85, 0.9)], [Vector3(5.6, 0, -6.4), 0.2, Vector3(1.2, 1.2, 1.2)], [Vector3(-5.6, 0, -1.2), 0.5, Vector3(1.0, 0.95, 1.0)]]]
+const DRUMS := [[], [Vector3(-0.2, 0, -8.0), Vector3(-0.75, 0, -8.35), Vector3(5.0, 0, -3.2), Vector3(5.6, 0, -3.5), Vector3(-4.6, 0, -4.6), Vector3(2.6, 0, -8.6)], [Vector3(-4.5, 0, -1.9), Vector3(-5.1, 0, -2.2), Vector3(4.9, 0, -7.4), Vector3(0.4, 0, -11.6)], [Vector3(-3.9, 0, -3.5), Vector3(-4.4, 0, -4.0), Vector3(2.7, 0, -7.4), Vector3(2.3, 0, -7.9), Vector3(5.2, 0, -10.0), Vector3(-0.3, 0, -12.0)]]
+const BARRIERS := [[], [[Vector3(3.0, 0, -11.9), 1.2], [Vector3(-2.6, 0, -11.4), 0.1]], [[Vector3(-1.4, 0, -3.3), 0.08], [Vector3(4.6, 0, -10.4), 0.2]], [[Vector3(-1.6, 0, -4.9), -0.12], [Vector3(1.0, 0, -9.6), 0.1]]]
+
 var env: Environment
 var solids: Array[Dictionary] = []
 var _tubes := []   # {light, base, group}
@@ -24,7 +38,7 @@ var _glow := {}    # emissive materials, by group
 var _red := []; var _ground: ShaderMaterial; var _beacon: SpotLight3D; var _lamp_dir: PackedVector4Array; var _probe: ReflectionProbe; var _smoke: MultiMeshInstance3D; var _rain: MultiMeshInstance3D; var _second: Array[Light3D] = []; var _t := 0.0
 
 func _ready() -> void:
-	var k := DockKit.new(); k.rng.seed = 20
+	var k := DockKit.new(); k.rng.seed = 20 + variant * 7
 	_shell(k); _columns(k); _overhead(k); _things(k); _lamps(k)
 	var mats := {}
 	for m in ["concrete", "ground", "metal", "wood"]: var s := ShaderMaterial.new(); s.shader = load("res://world/%s.gdshader" % m); s.set_shader_parameter("tex", DockKit.noise()); mats[m] = s
@@ -66,13 +80,14 @@ func _shell(k: DockKit) -> void:
 	_slab(k, Vector3(p.x - t, 0, p.z), Vector3(p.x, e.y, e.z), 2.0)   # left wall
 	# right wall with two door openings
 	var z := e.z
-	for d in [-7.6, -13.4]: _slab(k, Vector3(e.x, 0, d + 0.57), Vector3(e.x + t, e.y, z), 2.0); _slab(k, Vector3(e.x, 2.19, d - 0.57), Vector3(e.x + t, e.y, d + 0.57), 3.0); DockProps.door(k, DockKit.at(Vector3(e.x + 0.1, 0, d), -PI * 0.5), 1.25 if d > -10.0 else 0.0); z = d - 0.57
+	for d in [-7.6, -13.4]: _slab(k, Vector3(e.x, 0, d + 0.57), Vector3(e.x + t, e.y, z), 2.0); _slab(k, Vector3(e.x, 2.19, d - 0.57), Vector3(e.x + t, e.y, d + 0.57), 3.0); DockProps.door(k, DockKit.at(Vector3(e.x + 0.1, 0, d), -PI * 0.5), 1.25 if d > -10.0 else 1.75); z = d - 0.57
 	_slab(k, Vector3(e.x, 0, p.z), Vector3(e.x + t, e.y, z), 2.0); _slab(k, Vector3(e.x + 1.8, 0, -9.5), Vector3(e.x + 2.0, e.y, -6.0), 2.0)   # and a passage behind
 	# far wall with a wide half open shutter and light behind it
 	_slab(k, Vector3(p.x, 0, p.z - t), Vector3(-1.6, e.y, p.z), 2.0); _slab(k, Vector3(2.4, 0, p.z - t), Vector3(e.x, e.y, p.z), 2.0); _slab(k, Vector3(-1.6, 3.2, p.z - t), Vector3(2.4, e.y, p.z), 3.0)
 	DockProps.shutter(k, DockKit.at(Vector3(0.4, 0, p.z - 0.1)), 4.0, 3.2, 1.9); solid(DockKit.at(Vector3(0.4, 2.55, p.z - 0.1)), Vector3(4.0, 1.3, 0.08), "metal")
 	k.box("concrete", DockKit.at(Vector3(0.4, 2.0, p.z - 5.0)), Vector3(14, 6, 0.2), 0.0, Color.WHITE, 0.0)
-	_slab(k, Vector3(p.x, 0, e.z), Vector3(e.x, e.y, e.z + t), 2.0)
+	_slab(k, Vector3(p.x, 0, e.z), Vector3(-0.57, e.y, e.z + t), 2.0); _slab(k, Vector3(0.57, 0, e.z), Vector3(e.x, e.y, e.z + t), 2.0); _slab(k, Vector3(-0.57, 2.19, e.z), Vector3(0.57, e.y, e.z + t), 3.0); DockProps.door(k, DockKit.at(Vector3(0, 0, e.z + 0.1), PI), 0.0); solid(DockKit.at(Vector3(0, 1.1, e.z + 0.1)), Vector3(1.14, 2.2, 0.2), "metal")
+	k.box("metal", DockKit.at(Vector3(e.x + 1.5, 1.2, -13.4)), Vector3(0.05, 2.6, 2.4), 0.0, Color(0.004, 0.004, 0.004, 0.0))   # it is dark in the passage to the next hall
 	# the walled-off corner
 	var b := BLOCK; var f := b.end.z; var s0 := -6.75; var s1 := -4.15
 	_slab(k, Vector3(b.position.x, 0, f - 0.3), Vector3(s0, e.y, f), 2.0); _slab(k, Vector3(s1, 0, f - 0.3), Vector3(b.end.x, e.y, f), 2.0); _slab(k, Vector3(s0, 2.75, f - 0.3), Vector3(s1, e.y, f), 3.0)
@@ -114,7 +129,7 @@ func _overhead(k: DockKit) -> void:
 		var pts := PackedVector3Array(); for j in 13: var f := j / 12.0; pts.append(q[0].lerp(q[1], f) - Vector3(0, q[2] * 4.0 * f * (1.0 - f), 0))
 		k.tube("metal", DockKit.at(Vector3.ZERO), pts, 0.011, 6, Color(0.03, 0.03, 0.035, 0.05))
 
-func _things(k: DockKit) -> void:
+func _first_things(k: DockKit) -> void:
 	# crates: {place, turn, size}. The first ones stand in the open and are cover
 	for q in [[Vector3(-1.55, 0, -4.7), 0.12, Vector3(1.25, 1.2, 1.2)], [Vector3(-1.68, 1.215, -4.78), -0.14, Vector3(0.82, 0.8, 0.82)], [Vector3(2.15, 0, -3.1), -0.32, Vector3(1.0, 0.92, 0.9)], [Vector3(-6.2, 0, -5.9), 0.08, Vector3(1.1, 1.05, 1.1)], [Vector3(-6.3, 1.06, -5.95), 0.4, Vector3(0.7, 0.62, 0.7)], [Vector3(-5.1, 0, -6.35), -0.1, Vector3(0.8, 0.75, 0.8)], [Vector3(5.6, 0, -11.6), 0.2, Vector3(1.3, 1.25, 1.2)], [Vector3(-1.9, 0, -13.2), 0.5, Vector3(1.2, 1.15, 1.2)]]:
 		var x := DockKit.at(q[0], q[1]); DockProps.crate(k, x, q[2]); solid(x * DockKit.at(Vector3(0, q[2].y * 0.5, 0)), q[2], "wood", q[0].y == 0.0)
@@ -123,6 +138,15 @@ func _things(k: DockKit) -> void:
 		var x := DockKit.at(q[0], k.rng.randf() * TAU); DockProps.drum(k, x, q[1], q[2]); solid(DockKit.at(q[0] + Vector3(0, 0.44, 0)), Vector3(0.59, 0.88, 0.59), "metal", true, true)
 	var fallen := DockKit.at(Vector3(4.75, 0.295, -6.75), 0.5, PI * 0.5); DockProps.drum(k, fallen, Color(0.05, 0.14, 0.24), 0.55); solid(fallen * DockKit.at(Vector3(0, 0.44, 0)), Vector3(0.59, 0.88, 0.59), "metal", true, true)
 	for q in [[Vector3(0.55, 0, -8.3), 0.10], [Vector3(-1.5, 0, -16.8), -0.2]]: var x := DockKit.at(q[0], q[1]); DockProps.barrier(k, x); solid(x * DockKit.at(Vector3(0, 0.455, 0)), Vector3(1.9, 0.91, 0.4), "stone", true)
+
+func _things(k: DockKit) -> void:
+	if variant > 0:
+		for q in CRATES[variant]:
+			var x := DockKit.at(q[0], q[1]); DockProps.crate(k, x, q[2]); solid(x * DockKit.at(Vector3(0, q[2].y * 0.5, 0)), q[2], "wood", q[0].y == 0.0)
+			if q[0].y > 0.0: covers[-1].size.y = q[0].y + q[2].y
+		for q in DRUMS[variant]: DockProps.drum(k, DockKit.at(q, k.rng.randf() * TAU), [DockProps.BLUE, Color(0.24, 0.07, 0.045), Color(0.1, 0.16, 0.1), Color(0.3, 0.22, 0.05)][k.rng.randi() % 4], k.rng.randf_range(0.36, 0.52)); solid(DockKit.at(q + Vector3(0, 0.44, 0)), Vector3(0.59, 0.88, 0.59), "metal", true, true)
+		for q in BARRIERS[variant]: var x := DockKit.at(q[0], q[1]); DockProps.barrier(k, x); solid(x * DockKit.at(Vector3(0, 0.455, 0)), Vector3(1.9, 0.91, 0.4), "stone", true)
+	else: _first_things(k)
 	DockProps.pallet(k, DockKit.at(Vector3(5.3, 0, -8.8), 0.25)); DockProps.pallet(k, DockKit.at(Vector3(5.33, 0.143, -8.78), 0.33)); DockProps.pallet(k, DockKit.at(Vector3(-5.4, 0, -4.5), 1.4)); DockProps.pallet(k, DockKit.at(Vector3(6.85, 0.62, -1.4), PI * 0.5, 0, 1.33))
 	DockProps.cabinet(k, DockKit.at(Vector3(3.5 - 0.41, 1.55, -5.55), -PI * 0.5), Vector3(0.42, 0.62, 0.17)); DockProps.cabinet(k, DockKit.at(Vector3(7.2, 1.5, -4.9), -PI * 0.5), Vector3(0.7, 1.0, 0.22)); DockProps.cabinet(k, DockKit.at(Vector3(7.2, 1.6, -5.75), -PI * 0.5), Vector3(0.42, 0.5, 0.18), Color(0.4, 0.12, 0.06, 0.3))
 	DockProps.cabinet(k, DockKit.at(Vector3(-3.95, 1.45, -7.2)), Vector3(0.3, 0.42, 0.14), Color(0.42, 0.1, 0.06, 0.3))
@@ -154,7 +178,7 @@ func _lamps(k: DockKit) -> void:
 func _environment() -> void:
 	env = Environment.new(); env.background_mode = Environment.BG_COLOR; env.background_color = Color(0.010, 0.013, 0.016); env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.ambient_light_color = Color(0.58, 0.66, 0.70); env.ambient_light_energy = 0.17
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX; env.tonemap_exposure = 1.15; env.ssao_radius = 0.6; env.ssao_intensity = 2.2; env.glow_enabled = true; env.glow_intensity = 0.45; env.glow_hdr_threshold = 1.4
-	env.fog_enabled = true; env.fog_light_color = Color(0.050, 0.060, 0.065); env.fog_mode = Environment.FOG_MODE_DEPTH; env.fog_depth_begin = 5.0; env.fog_depth_end = 40.0; env.fog_depth_curve = 1.4; env.fog_density = 0.85
+	env.fog_enabled = true; env.fog_light_color = TINT[variant][2]; env.fog_mode = Environment.FOG_MODE_DEPTH; env.fog_depth_begin = 5.0; env.fog_depth_end = 40.0; env.fog_depth_curve = 1.4; env.fog_density = 0.85
 	env.volumetric_fog_density = 0.010; env.volumetric_fog_albedo = Color(0.75, 0.85, 0.9); env.volumetric_fog_length = 26.0; env.volumetric_fog_anisotropy = 0.35; env.volumetric_fog_ambient_inject = 0.3
 	env.ssr_max_steps = 48; env.ssr_fade_in = 0.1; env.ssr_fade_out = 2.0; env.ssr_depth_tolerance = 0.25
 	var we := WorldEnvironment.new(); we.environment = env; add_child(we)
@@ -165,7 +189,7 @@ func _spot(at: Vector3, to: Vector3, col: Color, energy: float, angle: float, re
 
 func _lights() -> void:
 	# 1. warm key over the player's shoulder: the light the demons are read by
-	var key := _spot(Vector3(-1.7, 3.35, 5.4), Vector3(0.35, 0.9, -2.0), Color(1.0, 0.89, 0.77), 5.4, 47, 24, true, 0.7); key.light_size = 0.06; key.light_volumetric_fog_energy = 0.15
+	var key := _spot(Vector3(-1.7, 3.35, 5.4), Vector3(0.35, 0.9, -2.0), TINT[variant][0], 5.4, 47, 24, true, 0.7); key.light_size = 0.06; key.light_volumetric_fog_energy = 0.15
 	# 2. cold light from deep in the hall: rims on the demons, long shadows towards the player
 	var rim := _spot(Vector3(1.6, 3.4, -12.6), Vector3(0.1, 0.7, 0.5), Color(0.62, 0.82, 1.0), 9.0, 40, 24, true, 0.6); rim.light_size = 0.08; rim.light_volumetric_fog_energy = 0.8; _second.append(rim); rim.light_specular = 0.0   # its mirror image in the puddles would blind you
 	# 3. daylight, or something like it, behind the far shutter (no shadow needed: the walls face away from it)
@@ -176,10 +200,10 @@ func _lights() -> void:
 	var edge := _spot(Vector3(-4.6, 3.0, -11.5), Vector3(0.3, 1.1, 1.0), Color(0.55, 0.75, 1.0), 4.5, 48, 24, false, 0.4); edge.light_cull_mask = 1; edge.light_volumetric_fog_energy = 0.0
 	var edge2 := _spot(Vector3(4.6, 3.0, -11.5), Vector3(-0.3, 1.1, 1.0), Color(0.6, 0.8, 1.0), 2.2, 48, 24, false, 0.4); edge2.light_cull_mask = 1; edge2.light_volumetric_fog_energy = 0.0
 	for q in TUBES:   # each tube throws a pool of light down and a little back up at the ceiling
-		var l := _spot(q[0] + Vector3(0, -0.06, 0), Vector3(q[0].x, 0, q[0].z) + (Vector3(0.5, 0, 0.3) if q[2] < -0.2 else Vector3.ZERO), Color(0.72, 0.90, 1.0), q[4], 76, 6.5, false, 0.9); l.light_specular = 0.0; l.light_volumetric_fog_energy = 1.5;   # the floor mirrors the tubes themselves
+		var l := _spot(q[0] + Vector3(0, -0.06, 0), Vector3(q[0].x, 0, q[0].z) + (Vector3(0.5, 0, 0.3) if q[2] < -0.2 else Vector3.ZERO), TINT[variant][1], q[4], 76, 6.5, false, 0.9); l.light_specular = 0.0; l.light_volumetric_fog_energy = 1.5;   # the floor mirrors the tubes themselves
 		_tubes.append({light = l, base = q[4], group = q[3]})
 		if q == TUBES[0]: l.shadow_enabled = true; _second.append(l)   # 3rd and last shadow: the lamp over the middle, so feet touch the floor
-		var o := OmniLight3D.new(); o.position = q[0] + Vector3(0, 0.25, 0); o.light_color = Color(0.72, 0.9, 1.0); o.light_energy = q[4] * 0.16; o.omni_range = 4.5; o.light_specular = 0.0; o.light_volumetric_fog_energy = 0.0; add_child(o); _tubes.append({light = o, base = q[4] * 0.16, group = q[3]})
+		var o := OmniLight3D.new(); o.position = q[0] + Vector3(0, 0.25, 0); o.light_color = TINT[variant][1]; o.light_energy = q[4] * 0.16; o.omni_range = 4.5; o.light_specular = 0.0; o.light_volumetric_fog_energy = 0.0; add_child(o); _tubes.append({light = o, base = q[4] * 0.16, group = q[3]})
 	for q in REDS:
 		var l := OmniLight3D.new(); l.position = q[0] + Basis(Vector3.UP, q[1]) * Vector3(0, 0, 0.32); l.light_color = Color(1.0, 0.09, 0.03); l.light_energy = 1.6; l.omni_range = 3.6; l.omni_attenuation = 1.3; l.light_volumetric_fog_energy = 1.5; add_child(l); _red.append(l)
 	_beacon = _spot(Vector3(6.8, 2.6, -6.6), Vector3(0, 2.0, -6.6), Color(1.0, 0.08, 0.03), 5.0, 26, 9.0, false, 0.8); _beacon.rotation = Vector3(-0.15, 0, 0); _beacon.light_volumetric_fog_energy = 2.0

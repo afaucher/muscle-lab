@@ -30,6 +30,7 @@ func _yes(d: DemonView, board: Blackboard) -> bool:
 			return d.body.crawl_state().doing in ["crawling", "grabbing"] and m.to_floor(f.lost.global_position) < 1.8
 		"wants cover":
 			var c = m.nearest_cover(); if c == null or d.body.walking().lame or d.body.walking().limp != "" or board.get_value("strong_leg", 0.0) < 0.3 or d.body.status().time < m.hide_after: return false
+			if m.nature_name == "cautious" and m.eyed > 0.7 and f.distance(m.target) > 2.5 and f.distance(c) < 3.0: return true       # you have your sights on it
 			return d.lost_flesh() > m.nature.hide and f.distance(c) < 3.5
 		"can move":
 			var spot := Crowd.turn(d, m.others, m.target, m.stand_off())

@@ -35,3 +35,35 @@ k=int(.05*R); y=x.copy(); y[k:]+=.8*x[:-k]; y+=.5*np.convolve(r.normal(0,1,n),np
 n=int(.35*R); t=np.arange(n)/R; x=np.zeros(n)
 for a in (0,.012,.021,.04,.052): i=int(a*R); m=n-i; x[i:]+=r.normal(0,1,m)*np.exp(-t[:m]*r.uniform(200,420))*r.uniform(.6,1)+np.sin(2*np.pi*r.uniform(700,1500)*t[:m])*np.exp(-t[:m]*150)*.7
 save("crack",x+.5*np.sin(2*np.pi*95*t)*np.exp(-t*30))
+
+# ---- guns and what they hit
+def low(x,f):   # gentle low-pass
+    a=1-np.exp(-2*np.pi*f/R); y=np.zeros_like(x); v=0.
+    for i in range(len(x)): v+=a*(x[i]-v); y[i]=v
+    return y
+def gun(seed,secs,crack,body,bodyf,tail,tailf,drop):
+    r=np.random.default_rng(seed); n=int(secs*R); t=np.arange(n)/R; w=r.normal(0,1,n)
+    x=1.3*w*np.exp(-t/crack)                                             # the crack
+    x+=2.2*low(w,900)*np.exp(-t/body)+1.5*np.sin(2*np.pi*np.cumsum(bodyf*(1+drop*np.exp(-t*28)))/R)*np.exp(-t/body)   # the thump
+    x+=2.6*low(r.normal(0,1,n),tailf)*np.exp(-t/tail)*np.minimum(1,t/.02)       # the hall answering
+    for d,g in ((.043,.35),(.071,.28),(.118,.2),(.17,.13)): k=int(d*R); x[k:]+=g*low(x[:-k],2200)
+    return np.tanh(1.6*x/np.abs(x).max()*1.8)
+save("pistol",gun(1,.9,.006,.045,92,.22,700,1.6)); save("rifle",gun(2,.45,.005,.03,120,.10,900,1.4),.75); save("shotgun",gun(3,1.3,.012,.09,62,.33,520,1.8),.92); save("explosive",gun(4,1.2,.007,.07,70,.3,560,2.0),.9)
+x=gun(5,2.2,.03,.30,38,.75,260,2.4); save("blast",x,.95)
+r=np.random.default_rng(12)
+def ping(fs,secs,dec,noise=.3):
+    n=int(secs*R); t=np.arange(n)/R; x=noise*r.normal(0,1,n)*np.exp(-t*220)
+    for f in fs: x+=r.uniform(.4,1)*np.sin(2*np.pi*f*t+r.uniform(0,6))*np.exp(-t*dec*(f/1500)**.5)
+    return x
+save("dry",np.concatenate([ping((3100,5200),.05,240),.7*ping((2300,4100),.07,260)]),.5)                    # the hammer falls on nothing
+save("clack",np.concatenate([ping((900,2100,3300),.09,90,.8),.8*ping((700,1700,2900),.12,80,.8)]),.6)        # magazine or bolt
+for i in range(3): save(f"metal{i}",ping((620+130*i,1480+90*i,2310,3720+210*i),.5,16,.8),.6)
+for i in range(2): n=int(.5*R); t=np.arange(n)/R; f=np.interp(t,[0,.5],[3400-600*i,1300]); save(f"ricochet{i}",(np.sin(2*np.pi*np.cumsum(f*(1+.012*np.sin(t*150)))/R)+.25*r.normal(0,1,n))*np.exp(-t*7),.4)
+for i in range(3): n=int(.25*R); t=np.arange(n)/R; save(f"stone{i}",low(r.normal(0,1,n),2600+500*i)*np.exp(-t*34)+.5*np.sin(2*np.pi*(150+20*i)*t)*np.exp(-t*50),.6)
+for i in range(2): n=int(.3*R); t=np.arange(n)/R; save(f"wood{i}",low(r.normal(0,1,n),1800)*np.exp(-t*60)*1.4+np.sin(2*np.pi*(310+60*i)*t)*np.exp(-t*38)+.5*np.sin(2*np.pi*(720+90*i)*t)*np.exp(-t*55),.6)
+for i in range(2):
+    n=int(.7*R); x=np.zeros(n)
+    for k in range(26): a=int(abs(r.normal(0,.12))*R); m=n-a; t=np.arange(m)/R; x[a:]+=r.uniform(.2,1)*np.sin(2*np.pi*r.uniform(2600,7500)*t)*np.exp(-t*r.uniform(18,70))
+    x[:int(.03*R)]+=2*r.normal(0,1,int(.03*R)); save(f"glass{i}",x,.55)
+for i in range(3): n=int(.22*R); t=np.arange(n)/R; save(f"flesh{i}",low(r.normal(0,1,n),700+180*i)*np.exp(-t*30)*2+.8*np.sin(2*np.pi*(85+10*i)*t)*np.exp(-t*34)+.25*r.normal(0,1,n)*np.exp(-t*120)*(np.sin(2*np.pi*38*t)>0),.7)
+save("thud",low(r.normal(0,1,int(.3*R)),220)*np.exp(-np.arange(int(.3*R))/R*18),.8)

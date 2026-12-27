@@ -26,13 +26,13 @@ void Touch::push(const mjModel *m, mjData *d) {
 	if (caps.empty()) return; hardest = wall = 0; double zero[3] = {0, 0, 0};
 	for (Cap &c : caps) { Eigen::Map<const Eigen::Matrix<double, 3, 3, Eigen::RowMajor>> R(d->xmat + 9 * c.body); Eigen::Map<const V3> x(d->xpos + 3 * c.body); c.A = x + R * c.a; c.B = x + R * c.b; }
 	if (self) { int N = trunkToo ? pairs.size() : trunkFrom; for (int i = 0; i < N; i++) {
-		Cap &p = caps[pairs[i].first], &q = caps[pairs[i].second]; V3 a, b; nearest(p.A, p.B, q.A, q.B, a, b); V3 g = a - b; double l = g.norm(), pen = p.r + q.r - l; if (pen <= 0 || l < 1e-6) continue;
+		Cap &p = caps[pairs[i].first], &q = caps[pairs[i].second]; if (p.r < 0 || q.r < 0) continue; V3 a, b; nearest(p.A, p.B, q.A, q.B, a, b); V3 g = a - b; double l = g.norm(), pen = p.r + q.r - l; if (pen <= 0 || l < 1e-6) continue;
 		V3 nrm = g / l, at = .5 * (a + b), v = velAt(m, d, p.body, at) - velAt(m, d, q.body, at); double k = min(p.stiff, q.stiff), f = cl(k * pen - 45 * v.dot(nrm), 0, 400); V3 F = f * nrm, G = -F; hardest = max(hardest, f);
 		mj_applyFT(m, d, F.data(), zero, at.data(), p.body, d->qfrc_applied); mj_applyFT(m, d, G.data(), zero, at.data(), q.body, d->qfrc_applied);
 	} }
 	V3 mid = caps[0].A; for (const Solid &s : solids) {
 		if ((V3(s.at[0], s.at[1], 0) - V3(mid[0], mid[1], 0)).norm() > 2.2 + hypot(s.half[0], s.half[1])) continue;
-		for (Cap &c : caps) for (int e = 0; e < 3; e++) {
+		for (Cap &c : caps) if (c.r > 0) for (int e = 0; e < 3; e++) {
 			V3 p = c.A + (c.B - c.A) * (.5 * e), q = s.R.transpose() * (p - s.at), n, h = s.half; double gap;
 			if (s.round) { double rr = hypot(q[0], q[1]); V3 o(rr - h[0], abs(q[2]) - h[2], 0); if (o[0] > c.r || o[1] > c.r) continue; V3 rad = rr > 1e-6 ? V3(q[0] / rr, q[1] / rr, 0) : V3(1, 0, 0), ax(0, 0, q[2] < 0 ? -1 : 1);
 				if (o[0] > 0 && o[1] > 0) { gap = hypot(o[0], o[1]); n = (rad * o[0] + ax * o[1]) / gap; } else if (o[0] > o[1]) { gap = o[0]; n = rad; } else { gap = o[1]; n = ax; } }

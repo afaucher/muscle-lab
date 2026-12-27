@@ -14,12 +14,30 @@ var eyes: DemonEyes
 var face: DemonFace
 var voice := AudioStreamPlayer3D.new(); var throat := 1.0; static var sounds := {}
 const VOICES := {scream = 4, growl = 4, pain = 3, bite = 1, crack = 1}
-## Make a noise: scream, growl, pain, bite, crack. A dead one keeps quiet.
+## Recorded voices, if there are any in voices/: moan, rasp and hiss, each at a few speeds. They stay on this PC (see .gitignore).
+static var recorded := {}
+static func _record() -> void:
+	if recorded.size(): return
+	recorded = {moan = [], rasp = [], hiss = []}; var dir := ProjectSettings.globalize_path("res://voices")
+	if DirAccess.dir_exists_absolute(dir):
+		for f in DirAccess.get_files_at(dir):
+			var k := f.left(4); if f.ends_with(".wav") and recorded.has(k): recorded[k].append(AudioStreamWAV.load_from_file(dir + "/" + f))
+var _last_voice: AudioStream
+## Make a noise: scream, growl, pain, bite, crack. A dead one keeps quiet. Which recording, its pitch, speed and loudness change every time; each demon has its own throat.
 func say(what: String) -> void:
 	if dead and what != "crack": return
 	if what == "pain" and voice.playing: return
-	var f := "res://sound/%s%s.wav" % [what, str(randi() % VOICES[what]) if VOICES[what] > 1 else ""]; if not sounds.has(f): sounds[f] = load(f)
-	voice.stream = sounds[f]; voice.pitch_scale = throat * randf_range(0.94, 1.06); voice.play()
+	_record(); var near := fighter.distance(mind.target) if fighter and mind else 5.0; var from: Array = []
+	if what == "growl": from = recorded.moan if near > 3.0 or randf() < 0.3 else recorded.rasp + recorded.hiss
+	elif what == "pain" and randf() < 0.45: from = recorded.rasp
+	var pick: AudioStream = null
+	if from.size():
+		pick = from.pick_random()
+		if pick == _last_voice: pick = from.pick_random()
+	else:
+		var f := "res://sound/%s%s.wav" % [what, str(randi() % VOICES[what]) if VOICES[what] > 1 else ""]; if not sounds.has(f): sounds[f] = load(f)
+		pick = sounds[f]
+	_last_voice = pick; voice.stream = pick; voice.pitch_scale = throat * randf_range(0.88, 1.13); voice.volume_db = -6.0 + randf_range(-2.0, 1.5) + (2.0 if what == "scream" else 0.0); voice.play(); if from.size(): face.snarl(1.0)
 	if what == "scream": face.scream(1.3)
 var fighter: Fighter
 var mind: Mind
@@ -57,6 +75,7 @@ func setup() -> bool:
 		var o := PackedInt32Array(); var n := PackedInt32Array()
 		for i in parts.size(): (o if parts[i].x >= 0.03 else n).append(i)
 		shared = {skin = skin, hurt = h, merged = ms, bone = load("res://shaders/bone.gdshader"), outer = _mesh(DemonFace.fit(body.merged_mesh(o), o, parts), 3), inner = _mesh(DemonFace.fit(body.merged_mesh(n), n, parts), 3), bones = _mesh(DemonFace.fit_bones(body.merged_bones()), 3), part = {}}
+	hurt_mat = shared.hurt
 	for i in bl.size(): skel.add_bone(bl[i].n); if bl[i].n == "head": head_bone = i
 	state = ImageTexture.create_from_image(Image.create_from_data(parts.size(), 2, false, Image.FORMAT_RGBAF, body.state_bytes(false))); var mm := ShaderMaterial.new(); mm.shader = shared.merged; mm.set_shader_parameter("state", state); var bm := ShaderMaterial.new(); bm.shader = shared.bone
 	for q in [[outer, shared.outer, mm], [inner, shared.inner, mm], [bone, shared.bones, bm]]: q[0].mesh = q[1]; q[0].material_override = q[2]; _hang(q[0])
@@ -68,7 +87,7 @@ func _open(i: int) -> MeshInstance3D:   # give a part its own mesh
 	if not own.has(i):
 		if not shared.part.has(i):
 			var fl := Mesh.ARRAY_CUSTOM_RGBA_FLOAT; var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, DemonFace.fit(body.part_mesh(i), [i], parts), [], {}, fl << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT | fl << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT | fl << Mesh.ARRAY_FORMAT_CUSTOM2_SHIFT); shared.part[i] = m
-		var o := MeshInstance3D.new(); o.mesh = shared.part[i]; o.material_override = shared.hurt; _hang(o); o.visible = parts[i].L >= layer; own[i] = o; body.set_instance(i, o.get_instance())
+		var o := MeshInstance3D.new(); o.mesh = shared.part[i]; o.material_override = hurt_mat; _hang(o); o.visible = parts[i].L >= layer; own[i] = o; body.set_instance(i, o.get_instance())
 	inner.visible = true; return own[i]
 
 func chip(at: Vector3, size: float) -> void:
@@ -117,7 +136,7 @@ func tear(hit: Dictionary, radius: float) -> float:
 	var i: int = hit.part; _open(i); wounded[i] = true; flinch(i); return body.wound(i, hit.rest, hit.s, radius)
 
 ## How much a limb bone takes before it breaks. The trunk's bones only chip: there is always another rib. The skull is DemonFace's business.
-const TOUGH := {femur = 1.0, tibia = 0.8, humerus = 0.75, ulna = 0.6, radius = 0.6}
+const TOUGH := {neck = 0.6, femur = 1.0, tibia = 0.8, humerus = 0.75, ulna = 0.6, radius = 0.6}
 var harm := {}; var broken := {}
 
 ## A bullet reached a bone. True if it breaks here: then its muscles pull on a loose end and the limb is nearly useless.
@@ -126,14 +145,79 @@ func hit_bone(h: Dictionary, dir: Vector3, much: float) -> bool:
 	if not TOUGH.has(kind) or broken.has(n): return false
 	harm[n] = harm.get(n, 0.0) + much
 	if harm[n] < TOUGH[kind]: return false
-	broken[n] = true; var X := body.bone_pose(h.bone) * body.bind(h.bone); face.gap(h.rest, 0.017 if kind == "femur" else 0.014, X.basis.inverse() * dir); body.break_bone(h.bone, 0.12); face.hurt(1.0); say("crack"); return true
+	var X := body.bone_pose(h.bone) * body.bind(h.bone); broken[n] = {bone = h.bone, at = h.rest}; face.hurt(1.0); say("crack")
+	if kind == "neck": face.brain_gone.emit()
+	else: face.gap(h.rest, 0.017 if kind == "femur" else 0.014, X.basis.inverse() * dir); body.break_bone(h.bone, 0.12)
+	return true
+
+## A limb comes off where its bone is broken and most of the flesh passing that spot is torn. Returns the loose piece, or null.
+const TORN_OFF := 0.7
+var cuts := []   # {limb, at, dir}
+func come_apart(dir: Vector3, force: float) -> RigidBody3D:
+	for n in broken:
+		var b: Dictionary = broken[n]; if b.has("off") or cuts.size() >= 4: continue
+		var l := body.level(b.bone, b.at); if l.limb == 0 or l.torn < TORN_OFF: continue
+		if cuts.any(func(c): return c.limb == l.limb and (b.at - c.at).dot(c.dir) > 0.0): b.off = true; continue     # that bit is gone already
+		b.off = true; return _off(b.bone, b.at, l, dir, force)
+	return null
+
+const FOLLOW := ["wound", "wound_2", "wound_3", "wound_age", "tear", "seized", "jaw", "head_x", "head_y", "head_z"]
+func _off(which: int, at: Vector3, l: Dictionary, dir: Vector3, force: float) -> RigidBody3D:
+	if l.limb < 3 and fighter.weapon != "bare" and body.arm_state().weapon_side == l.limb - 1: fighter.let_go()
+	cuts.append({limb = l.limb, at = at, dir = l.dir}); body.sever(which, at, l.dir)
+	if not shared.has("merged_cut"):
+		for q in [["merged_cut", shared.merged.code, "#define MERGED"], ["hurt_cut", shared.hurt.shader.code, "#define WOUNDS"]]: var sh := Shader.new(); sh.code = q[1].replace(q[2], q[2] + "\n#define SEVER"); shared[q[0]] = sh
+		var bs := Shader.new(); bs.code = shared.bone.code.replace("shader_type spatial;", "shader_type spatial;\n#define CRACK\n#define SEVER\nrender_mode cull_disabled;"); shared.bone_cut = bs
+	if hurt_mat == shared.hurt: hurt_mat = ShaderMaterial.new(); hurt_mat.shader = shared.hurt_cut; for i in own: own[i].material_override = hurt_mat
+	outer.material_override.shader = shared.merged_cut; bone.material_override.shader = shared.bone_cut; _tell_cuts([outer.material_override, hurt_mat, bone.material_override], -1)
+	# the piece: the same meshes, frozen in the pose they were in, showing only what is past the cut
+	var X := body.bone_pose(which) * body.bind(which); var tip: Vector3 = X * (at + l.dir * 0.2)
+	if l.limb < 3: tip = body.hand_pose(l.limb - 1).origin
+	elif l.limb < 5: tip = body.bone_middle(_bone("talus_r" if l.limb == 3 else "talus_l"))
+	else: tip = body.bone_middle(head_bone)
+	var a := to_global(X * at); var c := to_global(tip); var piece := RigidBody3D.new(); piece.mass = [0.0, 2.5, 2.5, 6.0, 6.0, 4.5][l.limb]; get_parent().add_child(piece); piece.global_position = (a + c) * 0.5
+	var shape := CollisionShape3D.new(); var long := a.distance_to(c)
+	if l.limb == 5: var ball := SphereShape3D.new(); ball.radius = 0.1; shape.shape = ball; piece.add_child(shape); shape.global_position = c
+	else:
+		var cap := CapsuleShape3D.new(); cap.radius = 0.04 if l.limb < 3 else 0.055; cap.height = maxf(long, cap.radius * 2.1); shape.shape = cap; piece.add_child(shape); shape.global_transform = Transform3D(Basis(Quaternion(Vector3.UP, (c - a).normalized())), (a + c) * 0.5)
+		if l.limb > 2: var foot := CollisionShape3D.new(); var ball := SphereShape3D.new(); ball.radius = 0.045; foot.shape = ball; piece.add_child(foot); foot.global_position = to_global(body.bone_middle(_bone("toes_r" if l.limb == 3 else "toes_l")))
+	var sk := Skeleton3D.new(); piece.add_child(sk); sk.global_transform = skel.global_transform
+	for i in body.bones().size(): sk.add_bone(body.bones()[i].n); sk.set_bone_global_pose(i, body.bone_pose(i))
+	var still := ImageTexture.create_from_image(Image.create_from_data(parts.size(), 2, false, Image.FORMAT_RGBAF, body.state_bytes(false))); var keep := cuts.size() - 1; var mats := []
+	for src in [outer, inner, bone]:
+		if src == inner and not inner.visible: continue
+		var m: ShaderMaterial = src.material_override.duplicate(); if src != bone: m.set_shader_parameter("state", still)
+		mats.append(m); _copy(src, m, sk)
+	var hm: ShaderMaterial = hurt_mat.duplicate(); mats.append(hm)
+	for i in own: _copy(own[i], hm, sk)
+	_tell_cuts(mats, keep)
+	if l.limb == 5: head.reparent(piece); face.dead()
+	piece.linear_velocity = dir * clampf(force * 0.12, 0.6, 3.5) + Vector3(0, 1.4, 0); piece.angular_velocity = Vector3(randf_range(-5, 5), randf_range(-3, 3), randf_range(-5, 5)); pieces.append(piece); return piece
+
+var pieces := []; var hurt_mat: ShaderMaterial
+func _bone(n: String) -> int:
+	for i in body.bones().size():
+		if body.bones()[i].n == n: return i
+	return 0
+func _copy(src: MeshInstance3D, m: Material, sk: Skeleton3D) -> void:
+	var o := MeshInstance3D.new(); o.mesh = src.mesh; o.skin = shared.skin; o.material_override = m; sk.add_child(o); o.skeleton = o.get_path_to(sk); o.custom_aabb = src.custom_aabb; o.layers = src.layers
+	for k in FOLLOW: var v = src.get_instance_shader_parameter(k); if v != null: o.set_instance_shader_parameter(k, v)
+func _tell_cuts(mats: Array, keep: int) -> void:
+	var at := []; var to := []
+	for i in 4: at.append(Vector4(cuts[i].at.x, cuts[i].at.y, cuts[i].at.z, cuts[i].limb) if i < cuts.size() else Vector4.ZERO); to.append(Vector4(cuts[i].dir.x, cuts[i].dir.y, cuts[i].dir.z, 0) if i < cuts.size() else Vector4.ZERO)
+	for m in mats: m.set_shader_parameter("sever_at", at); m.set_shader_parameter("sever_dir", to); m.set_shader_parameter("sever_keep", keep)
+func _rejoin() -> void:
+	if head.get_parent() != self: head.reparent(self)
+	for q in pieces: if is_instance_valid(q): q.queue_free()
+	pieces.clear(); if cuts.is_empty(): return
+	cuts.clear(); hurt_mat = shared.hurt; outer.material_override.shader = shared.merged; bone.material_override.shader = shared.bone
 
 func cramp(i: int) -> void: flinch(i); body.seize(i, true); wounded[i] = true
 
 func restore() -> void:
 	dead = false; fallen = false; mind.forget(); fighter.hold("bare"); fighter.doing = ""; body.reset(); acc = 0.0; wounded.clear(); chips.clear(); chip(Vector3.ZERO, 0.0); chips.clear(); inner.visible = layer > 1
 	for i in own: body.set_instance(i, RID()); own[i].queue_free()
-	own.clear(); harm.clear(); broken.clear(); face.restore()
+	own.clear(); harm.clear(); broken.clear(); _rejoin(); face.restore()
 
 func peel(l: int) -> void:
 	layer = l; inner.visible = l > 1 or own.size() > 0
@@ -144,3 +228,8 @@ func is_seized(i: int) -> bool: return body.seized()[i] > 0.0
 
 func title(i: int) -> String:
 	var p = parts[i]; var n: String = p.n; return (p.side.capitalize() + " " + n[0].to_lower() + n.substr(1)) if p.side != "mid" else n
+
+func drop_pieces() -> void:
+	if head.get_parent() != self: head.reparent(self)
+	for q in pieces: if is_instance_valid(q): q.queue_free()
+	pieces.clear()

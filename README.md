@@ -7,6 +7,8 @@ activate, then simulates the body moving under those muscle forces alone.
 
 Double-click `godot/play.cmd`. The first run downloads Godot 4.7 into `godot/build/` (about 80 MB) and checks it; nothing is installed.
 
+The game: four halls in a ring. Free look with the mouse, left button fires, right button or R reloads, 1-4 or the wheel change guns once you have found them (shoot a weapon or a case to take it). Space slows time, Esc frees the mouse, L lowers the graphics, + and - set how many demons at once. For trying things out: B, P, G bring in a demon with bare hands, a pipe or a pistol; 0 hands you every gun; N clears the hall; F1 opens the test range.
+
 Click to fire. Right-drag to look around, wheel to zoom. **1** pistol, **2** exploding rounds, **3** machine gun (hold), **4** shotgun, **5** seize,
 **6** shove (Shift shoves hard). **Space** slow motion, **F** freeze, **R** reset, **T** fire the same shots again, **Tab** peel a layer,
 **G** show how hard each muscle is working. **E** changes the eyes. **W** makes it come at you and attack; **Q** changes what it carries (nothing, club, gun).

@@ -37,6 +37,10 @@ instance uniform vec3 tear = vec3(0.0, -1.0, 0.0);   // cut right through: x = w
 // the jaw (see jaw.gdshaderinc). COLOR.b = share of its movement, 1 - COLOR.a = lips; both put there by DemonFace.fit()
 instance uniform vec4 jaw = vec4(0.0); instance uniform vec4 head_x = vec4(1.0, 0.0, 0.0, 0.0); instance uniform vec4 head_y = vec4(0.0, 1.0, 0.0, 0.0); instance uniform vec4 head_z = vec4(0.0, 0.0, 1.0, 0.0);
 #include "res://shaders/jaw.gdshaderinc"
+#ifdef SEVER   // only for a demon that has lost a limb
+#include "res://shaders/sever.gdshaderinc"
+varying flat float v_limb;
+#endif
 #ifdef MERGED
 uniform sampler2D state : filter_nearest, repeat_disable;   // one column per part; row 0 = drive, row 1 = effort, seized, drawn elsewhere
 varying flat vec2 v_state;
@@ -100,6 +104,9 @@ void vertex() {
 	vec4 push = drive;
 #endif
 	if (COLOR.b > 0.0 || COLOR.a < 1.0) { jaw_move(VERTEX, NORMAL, TANGENT, CUSTOM1.xyz, COLOR.b, 1.0 - COLOR.a, jaw, head_x, head_y, head_z); }
+#ifdef SEVER
+	v_limb = UV.y;
+#endif
 	vec3 rest_t = unit(CUSTOM0.xyz, vec3(0.0, 1.0, 0.0));
 	vec3 n = unit(NORMAL, vec3(0.0, 1.0, 0.0));
 	vec3 t = rest_t;
@@ -133,6 +140,10 @@ void vertex() {
 }
 
 void fragment() {
+#ifdef SEVER
+	float sev = severed(v_rest.xyz, v_limb, (mn(vec3(v_fib.xy * 500.0, 5.0)).x - 0.5) * 0.022 + (mn(v_rest.xyz * 90.0).x - 0.5) * 0.014);
+	if (sev < 0.0) { discard; }
+#endif
 	vec3 smooth_n = unit(NORMAL, VIEW);
 	#ifdef MERGED
 	float act = clamp(v_state.x, 0.0, 1.0); float seize = clamp(v_state.y, 0.0, 1.0);
@@ -271,6 +282,10 @@ void fragment() {
 	em += seize * bel * vec3(0.16, 0.13, 0.42) * (0.03 + 0.4 * fr) * 0.5;
 	vec3 H = normalize(normalize(vec3(-0.62, 0.42, 0.66)) + VIEW); float cn = max(dot(f_film_n, H), 0.0); float a2 = pow(film_rough, 4.0) + 2e-5; float q2 = cn * cn * (a2 - 1.0) + 1.0;
 	EMISSION = em * glow + vec3(1.0, 0.95, 0.86) * viewer_glint * film_amt * open * min(a2 / (q2 * q2), 80.0) * 0.05;
+#ifdef SEVER   // the inside of a cut muscle, seen through its open end, reads as solid wet meat
+	if (sev < 0.05 && !FRONT_FACING) { ALBEDO = mix(vec3(0.16, 0.004, 0.005), vec3(0.34, 0.03, 0.022), mn(vec3(v_fib.xy * 900.0, 2.0)).x); ROUGHNESS = 0.22; NORMAL = normalize(VIEW + 0.35 * (vec3(mn(v_rest.xyz * 400.0).x) - 0.5)); EMISSION = vec3(0.0); }
+	else if (sev < 0.03) { ALBEDO = mix(vec3(0.10, 0.003, 0.004), ALBEDO, smoothstep(0.004, 0.03, sev)); }
+#endif
 }
 
 // LIGHT_COLOR already carries a factor of pi. DIFFUSE_LIGHT is multiplied by ALBEDO afterwards.

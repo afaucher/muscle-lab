@@ -43,7 +43,7 @@ class Gait extends RefCounted:
 	func add(q: Dictionary, t: float, dt: float, d: DemonView, far: float, share: float) -> Dictionary:
 		if Menace.styles.is_empty(): Menace.styles = JSON.parse_string(FileAccess.get_file_as_string("res://data/styles.json"))
 		var weapon := d.fighter.weapon; var changed := {}; var fits: bool = now != "" and Menace.styles[now].get("weapon", "bare") == weapon
-		var clear: bool = fast and weapon == "bare" and d.mind.clear_run(); if clear != hurry and (t - since > 1.5 or not clear): hurry = clear; fits = false
+		var clear: bool = fast and weapon != "gun" and d.mind.clear_run(); if clear != hurry and (t - since > 1.5 or not clear): hurry = clear; fits = false
 		if not fits or t > change_at:
 			from = cur.duplicate(true); was = now; now = _pick(weapon); mix = 0.0; since = t; change_at = t + randf_range(9.0, 18.0); changed = Menace.styles[now].walk.duplicate(); changed["_"] = 0
 		var s: Dictionary = Menace.styles[now]; mix = minf(1.0, mix + dt / 2.2); var m := smoothstep(0.0, 1.0, mix)

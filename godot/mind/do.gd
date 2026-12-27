@@ -124,6 +124,6 @@ func tick(actor: Node, board: Blackboard) -> int:
 			return RUNNING
 		"scream":
 			if t - began > 2.5: return SUCCESS
-			d.eyes.fear = 1.0; if t - began < 0.05: m.screamed.emit(); d.say("scream")
+			d.eyes.fear = 1.0; if t - began < 0.05: m.screamed.emit(); m._call()
 			return RUNNING
 	return FAILURE

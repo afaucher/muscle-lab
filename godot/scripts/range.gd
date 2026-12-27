@@ -146,6 +146,16 @@ func _hit(h: Dictionary, d: Vector3, kind: int, hard: bool) -> void:
 	shots.append({who = demon, t = demon.body.status().time, h = h, d = d, k = kind, x = hard}); _apply(h, d, kind, hard)
 
 func _apply(h: Dictionary, d: Vector3, kind: int, hard: bool) -> void:
+	_wound(h, d, kind, hard); if kind >= SEIZE: return
+	var bit := demon.come_apart(d, TOOLS[kind].kick * TOOLS[kind].pellets)
+	if bit: _off_it(bit, d)
+
+## Something came off.
+func _off_it(bit: RigidBody3D, d: Vector3) -> void:
+	_spray(bit.global_position, Vector3.UP, d, Color(0.22, 0.004, 0.006), 2.6, 110); demon.say("scream"); _note("Lost %s" % ["", "its right arm", "its left arm", "its right leg", "its left leg", "its head"][demon.cuts[-1].limb])
+	if demon.cuts[-1].limb == 5 and not demon.dead: demon.face.brain_gone.emit()
+
+func _wound(h: Dictionary, d: Vector3, kind: int, hard: bool) -> void:
 	var w: Dictionary = TOOLS[kind]; var p: int = h.part; var secs := 0.15 if kind == SHOVE else 0.03; demon.body.shove(h.bone, h.point, d * (w.kick * (5.5 if hard and kind == SHOVE else 1.0) / secs), secs)
 	if kind != SHOVE: demon.eyes.hurt(clampf(w.kick * 0.12, 0.25, 1.0)); demon.eyes.fear = minf(1.0, demon.eyes.fear + 0.08)
 	if p >= 0: demon.body.kick(p, d * clampf(w.kick * 0.3, 0.4, 2.0))
@@ -254,7 +264,7 @@ func _show() -> void:
 	if count_log.size() or counting >= 0.0: ui.sub.text += "\nCounting how many demons this PC can run\n" + "\n".join(count_log.slice(-6)) if counting >= 0.0 else "\n" + "\n".join(count_log.slice(-4))
 	ui.tools.text = "   ".join(range(TOOLS.size()).map(func(i): return ("[ %d %s ]" if i == tool else "  %d %s  ") % [i + 1, TOOLS[i].n])) + "      " + TOOLS[tool].d
 
-func _play(n: String) -> void: if snd.has(n): snd[n].pitch_scale = randf_range(0.92, 1.08) * lerpf(0.5, 1.0, scale_t); snd[n].play()
+func _play(n: String) -> void: if snd.has(n): snd[n].pitch_scale = randf_range(0.93, 1.07) * lerpf(0.5, 1.0, scale_t); snd[n].volume_db = -5.0 + randf_range(-1.5, 1.0); snd[n].play()
 
 func _sounds() -> void:   # made from noise, so there are no sound files to ship
 	for k in {shot = [14.0, 9.0, 62.0], boom = [5.0, 4.0, 41.0], tick = [26.0, 22.0, 90.0], blast = [8.0, 6.0, 50.0], thump = [40.0, 20.0, 78.0]}:

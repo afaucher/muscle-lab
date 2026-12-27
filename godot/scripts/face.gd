@@ -167,7 +167,8 @@ func crack(at_rest: Vector3, radius: float, along := Vector3.ZERO) -> bool:
 func _crackable() -> void:
 	if _broken == null:   # only a broken skull pays for the version of the bone shader that can have holes
 		if not _shared.has("broken"): var s := Shader.new(); s.code = DemonView.shared.bone.code.replace("shader_type spatial;", "shader_type spatial;\n#define CRACK\nrender_mode cull_disabled;"); _shared.broken = s
-		_broken = view.bone.material_override; _broken.shader = _shared.broken
+		_broken = view.bone.material_override
+		if view.cuts.is_empty(): _broken.shader = _shared.broken
 
 ## A gap shot clean out of a limb bone, with jagged ends.
 func gap(at_rest: Vector3, radius: float, along: Vector3) -> void:

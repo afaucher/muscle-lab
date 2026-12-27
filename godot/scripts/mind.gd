@@ -25,9 +25,12 @@ func think() -> void:   # only while the body's physics is idle
 	demon.body.look_at_point(demon.to_local(target), 0.0 if demon.dead else 1.0); _mouth(); threat = 0.0; var was := now; tree.tick(); if now != was: trail.push_front(now); if trail.size() > 6: trail.pop_back()
 
 var _cry := 0.0
+func _call() -> void:   # a scream, and the ones near enough take it up
+	demon.say("scream"); var at := demon.to_global(demon.body.position())
+	for o in others: if o != demon and not o.dead and o.to_global(o.body.position()).distance_to(at) < 7.0: o.mind.heard = o.body.status().time
 func _mouth() -> void:   # teeth bared as it closes in, and a scream now and then
 	var t: float = demon.body.status().time; demon.face.snarl(clampf((3.0 - demon.fighter.distance(target)) / 2.0, 0.1, 1.0)); if _cry == 0.0: _cry = t + randf_range(0.5, 5.0)
-	if t > _cry and demon.fighter.doing == "": _cry = t + randf_range(6.0, 14.0); demon.say("scream" if randf() < 0.45 else "growl")
+	if t > _cry and demon.fighter.doing == "": _cry = t + randf_range(6.0, 14.0); _call() if randf() < 0.45 else demon.say("growl")
 
 ## The next corner on the way to somewhere, or the place itself. Worked out again now and then, not every moment, so it walks in straight stretches.
 var _corners := []; var _path_at := -9.0; var _path_to := Vector3.INF
@@ -39,6 +42,23 @@ func via(goal: Vector3) -> Vector3:
 
 ## Nothing between it and you, and already facing you: it can come at a run.
 func clear_run() -> bool: return _corners.is_empty() and _path_to != Vector3.INF and demon.fighter.distance(target) > 2.2 and absf(demon.body.off_heading(demon.to_local(target))) < (0.35 if demon.manner.hurry else 0.12)
+
+## What it knows about you: {eye, look, busy (reloading or empty), held (who has hold of you), moving}. Set by the game.
+static var you := {}
+var eyed := 0.0; var heard := -9.0; var _go := false; var _go_since := -9.0
+## When does it run? The bold ones whenever the way is clear. Most only when you can't shoot, look away, someone has hold of you, or one of them has just screamed. The careful ones only when you can't shoot.
+func wants_run() -> bool:
+	if you.is_empty(): return demon.manner.fast
+	var t: float = demon.body.status().time; var at := demon.to_global(demon.body.position()); var off: float = rad_to_deg((you.look as Vector3).angle_to(at + Vector3.UP * 0.3 - you.eye)); var go := false
+	if off < 6.0: eyed = minf(eyed + 0.016, 2.0)
+	else: eyed = maxf(0.0, eyed - 0.03)
+	var hers: bool = you.held != null and you.held != demon
+	match nature_name:
+		"reckless": go = true
+		"steady": go = you.busy or off > 32.0 or hers or t - heard < 5.0
+		_: go = you.busy and off > 12.0 or off > 100.0
+	if go != _go and t - _go_since > 0.9: _go = go; _go_since = t
+	return _go and demon.fighter.weapon != "gun"
 
 func no_arms() -> bool: return maxf(minf(can.get("reach_r", 1.0), can.get("swing_r", 1.0)), minf(can.get("reach_l", 1.0), can.get("swing_l", 1.0))) < 0.3
 func floor_distance() -> float: return to_floor(feet)
@@ -77,4 +97,4 @@ func choose_attack(far: float) -> Dictionary:
 	return best
 
 func brace() -> void: if demon.fighter.doing == "" and demon.fighter.weapon == "bare": var side := 0 if demon.body.abilities().reach_r >= demon.body.abilities().reach_l else 1; demon.body.strike(Fighter.attacks.brace, side, Vector3.ZERO, 1.0)
-func forget() -> void: now = ""; trail.clear(); _path_at = 1e9; _cry = 0.0; _pick = {}; can = {}; no_shot_until = 0.0; hide_after = 0.0; falls = 0; steady_at = 0.0; up_after = 0.0; tree.blackboard.erase_value("can"); tree.interrupt()
+func forget() -> void: now = ""; trail.clear(); eyed = 0.0; heard = -9.0; _go = false; _go_since = -9.0; _path_at = 1e9; _cry = 0.0; _pick = {}; can = {}; no_shot_until = 0.0; hide_after = 0.0; falls = 0; steady_at = 0.0; up_after = 0.0; tree.blackboard.erase_value("can"); tree.interrupt()
