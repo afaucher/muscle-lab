@@ -6,6 +6,7 @@
 #include <random>
 #include <regex>
 #include <sstream>
+#include "gaitfile.h"
 using namespace std; using Eigen::VectorXd; using V2 = Eigen::Vector2d;
 int main(int c, char **v) {
 	mjModel *m = mj_loadModel("demon.mjb", 0); MuscleBody::prepare(m); int N = c > 1 ? atoi(v[1]) : 5; string what = c > 2 ? v[2] : "intact"; bool trace = getenv("TRACE"); double spd = getenv("V") ? atof(getenv("V")) : .45;
@@ -14,8 +15,8 @@ int main(int c, char **v) {
 	map<string, pair<string, bool>> D{{"intact", {"", 1}}, {"quads", {"(vas|recfem).*_r", 1}}, {"glutes", {"gl(med|min).*_r", 1}}, {"calf", {"(gas|soleus).*_r", 1}}, {"shin", {"(tibant|edl|ehl).*_r", 1}}, {"hams", {"(bf|semi).*_r", 0}}, {"shot", {"", 1}}};
 	auto dm = D[what]; int ok = 0; double sp = 0;
 	for (int t = 0; t < N; t++) {
-		mt19937 rng(100 + t); normal_distribution<double> g; MuscleBody s; s.init(m); if (getenv("P")) { double x[8]; int k = sscanf(getenv("P"), "%lf,%lf,%lf,%lf,%lf,%lf,%lf", x, x + 1, x + 2, x + 3, x + 4, x + 5, x + 6); if (k > 0) s.gait.width = x[0]; if (k > 1) s.gait.swing[0] = s.gait.swing[1] = x[1]; if (k > 2) s.gait.both = x[2]; if (k > 3) s.gait.crouch = x[3]; if (k > 4) s.gait.lean = x[4]; if (k > 5) s.gait.lift[0] = s.gait.lift[1] = x[5]; if (k > 6) s.gait.legHold = x[6]; }
-		if (getenv("GAIT")) { ifstream f(getenv("GAIT")); string l; vector<string> nm; while (getline(f, l)) { istringstream z(l); string k, t; z >> k; if (k == "names") while (z >> t) nm.push_back(t); if (k == "best") for (auto &x : nm) { double v_; z >> v_; for (int i = 0; i < Gait::N; i++) if (x == gaitInfo[i].name) s.gait.data()[i] = v_; } } }
+		mt19937 rng(100 + t + (getenv("SEED") ? atoi(getenv("SEED")) : 0)); normal_distribution<double> g; MuscleBody s; s.init(m); if (getenv("P")) { double x[8]; int k = sscanf(getenv("P"), "%lf,%lf,%lf,%lf,%lf,%lf,%lf", x, x + 1, x + 2, x + 3, x + 4, x + 5, x + 6); if (k > 0) s.gait.width = x[0]; if (k > 1) s.gait.swing[0] = s.gait.swing[1] = x[1]; if (k > 2) s.gait.both = x[2]; if (k > 3) s.gait.crouch = x[3]; if (k > 4) s.gait.lean = x[4]; if (k > 5) s.gait.lift[0] = s.gait.lift[1] = x[5]; if (k > 6) s.gait.legHold = x[6]; }
+		if (getenv("GAIT")) loadGait(getenv("GAIT"), s.gait); if (getenv("RESCUE")) loadGait(getenv("RESCUE"), s.rescue);
 		VectorXd q = home; for (int i = 0; i < s.n; i++) if (!s.isRoot[i]) q[i] += .02 * g(rng); q = s.start(q); if (dm.first.size()) { regex r(dm.first); for (int i = 0; i < s.nu; i++) if (regex_match(mj_id2name(m, mjOBJ_ACTUATOR, i), r)) { if (dm.second) s.health[i] = 0; else s.seized[i] = 1; } }
 		double ang = .25 * g(rng); V2 a = s.where(), G = a + 4 * V2(sin(ang), -cos(ang)); double fell = -1, arr = -1, best = 4; int k = 0; double kick = 1.5 + 2 * uniform_real_distribution<>()(rng);
 		for (; k < 2000; k++) {

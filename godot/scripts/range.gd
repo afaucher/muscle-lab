@@ -31,7 +31,7 @@ func add_demon() -> bool:
 	var d := DemonView.new(); add_child(d); if not d.setup(): d.queue_free(); return false
 	demons.append(d); if demon == null: demon = d
 	d.beat = 1.7 * (demons.size() - 1); if layer > 1: d.peel(layer)
-	d.glow = demon.glow; _line_up(); return true
+	_hooks(d); d.glow = demon.glow; _line_up(); return true
 
 func drop_demon() -> void:
 	if demons.size() < 2: return
@@ -59,15 +59,18 @@ func _label(parent: Control, size: int, col := Color(0.93, 0.89, 0.82)) -> Label
 	var l := Label.new(); l.add_theme_font_size_override("font_size", size); l.add_theme_color_override("font_color", col); l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8)); parent.add_child(l); return l
 
 func _hud() -> void:
-	var c := CanvasLayer.new(); add_child(c); var r := Control.new(); r.set_anchors_preset(Control.PRESET_FULL_RECT); r.mouse_filter = Control.MOUSE_FILTER_IGNORE; c.add_child(r); ui.root = r
+	var c := CanvasLayer.new(); add_child(c); var r := Control.new(); r.set_anchors_preset(Control.PRESET_FULL_RECT); r.mouse_filter = Control.MOUSE_FILTER_IGNORE; c.add_child(r); ui.root = r; ui.sting = ColorRect.new(); ui.sting.color = Color(0.5, 0, 0, 0); ui.sting.set_anchors_preset(Control.PRESET_FULL_RECT); ui.sting.mouse_filter = Control.MOUSE_FILTER_IGNORE; r.add_child(ui.sting)
 	var tl := VBoxContainer.new(); tl.position = Vector2(28, 22); r.add_child(tl); ui.say = _label(tl, 30); ui.sub = _label(tl, 17, Color(0.72, 0.7, 0.66))
 	var tr := VBoxContainer.new(); tr.set_anchors_preset(Control.PRESET_TOP_RIGHT); tr.offset_left = -400; tr.offset_top = 26; tr.offset_right = -28; tr.grow_horizontal = Control.GROW_DIRECTION_BEGIN; r.add_child(tr); ui.hurt = _label(tr, 18); ui.hurt.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; ui.hurt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	ui.can = Control.new(); ui.can.set_script(load("res://scripts/can_do.gd")); ui.can.position = Vector2(28, 190); ui.can.mouse_filter = Control.MOUSE_FILTER_IGNORE; r.add_child(ui.can)
 	var bl := VBoxContainer.new(); bl.set_anchors_preset(Control.PRESET_BOTTOM_LEFT); bl.offset_left = 28; bl.offset_top = -112; r.add_child(bl); ui.tools = _label(bl, 20); ui.keys = _label(bl, 15, Color(0.62, 0.6, 0.57))
-	ui.keys.text = "Click to fire   Right-drag to look around   Wheel to zoom   1 to 6 weapon   Space slow motion   F freeze   R reset   T same shots again\nTab peel a layer   G show effort   + and - add or remove a demon   C count how many this PC can run"
+	ui.keys.text = "Click to fire   Right-drag to look around   Wheel to zoom   1 to 6 weapon   Space slow motion   F freeze   R reset   T same shots again\nTab peel a layer   G show effort   E change eyes   W make it come at you   Q what it carries   + and - add or remove a demon   C count how many this PC can run"
 	var x := Control.new(); x.set_script(load("res://scripts/crosshair.gd")); x.set_anchors_preset(Control.PRESET_FULL_RECT); x.mouse_filter = Control.MOUSE_FILTER_IGNORE; r.add_child(x)
 
 func _aim_cam() -> void:
+	if walk_cam:
+		cam.look_at_from_position(_eye(), Vector3(sin(yaw - 0.35) * 3.0, 1.15 + pitch * 2.0, 0)); if shake > 0.0: cam.rotate_object_local(Vector3.RIGHT, shake * 0.012)
+		return
 	var d := Vector3(sin(yaw) * cos(pitch), sin(-pitch), cos(yaw) * cos(pitch)); cam.look_at_from_position(look + d * dist, look); if shake > 0.0: cam.rotate_object_local(Vector3.RIGHT, shake * 0.012)
 
 func _unhandled_input(e: InputEvent) -> void:
@@ -88,13 +91,17 @@ func _unhandled_input(e: InputEvent) -> void:
 			KEY_G: var g := not demon.glow; for d in demons: d.glow = g
 			KEY_EQUAL, KEY_KP_ADD: queue.append(add_demon)
 			KEY_MINUS, KEY_KP_SUBTRACT: queue.append(drop_demon)
+			KEY_W: queue.append(func(): _come(not coming))
+			KEY_Q: carry = Fighter.WEAPONS[(Fighter.WEAPONS.find(carry) + 1) % 3]; queue.append(func(): for d in demons: d.fighter.hold(carry))
+			KEY_E: var st := "smoky" if demon.eyes.style == "frantic" else "frantic"; queue.append(func(): for d in demons: d.set_eyes(st))
 			KEY_C: counting = 0.0; count_log.clear(); queue.append(func(): while demons.size() > 1: drop_demon())
 			KEY_TAB: layer = layer % 6 + 1; queue.append(func(): for d in demons: d.peel(layer))
 			KEY_R: replay = []; shots = []; queue.append(_reset)
 			KEY_T: replay = shots.duplicate(); shots = []; queue.append(_reset)
 
 func _reset() -> void:
-	for d in demons: d.restore()
+	for d in demons: d.restore(); d.eyes.fear = 0.35; d.fighter.hold(carry)
+	aim_for.clear()
 	fell_note = false; log_lines.clear(); for s in spurts: s[0].queue_free(); spurts.clear()
 
 ## One pull of the trigger at a point on the screen.
@@ -114,6 +121,7 @@ func _hit(h: Dictionary, d: Vector3, kind: int, hard: bool) -> void:
 
 func _apply(h: Dictionary, d: Vector3, kind: int, hard: bool) -> void:
 	var w: Dictionary = TOOLS[kind]; var p: int = h.part; var secs := 0.15 if kind == SHOVE else 0.03; demon.body.shove(h.bone, h.point, d * (w.kick * (5.5 if hard and kind == SHOVE else 1.0) / secs), secs)
+	if kind != SHOVE: demon.eyes.hurt(clampf(w.kick * 0.12, 0.25, 1.0)); demon.eyes.fear = minf(1.0, demon.eyes.fear + 0.08)
 	if p >= 0: demon.body.kick(p, d * clampf(w.kick * 0.3, 0.4, 2.0))
 	if kind == SHOVE: return
 	if kind == SEIZE: if p >= 0: demon.cramp(p); _note(demon.title(p) + " seized"); return
@@ -135,17 +143,56 @@ func _burst(h: Dictionary, d: Vector3, chips: bool, size := 1.0) -> void:
 	var q := SphereMesh.new(); q.radius = 0.0042; q.height = 0.0084; q.radial_segments = 8; q.rings = 4; var s := StandardMaterial3D.new(); s.albedo_color = Color(0.75, 0.66, 0.55) if chips else Color(0.22, 0.004, 0.006); s.roughness = 0.12; q.material = s; g.draw_pass_1 = q
 	g.amount = maxi(6, int((26 if chips else 110) * size)); g.lifetime = 0.9; g.one_shot = true; g.explosiveness = 0.94; g.position = demon.to_global(h.point); g.collision_base_size = 0.004; add_child(g); g.emitting = true; spurts.append([g, 1.6])
 
-func _pose(d: DemonView, t: float) -> void: var q := Menace.pose(t, d.beat); var low: float = q.lower; q.erase("lower"); d.body.set_pose(q, low)
+func _pose(d: DemonView, t: float) -> void:
+	var w := d.body.walking(); d.gait_mix = move_toward(d.gait_mix, 1.0 if w.going or w.phase != "stand" or d.body.arm_state().aiming or coming else 0.0, 0.03)
+	var q := Menace.pose(t, d.beat, coming or carry != "bare", smoothstep(0.0, 1.0, d.gait_mix)); var low: float = q.lower; q.erase("lower"); d.body.set_pose(q, low)
 
 func _process(dt: float) -> void:
 	var s := 0.0 if frozen else scale_t; shake = maxf(0.0, shake - dt * 7.0); climb = maxf(0.0, climb - dt * (0.0 if trigger else 6.0)); cool -= dt
 	if trigger and TOOLS[tool].rate > 0.0 and cool <= 0.0: cool = 1.0 / TOOLS[tool].rate; aim(get_viewport().get_mouse_position())
 	flash.light_energy = maxf(0.0, flash.light_energy - dt * 40.0); _aim_cam()
 	for p in spurts.duplicate(): p[0].speed_scale = maxf(0.0001, s); p[1] -= dt * s; if p[1] <= 0.0: p[0].queue_free(); spurts.erase(p)
-	for d in demons: d.gather(dt * s)
+	for d in demons: d.gather(dt * s); d.eyes.look = cam.global_position; d.eyes.alive = not d.body.is_limp(); d.eyes.step(dt * s); d.fighter.watch(); _drive(d, dt * s)
 	_between()
 	for d in demons: d.launch(_pose)
-	_count(dt); _show()
+	sting = maxf(0.0, sting - dt * 1.8); ui.sting.color.a = sting * 0.45; _count(dt); _show()
+
+## A stand-in for the behaviour tree: walk up to the camera and hit it with whatever the body can still manage.
+var coming := false; var carry := "bare"; var sting := 0.0; var walk_cam := false; var aim_for := {}
+func _come(on: bool) -> void:
+	coming = on; walk_cam = on
+	if on: look = Vector3(0, 1.05, 0); cam.fov = 55
+	else: cam.fov = 38; for d in demons: d.fighter.halt()
+
+func _eye() -> Vector3: return Vector3(0, 1.55, 4.3)
+
+func _drive(d: DemonView, dt: float) -> void:
+	if d.body.is_limp() and d.fighter.weapon != "bare": d.fighter.let_go()
+	if not coming or d.body.is_limp() or dt <= 0.0 or d.body.status().time < 1.0: return
+	var f := d.fighter; var you := _eye() - Vector3(0, 0.16, 0); var far := f.distance(you)
+	if f.weapon == "gun":
+		var off := f.aim(you, f.can_do().reach_r > 0.3 and f.can_do().reach_l > 0.3); aim_for[d] = aim_for.get(d, 0.0) + dt
+		if aim_for[d] > 1.6 and (off < 3.0 or aim_for[d] > 3.2): f.shoot(); aim_for[d] = 0.7
+		return
+	if f.doing != "": return
+	d.settled = d.settled + dt if d.body.walking().phase == "stand" else 0.0
+	var list := ["club"] if f.weapon == "club" else ["swipe", "overhead", "jab", "backhand", "swipe"]; list.shuffle()
+	for a in list:
+		for z in ([0, 1] if randf() < 0.5 else [1, 0]):
+			if f.able(a, z) and far < f.reach(a) + 0.12:
+					f.halt()
+					if d.settled > 0.25: f.start(a, z, you - (you - d.to_global(d.body.position() + Vector3(0, you.y, 0))).normalized() * 0.12)
+					return
+	var near := 1.1 if f.weapon == "club" else 0.58
+	if far > near + 0.04: f.go(you, near)
+
+func _hooks(d: DemonView) -> void:
+	d.fighter.struck.connect(func(a: String, v: float, _at: Vector3): _note("%s hit you at %.1f m/s" % [a.capitalize(), v]); sting = clampf(v / 5.0, 0.3, 1.0); shake = 2.0; _play("thump"))
+	d.fighter.missed.connect(func(a: String, by: float): _note("%s missed by %d cm" % [a.capitalize(), roundi(by * 100.0)]); if OS.is_debug_build() and OS.get_cmdline_user_args().size(): print("   ", d.body.arm_state(), " facing ", d.body.facing(), " at ", d.body.position()))
+	d.fighter.fired.connect(func(from: Vector3, dir: Vector3, _e: float): var to: Vector3 = _eye() - from; var by: float = (to - dir * to.dot(dir)).length(); _note("Shot %s" % ("hit you" if by < 0.22 else "missed you by %d cm" % roundi(by * 100.0))); if by < 0.22: sting = 0.8; _tracer(from, from + dir * 12.0); _play("shot"))
+
+func _tracer(a: Vector3, b: Vector3) -> void:
+	var m := MeshInstance3D.new(); var c := CylinderMesh.new(); c.top_radius = 0.004; c.bottom_radius = 0.004; c.height = a.distance_to(b); m.mesh = c; var q := StandardMaterial3D.new(); q.emission_enabled = true; q.emission = Color(1, 0.7, 0.3); q.emission_energy_multiplier = 6.0; m.material_override = q; add_child(m); m.global_transform = Transform3D(Basis(Quaternion(Vector3.UP, (b - a).normalized())), (a + b) * 0.5); var l := OmniLight3D.new(); l.light_color = Color(1, 0.75, 0.4); l.light_energy = 4.0; l.omni_range = 4.0; add_child(l); l.global_position = a; get_tree().create_timer(0.06).timeout.connect(func(): m.queue_free(); l.queue_free())
 
 var counting := -1.0; var count_log := []; var frame_ms := []
 ## Adds demons one at a time and stops when the game can no longer keep up, so the answer is for this PC.
@@ -230,6 +277,36 @@ func _test(a: PackedStringArray) -> void:
 			for k in 20: demon.shoot(Vector3(0.3, 1.2, 3), Vector3(-0.1, -0.1, -1).normalized())
 			print("one shot test takes %.1f ms" % ((Time.get_ticks_usec() - t0) / 20000.0))
 			for f in [75.0, 420.0]: demon.restore(); _run(4.0); demon.body.shove(6, demon.body.bone_pose(6).origin, Vector3(0, 0, -f), 0.15); _run(3.0); print("shove %d N standing=%s" % [f, demon.body.status().standing])
+		"eyes":
+			_run(4.0); var n := 0; ui.root.visible = false
+			for st in ["frantic", "smoky"]:
+				demon.set_eyes(st); demon.refresh(1.0); var mid: Vector3 = demon.head.global_transform * Vector3(0, 1.588, 0.075); var f: Vector3 = demon.head.global_basis.z.normalized()
+				for v in [[0.42, 20.0, 0.0], [3.0, 14.0, -0.15]]:
+					cam.fov = v[1]; cam.look_at_from_position(mid + f * v[0], mid + Vector3(0, v[2], 0)); demon.eyes.look = cam.global_position; demon.eyes._dart = Vector2.ZERO; demon.eyes._next = 99.0
+					for i in 40: demon.eyes.step(0.016)
+					for i in (30 if st == "smoky" else 3): await get_tree().process_frame
+					await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(out + "/e%d.png" % n); n += 1
+		"walks":   # how often it gets here: arm height and which walk
+			for g in ["default", "res://data/gaits/intact.txt"]:
+				for up in [6.0, 28.0, 50.0]:
+					var ok := 0; var total := 0.0
+					for k in 8:
+						demon.restore(); seed(k); demon.beat = k * 0.77; demon.gait_mix = 0.0; Menace.ARMS_UP = up
+						if g != "default": demon.body.load_gait(g)
+						else: demon.body.default_gait()
+						_run(1.0 + 0.13 * k); demon.fighter.go(Vector3(randf_range(-0.8, 0.8), 0, 4.3), 0.58); var t0: float = demon.body.status().time
+						while demon.body.status().time < t0 + 16.0 and not demon.body.is_limp() and demon.fighter.distance(Vector3(0, 0, 4.3)) > 0.0 and demon.body.walking().going: _run(0.1)
+						_run(1.0)
+						if not demon.body.is_limp(): ok += 1; total += demon.body.status().time - t0 - 1.0
+					print("%-30s arms %2d: %d of 8 arrive, %.1f s" % [g, up, ok, total / maxi(1, ok)])
+		"run":   # a complete approach, filmed at 25 frames a second
+			carry = a[3] if a.size() > 3 else "bare"; demon.fighter.hold(carry); _come(true); seed(4); var n := 0; var secs := float(a[4]) if a.size() > 4 else 11.0
+			while demon.body.status().time < secs:
+				for i in 4: demon.body.sync(); demon.fighter.watch(); _drive(demon, 0.01); _between(); _pose(demon, demon.body.status().time); demon.body.advance(1)
+				demon.body.sync(); demon.refresh(1.0); demon.eyes.look = cam.global_position; demon.eyes.alive = not demon.body.is_limp(); demon.eyes.step(0.04); sting = maxf(0.0, sting - 0.07); shake = maxf(0.0, shake - 0.3); ui.sting.color.a = sting * 0.45; _aim_cam(); _show()
+				if n % 25 == 0: print("%.1f s  %.2f m away  %s  steps %d  %s" % [demon.body.status().time, demon.fighter.distance(_eye()), demon.body.walking().phase, demon.body.walking().steps, log_lines[0] if log_lines.size() else ""])
+				if out != "-": await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_jpg(out + "/f%04d.jpg" % n, 0.9)
+				n += 1
 		"weapons":
 			dist = 2.4; look = Vector3(0, 0.95, 0); var n := 0
 			for v in [[0, "femur_r", 1], [1, "femur_r", 1], [2, "femur_r", 14], [3, "femur_r", 1], [3, "torso", 1], [1, "humerus_r", 1]]:

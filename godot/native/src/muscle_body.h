@@ -8,6 +8,23 @@
 #include <map>
 #include <string>
 #include <vector>
+struct Gait {                                                            // how it walks; damage changes these. [0] right leg, [1] left leg. All doubles, in this order: add new ones at the END, with a line in gaitInfo
+	double width = 0.157, swing[2] = {0.478, 0.476}, both = 0.124;               // metres between feet; seconds a foot is in the air; seconds on both feet
+	double maxStep = 0.422, crouch = 0.018, lean = -0.041, lift[2] = {.05, .05}, turn = 0.243; // longest step; metres lower than standing; forward trunk lean (rad); foot lift; most it turns per step (rad)
+	double legHold = 0.032;                                                 // how strongly the legs keep to their target pose while stepping
+	double speed = 0.485;                                                  // metres a second it tries for
+	double swingPull = 68.663, swingStiff = 473.194, balance = 52.656, upright = 12.064; // how much each aim counts: foot path, its stiffness, weight over the feet, trunk
+	double aimRate = 0.408, aimLock = 0.095, unload = 0.025, landing = 0.51;    // how fast the landing spot may change (per tick), when it is fixed (s before landing), how long the foot goes straight up first (s), earliest landing (share of swing)
+	double ahead[2] = {1.15, 1.15}, outward[2] = {1.25, 1.25};                       // where the foot lands compared with where theory says: along, across
+	double copEdge = .008, heightHold = 35.858, hipDrop = 0, footPush = 90;  // keep the pressure this far inside the foot; hold height; let the trunk tip over the standing leg (rad); most the foot is accelerated (m/s2)
+	double pelvisHold = 15, pelvisStiff = 60;                            // keep the pelvis level and facing the way it walks
+	double loadFirst = .6;                                               // before a foot lifts, the other must carry this share of the weight (waits up to 0.2 s)
+	double stepEdge = .012;                                              // take a step once the body is headed this close to the edge of its feet (m)
+	double backStep = .32, backLean = 1.1;                               // longest step backwards (m); how far it bends forward for one (rad per m)
+	static const int N = 34; double *data() { return &width; } const double *data() const { return &width; }
+};
+inline Gait saving() { Gait g; g.swing[0] = g.swing[1] = .32; g.balance = 150; g.upright = 3; g.pelvisHold = 4; g.crouch = .04; return g; }  // the first step after a shove: quick, and balance matters more than posture
+struct GaitInfo { const char *name; double lo, hi, step; }; extern const GaitInfo gaitInfo[Gait::N];
 struct MuscleBody {
 	using Vec = Eigen::VectorXd; using Mat = Eigen::MatrixXd; using V3 = Eigen::Vector3d; using M3 = Eigen::Matrix3d;
 	const mjModel *m = nullptr; mjData *d = nullptr, *x = nullptr;      // x: scratch copy for "what would happen if" questions
@@ -22,17 +39,34 @@ struct MuscleBody {
 	V3 comerr = V3::Zero(); double floorN = 0, worst = 0; int iters = 0; bool active = true;
 	struct Push { int body; V3 f; V3 at; double left; }; std::vector<Push> pushes; // a shove or a bullet's kick, for a short time
 
+	// ---- stepping
+	enum Mode { STAND, SHIFT, SWING, DOUBLE }; Mode mode = STAND; Gait gait, rescue = saving(); bool catching = false; int rescueSteps = 1; bool useBare = false; const Gait &now() const { return catching ? rescue : gait; } // rescue: settings for the steps that save it after a shove
+	 bool autostep = true;    // autostep: take a step when a shove would topple it
+	double heading = 0, clock = 0, speed = 0; int sw = 0, steps = 0; bool going = false, moved = false; Eigen::Vector2d goal{0, 0}; double arrive = .4; // clock: seconds into this phase; sw: the foot in the air
+	bool plant[2] = {true, true}; Vec resid, asked, jointAcc; Eigen::Vector2d footAim{0, 0}, copWant{0, 0};
+	void walkTo(double x, double y, double metresPerSecond = 0, double stopWithin = .4); void stop(); Eigen::Vector2d where() const; const char *phase() const;
+
+	// ---- arms and anything else that wants a say in the plan
+	struct Extra { virtual ~Extra() {} virtual void tasks(MuscleBody &b) = 0; }; Extra *extra = nullptr; Vec hold; double tremor = 0, guard = 1; Vec noise, wish; unsigned shaky = 7; friend struct Arms; // hold: per joint, how strongly it keeps to the target pose (1 = as usual)
+
 	static void prepare(mjModel *m, double mu = .9);                    // collision set-up, once per model
 	bool init(const mjModel *model); ~MuscleBody();
 	void full(const Vec &qi, double *q);                                // independent joints -> all joints; refreshes gv
 	Vec start(Vec q);                                                   // feet flat on the floor, weight just ahead of the ankles
 	void tick(const Vec &target, double drop);                          // one control tick (dt); drop lowers the weight, for a crouch
 	int jointIndex(const std::string &name) const;                      // position among the independent joints, or -1
+	bool down() const { return d->subtree_com[2] < .55; }                 // on the floor (weight below 55 cm); use this rather than comerr once it can step
+	double footLoad(int k) const; Eigen::Vector2d footCentre(int k) const { return centre(k); }
 private:
+	using V2 = Eigen::Vector2d; V2 offC[2], boxLo[2], boxHi[2]; M3 flatR[2]; int bare = 0, caught = 0; double tilt = 0, flatZ = 0, comZ = 0, len = 0, swT = 0, copT = 0; V3 sr, sv, sa; V2 cop0{0, 0}, cop1{0, 0}; double aimYaw = 0;
+	V2 centre(int k) const; void corners(int k, std::vector<V2> &p, double margin) const; V2 capture(const V3 &com, const V3 &vc, double w) const;
+	void plan(const V3 &com, const V3 &vc, double w); void lift(int k); void land(); bool shouldStep(const V3 &com, const V3 &vc, double w); void settle(const V3 &com);
 	struct Col { int k; int idx[64]; double v[64]; };
 	std::vector<Col> C; Mat J, H, Mr; Vec rhs;
 	void place(Vec &q); void flat(Vec &q); double low(int g) const; void fwd(const Vec &q);
 	double weightAhead();
 	void addTask(const Mat &jac, const Vec &acc, double w); Mat reduce(const std::vector<double> &jac, int rows) const;
+	int bPelvis = 0; M3 pelvis0; int footSide(int geom) const; std::vector<char> legJ;
+	Vec grounded(const Vec &bias, const std::vector<Col> &floor); Vec lamF;
 	void solve(const Vec &b, const Vec &prev, const Vec &ub, int nmus, Vec &out);
 };

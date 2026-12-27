@@ -54,7 +54,9 @@ Abilities raw(MuscleBody &b, const VectorXd &health, const VectorXd &seized) {
 	vector<string> tr{"flex_extension", "lat_bending", "axial_rotation"}; k.pose({{"flex_extension", -20}}, tr); r.trunk = Rig::most([&](double t) { return k.leftover(k.grav * t, nullptr, 0, 6); }, 12); return r;
 }
 }
+static Abilities whole; static bool known = false;
+void measureWhole(const mjModel *m, const vector<double> &stand) { if (known) return; MuscleBody b; b.init(m); VectorXd q = Map<const VectorXd>(stand.data(), stand.size()); b.start(q); whole = raw(b, VectorXd::Ones(b.nu), VectorXd::Zero(b.nu)); known = true; }
 Abilities measure(MuscleBody &b) {
-	static map<const mjModel *, Abilities> whole; auto it = whole.find(b.m); if (it == whole.end()) it = whole.emplace(b.m, raw(b, VectorXd::Ones(b.nu), VectorXd::Zero(b.nu))).first; const Abilities &w = it->second; Abilities r = raw(b, b.health, b.seized); auto f = [](double x, double y) { return y > 1e-9 ? min(1., x / y) : 0; };
+	if (!known) { whole = raw(b, VectorXd::Ones(b.nu), VectorXd::Zero(b.nu)); known = true; } const Abilities &w = whole; Abilities r = raw(b, b.health, b.seized); auto f = [](double x, double y) { return y > 1e-9 ? min(1., x / y) : 0; };
 	for (int z = 0; z < 2; z++) { r.leg[z] = f(r.support[z], w.support[z]); r.step[z] = f(r.step[z], w.step[z]); r.reach[z] = f(r.lift[z], w.lift[z]); r.swing[z] = f(r.side[z], w.side[z]); r.grip[z] = f(r.squeeze[z], w.squeeze[z]); } r.upright = f(r.trunk, w.trunk); return r;
 }

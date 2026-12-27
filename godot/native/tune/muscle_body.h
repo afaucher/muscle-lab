@@ -20,9 +20,10 @@ struct Gait {                                                            // how 
 	double pelvisHold = 15, pelvisStiff = 60;                            // keep the pelvis level and facing the way it walks
 	double loadFirst = .6;                                               // before a foot lifts, the other must carry this share of the weight (waits up to 0.2 s)
 	double stepEdge = .012;                                              // take a step once the body is headed this close to the edge of its feet (m)
-	static const int N = 32; double *data() { return &width; } const double *data() const { return &width; }
+	double backStep = .32, backLean = 1.1;                               // longest step backwards (m); how far it bends forward for one (rad per m)
+	static const int N = 34; double *data() { return &width; } const double *data() const { return &width; }
 };
-inline Gait saving() { Gait g; g.swing[0] = g.swing[1] = .25; g.both = .1; g.aimRate = .7; g.aimLock = .05; g.unload = .01; g.width = .2; g.swingPull = 120; g.footPush = 160; return g; }  // quick steps to catch a fall
+inline Gait saving() { Gait g; g.swing[0] = g.swing[1] = .32; g.balance = 150; g.upright = 3; g.pelvisHold = 4; g.crouch = .04; return g; }  // the first step after a shove: quick, and balance matters more than posture
 struct GaitInfo { const char *name; double lo, hi, step; }; extern const GaitInfo gaitInfo[Gait::N];
 struct MuscleBody {
 	using Vec = Eigen::VectorXd; using Mat = Eigen::MatrixXd; using V3 = Eigen::Vector3d; using M3 = Eigen::Matrix3d;
@@ -39,7 +40,7 @@ struct MuscleBody {
 	struct Push { int body; V3 f; V3 at; double left; }; std::vector<Push> pushes; // a shove or a bullet's kick, for a short time
 
 	// ---- stepping
-	enum Mode { STAND, SHIFT, SWING, DOUBLE }; Mode mode = STAND; Gait gait, rescue = saving(); bool catching = false; const Gait &now() const { return catching ? rescue : gait; } // rescue: settings for the steps that save it after a shove
+	enum Mode { STAND, SHIFT, SWING, DOUBLE }; Mode mode = STAND; Gait gait, rescue = saving(); bool catching = false; int rescueSteps = 1; bool useBare = false; const Gait &now() const { return catching ? rescue : gait; } // rescue: settings for the steps that save it after a shove
 	 bool autostep = true;    // autostep: take a step when a shove would topple it
 	double heading = 0, clock = 0, speed = 0; int sw = 0, steps = 0; bool going = false, moved = false; Eigen::Vector2d goal{0, 0}; double arrive = .4; // clock: seconds into this phase; sw: the foot in the air
 	bool plant[2] = {true, true}; Vec resid, asked, jointAcc; Eigen::Vector2d footAim{0, 0}, copWant{0, 0};
@@ -54,9 +55,10 @@ struct MuscleBody {
 	Vec start(Vec q);                                                   // feet flat on the floor, weight just ahead of the ankles
 	void tick(const Vec &target, double drop);                          // one control tick (dt); drop lowers the weight, for a crouch
 	int jointIndex(const std::string &name) const;                      // position among the independent joints, or -1
+	bool down() const { return d->subtree_com[2] < .55; }                 // on the floor (weight below 55 cm); use this rather than comerr once it can step
 	double footLoad(int k) const; Eigen::Vector2d footCentre(int k) const { return centre(k); }
 private:
-	using V2 = Eigen::Vector2d; V2 offC[2], boxLo[2], boxHi[2]; M3 flatR[2]; double flatZ = 0, comZ = 0, len = 0, swT = 0, copT = 0; V3 sr, sv, sa; V2 cop0{0, 0}, cop1{0, 0}; double aimYaw = 0;
+	using V2 = Eigen::Vector2d; V2 offC[2], boxLo[2], boxHi[2]; M3 flatR[2]; int bare = 0, caught = 0; double tilt = 0, flatZ = 0, comZ = 0, len = 0, swT = 0, copT = 0; V3 sr, sv, sa; V2 cop0{0, 0}, cop1{0, 0}; double aimYaw = 0;
 	V2 centre(int k) const; void corners(int k, std::vector<V2> &p, double margin) const; V2 capture(const V3 &com, const V3 &vc, double w) const;
 	void plan(const V3 &com, const V3 &vc, double w); void lift(int k); void land(); bool shouldStep(const V3 &com, const V3 &vc, double w); void settle(const V3 &com);
 	struct Col { int k; int idx[64]; double v[64]; };
