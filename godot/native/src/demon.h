@@ -24,7 +24,7 @@ class Demon : public godot::RefCounted {
 	struct State { double health = 1, seized = 0, act = 0, shownAct = -1; float bulge = 0; double cutAge = 9; godot::Vector3 x, v, at, vel; bool first = true; godot::Vector4 sent; };
 	std::vector<State> st; std::vector<double> len0; std::vector<godot::RID> inst; std::vector<char> hidden; std::vector<std::vector<godot::Vector4>> holes; std::vector<godot::Vector2> cut;
 	std::thread th; std::mutex mu; std::condition_variable cv; int want = 0; bool busy = false, quit = false; double fell = -1; bool autofall = true; Abilities can{}; bool recheck = true;
-	void loop(); void tickOnce(); void limp_gait(); void learn_gaits(const std::string &dir, bool trained); std::map<std::string, Gait> gaits; std::string limping; bool lame = false; void grab(std::vector<godot::Transform3D> &t); void refresh();
+	void loop(); void tickOnce(); void limp_gait(); void learn_crawl(const std::string &file); void learn_gaits(const std::string &dir, bool trained); std::map<std::string, Gait> gaits; std::string limping; bool lame = false; void grab(std::vector<godot::Transform3D> &t); void refresh();
 protected:
 	static void _bind_methods();
 public:

@@ -40,7 +40,7 @@ void Crawler::tick() {
 		int h = mj_name2id(b.m, mjOBJ_BODY, arm ? "midph3_l" : "midph3_r"); double L = hypot(b.d->xpos[3 * h] - goal[0], b.d->xpos[3 * h + 1] - goal[1]); if (t > .3) nearest = min(nearest, L); if (nearest < .2) grabbed = true;
 		if (t > 1.1) { what = CRAWL; t = 0; phase = arm ? .6 : .1; for (int k = 0; k < b.n; k++) from[k] = b.d->qpos[b.ind[k]]; } return;
 	}
-	double er = steer ? headingError() / D : 0, tu = min(1., max(0., fabs(er) - 7) / g.turnFull) * (er < 0 ? -1 : 1);                      // + is to its left
+	double er = steer ? headingError() / D : 0, tu = min(1., max(0., fabs(er) - 7) / g.turnFull) * (er < 0 ? -1 : 1) * min(1., max(0., (chestDown() - .35) / .4));   // no hard turns while it is tipping                      // + is to its left
 	for (int s = 0; s < 2; s++) {
 		double p = phase + (s ? .5 : 0); p -= floor(p); static const double at[5] = {0, .2, .62, .82, 1}; int i = 0; while (i < 3 && p >= at[i + 1]) i++; double x = (p - at[i]) / (at[i + 1] - at[i]); x = x * x * (3 - 2 * x);
 		{ double in = max(0., s ? tu : -tu), out = max(0., s ? -tu : tu); for (int c = 0; c < 4; c++) set(q, A[s][c], (1 - in) * ((1 - x) * g.arm[i][c] + x * g.arm[(i + 1) % 4][c] + (c ? 0 : out * g.wide)) + in * g.hold[c]); } set(q, A[s][4], g.palm); set(q, A[s][5], 0); set(q, A[s][6], 0);
