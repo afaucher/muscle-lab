@@ -11,7 +11,7 @@ varying mat3 v_turn;
 float h3(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float vn(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(h3(i), h3(i + vec3(1, 0, 0)), f.x), mix(h3(i + vec3(0, 1, 0)), h3(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(h3(i + vec3(0, 0, 1)), h3(i + vec3(1, 0, 1)), f.x), mix(h3(i + vec3(0, 1, 1)), h3(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
 float fbm(vec3 p) { return 0.5 * vn(p) + 0.25 * vn(p * 2.03 + 7.0) + 0.125 * vn(p * 4.1 + 3.0) + 0.0625 * vn(p * 8.3); }
-void vertex() { v_o = CUSTOM0.xyz; v_b = COLOR.rg; vec3 a = CUSTOM1.xyz, t = normalize(TANGENT), n = normalize(NORMAL), r = normalize(CUSTOM2.xyz); v_turn = mat3(MODELVIEW_MATRIX) * mat3(t, cross(n, t), n) * transpose(mat3(a, cross(r, a), r)); }   // rest space to view space, from how the skeleton turned this point
+void vertex() { v_o = CUSTOM0.xyz; v_b = COLOR.rg; vec3 a = CUSTOM1.xyz, t = normalize(TANGENT + vec3(1e-7)), n = normalize(NORMAL + vec3(1e-7)), r = normalize(CUSTOM2.xyz + vec3(1e-7)); v_turn = mat3(MODELVIEW_MATRIX) * mat3(t, cross(n, t), n) * transpose(mat3(a, cross(r, a), r)); }   // rest space to view space, from how the skeleton turned this point
 void fragment() {
 	float big = fbm(v_o * 38.0), fine = fbm(v_o * vec3(260.0, 120.0, 260.0)), cav = smoothstep(0.2, 0.95, v_b.x), fw = length(fwidth(v_o));
 	float lod = 1.0 - smoothstep(0.00035, 0.0011, fw);

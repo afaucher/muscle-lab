@@ -171,7 +171,7 @@ func _eye() -> Vector3: return Vector3(0, 1.55, 4.3)
 
 func _drive(d: DemonView, dt: float) -> void:
 	if not coming or dt <= 0.0 or d.body.status().time < 1.0: return
-	d.mind.target = _eye() - Vector3(0, 0.16, 0); d.mind.think()
+	d.mind.target = _eye() - Vector3(0, 0.16, 0); d.mind.feet = Vector3(_eye().x, 0, _eye().z); d.mind.think()
 
 func _hooks(d: DemonView) -> void:
 	d.fighter.struck.connect(func(a: String, v: float, _at: Vector3): _note("%s hit you at %.1f m/s" % [a.capitalize(), v]); sting = clampf(v / 5.0, 0.3, 1.0); shake = 2.0; _play("thump"))
@@ -279,7 +279,7 @@ func _test(a: PackedStringArray) -> void:
 					var ok := 0; var total := 0.0
 					for k in 8:
 						demon.restore(); seed(k); demon.beat = k * 0.77; demon.gait_mix = 0.0; Menace.ARMS_UP = up
-						if g != "default": demon.body.load_gait(g)
+						if g != "default" and not demon.body.load_gait(g): push_error("Could not read the gait " + g)
 						else: demon.body.default_gait()
 						_run(1.0 + 0.13 * k); demon.fighter.go(Vector3(randf_range(-0.8, 0.8), 0, 4.3), 0.58); var t0: float = demon.body.status().time
 						while demon.body.status().time < t0 + 16.0 and not demon.body.is_limp() and demon.fighter.distance(Vector3(0, 0, 4.3)) > 0.0 and demon.body.walking().going: _run(0.1)
@@ -297,7 +297,7 @@ func _test(a: PackedStringArray) -> void:
 				if demon.mind.now != said: said = demon.mind.now; print("%.1f s   -> %s" % [demon.body.status().time, said])
 				for i in 4: demon.body.sync(); demon.fighter.watch(); _drive(demon, 0.01); _between(); _pose(demon, demon.body.status().time); demon.body.advance(1)
 				demon.body.sync(); demon.refresh(1.0); demon.eyes.look = cam.global_position; demon.eyes.alive = not demon.body.is_limp(); demon.eyes.step(0.04); sting = maxf(0.0, sting - 0.07); shake = maxf(0.0, shake - 0.3); ui.sting.color.a = sting * 0.45; _aim_cam(); _show()
-				if n % 50 == 0: print("%.1f s  %.2f m away  %s  steps %d  %s" % [demon.body.status().time, demon.fighter.distance(_eye()), demon.body.walking().phase, demon.body.walking().steps, log_lines[0] if log_lines.size() else ""], "  [", demon.mind.now, "]  right arm reach %.2f grip %.2f swing %.2f, left %.2f %.2f %.2f, legs %.2f %.2f" % ["reach_r", "grip_r", "swing_r", "reach_l", "grip_l", "swing_l", "leg_r", "leg_l"].map(func(k): return demon.body.abilities()[k]))
+				if n % 50 == 0: print("%.1f s  %.2f m away  %s  steps %d  %s" % [demon.body.status().time, demon.fighter.distance(_eye()), demon.body.walking().phase, demon.body.walking().steps, log_lines[0] if log_lines.size() else ""], "  ", demon.body.crawl_state().doing if demon.body.is_limp() else "", " %.2f m from your feet" % demon.mind.floor_distance() if demon.body.is_limp() else "", "  [", demon.mind.now, "]  right arm reach %.2f grip %.2f swing %.2f, left %.2f %.2f %.2f, legs %.2f %.2f" % ["reach_r", "grip_r", "swing_r", "reach_l", "grip_l", "swing_l", "leg_r", "leg_l"].map(func(k): return demon.body.abilities()[k]))
 				if out != "-": await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_jpg(out + "/f%04d.jpg" % n, 0.9)
 				n += 1
 		"weapons":
@@ -307,6 +307,14 @@ func _test(a: PackedStringArray) -> void:
 				for k in v[2]: aim(cam.unproject_position(c)); _run(0.09); demon.refresh(1.0)
 				_run(0.12); var hp := demon.body.health(); var lost := 0; for x in hp: if x <= 0.0: lost += 1
 				print("%s at %s: %d gone, %d hurt, " % [TOOLS[v[0]].n, v[1], lost, demon.wounded.size()], log_lines[0] if log_lines.size() else "missed"); look = c; dist = 1.3; await _snap(out + "/w%d.png" % n); look = Vector3(0, 0.95, 0); dist = 2.4; _run(3.0); print("   3 s later standing=", demon.body.status().standing); n += 1
+		"crawl":   # fall, roll over, crawl: a picture each second or so, from the side
+			ui.root.visible = false; coming = true; var n := 0; var hurt := false
+			while n < (3 if OS.has_environment("SHORT") else 12):
+				for i in 4: demon.body.sync(); demon.refresh(1.0); _pose(demon, demon.body.status().time); _drive(demon, 0.01); demon.body.advance(1)
+				demon.body.sync(); var t: float = demon.body.status().time
+				if t > 2.0 and not hurt: hurt = true; for i in demon.parts.size(): if demon.title(i).contains("astus") or demon.title(i).contains("ectus femoris"): for q in 5: demon.body.wound(i, demon.centre(i), 0.0, HOLE)
+				if t > [2.7, 3.1, 4.0, 5.0, 6.0, 7.5, 9.0, 11.0, 12.0, 12.5, 13.0, 13.5][n]:
+					demon.refresh(1.0); var c: Vector3 = demon.to_global(demon.body.crawl_state().head); c.y = 0.25; cam.fov = 40; cam.look_at_from_position(c + Vector3(2.0, 1.3, 1.9), c); await _snap(out + "/crawl%d.png" % n); n += 1
 		"near":
 			_run(1.0); var n := 0
 			for z in [0.0, 1.4, 2.4, 3.4]: demon.position.z = z; demon.refresh(1.0); dist = 4.3; await _snap(out + "/near%d.png" % n); n += 1

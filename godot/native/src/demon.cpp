@@ -31,22 +31,26 @@ static bool load(const String &dir) {
 	A = a; return true;
 }
 bool Demon::setup(const String &dir) {
-	if (!load(dir)) return false; measureWhole(A->m, A->stand); own = mj_copyModel(nullptr, A->m); if (!own || !b.init(own)) return false; arms = new Arms(b, own); int n = A->parts.size(); st.resize(n); hidden.assign(n, 0); inst.assign(n, RID()); holes.resize(n); cut.assign(n, Vector2(0, -1)); prev.resize(A->body.size()); cur = shown = prev; ok = true; reset(); th = std::thread(&Demon::loop, this); return true;
+	if (!load(dir)) return false; measureWhole(A->m, A->stand); own = mj_copyModel(nullptr, A->m); if (!own || !b.init(own)) return false; arms = new Arms(b, own); crawler = new Crawler(b); int n = A->parts.size(); st.resize(n); hidden.assign(n, 0); inst.assign(n, RID()); holes.resize(n); cut.assign(n, Vector2(0, -1)); prev.resize(A->body.size()); cur = shown = prev; ok = true; reset(); th = std::thread(&Demon::loop, this); return true;
 }
-Demon::~Demon() { if (th.joinable()) { { std::lock_guard<std::mutex> l(mu); quit = true; } cv.notify_all(); th.join(); } delete arms; }
-void Demon::loop() { std::unique_lock<std::mutex> l(mu); for (;;) { cv.wait(l, [&] { return want > 0 || quit; }); if (quit) return; int n = want; want = 0; busy = true; l.unlock(); auto t = std::chrono::steady_clock::now(); for (int i = 0; i < n; i++) tickOnce(); double e = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t).count() / n; if (recheck) { recheck = false; can = measure(b); } l.lock(); ms = ms * .95 + e * .05; busy = false; cv.notify_all(); } }
+Demon::~Demon() { if (th.joinable()) { { std::lock_guard<std::mutex> l(mu); quit = true; } cv.notify_all(); th.join(); } delete arms; delete crawler; }
+void Demon::limp_gait() {                                                           // what it changes about its walk to spare a bad leg
+	for (int k = 0; k < 2; k++) { double have = 0, all = 0; for (const char *n : {"soleus_", "gasmed_", "gaslat_"}) { int i = mj_name2id(own, mjOBJ_ACTUATOR, (std::string(n) + (k ? "l" : "r")).c_str()); if (i < 0) continue; double f = own->actuator_gainprm[mjNGAIN * i + 2]; f = f > 0 ? f : 1; all += f; have += f * (b.seized[i] > 0 ? 0 : b.health[i]); }
+		b.gait.toePress[k] = all > 0 ? -.03 * (1 - have / all) : 0; }                    // a dead calf can't hold the front of the foot down: keep the weight off the toes
+}
+void Demon::loop() { std::unique_lock<std::mutex> l(mu); for (;;) { cv.wait(l, [&] { return want > 0 || quit; }); if (quit) return; int n = want; want = 0; busy = true; l.unlock(); auto t = std::chrono::steady_clock::now(); for (int i = 0; i < n; i++) tickOnce(); double e = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t).count() / n; if (recheck) { recheck = false; can = measure(b); limp_gait(); } l.lock(); ms = ms * .95 + e * .05; busy = false; cv.notify_all(); } }
 void Demon::advance(int n) { if (!ok || n < 1) return; { std::lock_guard<std::mutex> l(mu); want = n; } cv.notify_all(); }
 void Demon::sync() { std::unique_lock<std::mutex> l(mu); cv.wait(l, [&] { return !busy && want == 0; }); }
 void Demon::grab(vector<Transform3D> &t) { for (size_t i = 0; i < A->body.size(); i++) { int k = A->body[i]; t[i] = Transform3D(upR(b.d->xmat + 9 * k), up(b.d->xpos + 3 * k)); } }
 void Demon::reset() {
-	sync(); home = Eigen::Map<Eigen::VectorXd>(A->stand.data(), A->stand.size()); arms->rest(); arms->drop(); b.stop(); b.tremor = 0; b.wish.setZero(); mj_resetData(own, b.d); b.health.setOnes(); b.seized.setZero(); home = b.start(home); target = home; drop = 0; fell = -1; ticks = 0; for (State &s : st) s = State(); for (auto &h : holes) h.clear(); for (Vector2 &c : cut) c = Vector2(0, -1);
+	sync(); home = Eigen::Map<Eigen::VectorXd>(A->stand.data(), A->stand.size()); arms->rest(); arms->drop(); crawler->stop(); b.stop(); b.tremor = 0; b.wish.setZero(); mj_resetData(own, b.d); b.health.setOnes(); b.seized.setZero(); home = b.start(home); target = home; drop = 0; fell = -1; ticks = 0; for (State &s : st) s = State(); for (auto &h : holes) h.clear(); for (Vector2 &c : cut) c = Vector2(0, -1);
 	grab(cur); prev = cur; shown = cur; can = measure(b); recheck = false; len0.resize(b.nu); for (int i = 0; i < b.nu; i++) len0[i] = b.d->actuator_length[i];
 }
 void Demon::set_pose(const Dictionary &q, double lower) {
 	target = home; Array k = q.keys(); for (int i = 0; i < k.size(); i++) { int j = b.jointIndex(String(k[i]).utf8().get_data()); if (j < 0 || b.isRoot[j]) continue; int J = b.ind[j]; double v = (double)q[k[i]] * M_PI / 180; if (own->jnt_limited[J]) v = std::min(std::max(v, A->m->jnt_range[2 * J] + .03), A->m->jnt_range[2 * J + 1] - .03); target[j] = v; } drop = lower;
 }
 void Demon::tickOnce() {
-	prev = cur; { Eigen::VectorXd q = target; if (arms->busy()) { q[arms->jTwist] += arms->twist; q[arms->jLean] += arms->lean; } b.tick(q, b.going || b.mode != MuscleBody::STAND ? 0 : drop); } arms->after(); ticks++; grab(cur); double t = ticks * b.dt;
+	prev = cur; if (crawler->what != Crawler::OFF && !b.active) crawler->tick(); else { Eigen::VectorXd q = target; if (arms->busy()) { q[arms->jTwist] += arms->twist; q[arms->jLean] += arms->lean; } b.tick(q, b.going || b.mode != MuscleBody::STAND ? 0 : drop); } arms->after(); ticks++; grab(cur); double t = ticks * b.dt;
 	if (autofall && b.active && (b.down() || b.d->xpos[3 * b.bHead + 2] < .9)) { b.active = false; fell = t; arms->rest(); }
 	const float h = b.dt;
 	for (size_t i = 0; i < st.size(); i++) {
@@ -146,6 +150,10 @@ Dictionary Demon::abilities() const {                                           
 }
 // ---- moving about and attacking. Points are in the demon node's own space.
 static godot::Vector3 upv(const Eigen::Vector3d &p) { return Vector3(p[0], p[2], -p[1]); }
+bool Demon::crawl_to(const Vector3 &at) { if (b.active) return false; crawler->goTo(at.x, -at.z, .5); if (crawler->what == Crawler::OFF) crawler->start(); return true; }  // only once it is on the floor
+void Demon::stop_crawl() { crawler->stop(); }
+bool Demon::lash(int side) { return crawler->grab(side); }
+Dictionary Demon::crawl_state() const { Dictionary r; static const char *N[] = {"off", "rolling over", "crawling", "grabbing"}; r["doing"] = N[crawler->what]; r["chest_down"] = crawler->chestDown(); r["grabbed"] = crawler->grabbed; r["nearest"] = crawler->nearest; r["off"] = crawler->headingError(); r["rolls"] = crawler->rolls; Eigen::Vector2d h = crawler->head(); r["head"] = Vector3(h[0], 0, -h[1]); return r; }
 void Demon::walk_to(const Vector3 &at, double v, double within) { b.walkTo(at.x, -at.z, v, within); } void Demon::halt() { b.stop(); }
 Vector3 Demon::position() const { auto w = b.where(); return Vector3(w[0], 0, -w[1]); }
 double Demon::facing() const { return b.heading; }                                      // radians about the up axis; 0 = towards +Z
@@ -161,5 +169,5 @@ Dictionary Demon::arm_state() const { Dictionary r; r["busy"] = arms->busy(); r[
 Transform3D Demon::hand_pose(int s) const { auto g = arms->grip(s); return Transform3D(upR(b.d->xmat + 9 * arms->bHand[s]), upv(g)); }
 void Demon::_bind_methods() {
 #define M(n, ...) ClassDB::bind_method(D_METHOD(#n, ##__VA_ARGS__), &Demon::n)
-	M(setup, "dir"); M(parts); M(bones); M(part_mesh, "part"); M(merged_mesh, "parts"); M(merged_bones); M(state_bytes, "glow"); M(set_instance, "part", "rid"); M(bind, "bone"); M(bone_pose, "bone"); M(bone_middle, "bone"); M(reset); M(set_pose, "degrees", "lower"); M(advance, "ticks"); M(sync); M(show_on, "skeleton", "alpha"); M(push_state, "wobble", "glow"); M(raycast, "origin", "direction"); M(wound, "part", "rest", "s", "radius"); M(seize, "part", "on"); M(blast, "at", "radius"); M(heal, "part"); M(shove, "bone", "point", "force", "seconds"); M(kick, "part", "velocity"); M(set_hidden, "part", "hidden"); M(health); M(seized); M(part_box, "part"); M(activation); M(status); M(abilities); M(limp, "on"); M(walk_to, "at", "speed", "stop_within"); M(halt); M(position); M(facing); M(walking); M(load_gait, "file"); M(default_gait); M(strike, "move", "side", "at", "pace"); M(aim_at, "at", "both_hands"); M(rest_arms); M(hold_weapon, "kind", "side"); M(drop_weapon); M(fire, "recoil_ns"); M(arm_state); M(hand_pose, "side"); M(is_limp);
+	M(setup, "dir"); M(parts); M(bones); M(part_mesh, "part"); M(merged_mesh, "parts"); M(merged_bones); M(state_bytes, "glow"); M(set_instance, "part", "rid"); M(bind, "bone"); M(bone_pose, "bone"); M(bone_middle, "bone"); M(reset); M(set_pose, "degrees", "lower"); M(advance, "ticks"); M(sync); M(show_on, "skeleton", "alpha"); M(push_state, "wobble", "glow"); M(raycast, "origin", "direction"); M(wound, "part", "rest", "s", "radius"); M(seize, "part", "on"); M(blast, "at", "radius"); M(heal, "part"); M(shove, "bone", "point", "force", "seconds"); M(kick, "part", "velocity"); M(set_hidden, "part", "hidden"); M(health); M(seized); M(part_box, "part"); M(activation); M(status); M(abilities); M(limp, "on"); M(crawl_to, "at"); M(stop_crawl); M(lash, "side"); M(crawl_state); M(walk_to, "at", "speed", "stop_within"); M(halt); M(position); M(facing); M(walking); M(load_gait, "file"); M(default_gait); M(strike, "move", "side", "at", "pace"); M(aim_at, "at", "both_hands"); M(rest_arms); M(hold_weapon, "kind", "side"); M(drop_weapon); M(fire, "recoil_ns"); M(arm_state); M(hand_pose, "side"); M(is_limp);
 }

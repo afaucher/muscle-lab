@@ -46,22 +46,32 @@ script = ExtResource("4")
 script = ExtResource("5")
 question = "down"
 
-[node name="Try in turn" type="Node" parent="What now/On the ground"]
-script = ExtResource("7")
+[node name="First that fits" type="Node" parent="What now/On the ground"]
+script = ExtResource("2")
 
-[node name="Get up" type="Node" parent="What now/On the ground/Try in turn"]
-script = ExtResource("6")
-what = "get up"
+[node name="At your feet" type="Node" parent="What now/On the ground/First that fits"]
+script = ExtResource("4")
 
-[node name="Crawl" type="Node" parent="What now/On the ground/Try in turn"]
-script = ExtResource("6")
-what = "crawl"
+[node name="If at your feet" type="Node" parent="What now/On the ground/First that fits/At your feet"]
+script = ExtResource("5")
+question = "at your feet"
 
-[node name="Grab at ankle" type="Node" parent="What now/On the ground/Try in turn"]
+[node name="Grab at ankle" type="Node" parent="What now/On the ground/First that fits/At your feet"]
 script = ExtResource("6")
 what = "grab at ankle"
 
-[node name="Lie and glare" type="Node" parent="What now/On the ground/Try in turn"]
+[node name="Try in turn" type="Node" parent="What now/On the ground/First that fits"]
+script = ExtResource("7")
+
+[node name="Get up" type="Node" parent="What now/On the ground/First that fits/Try in turn"]
+script = ExtResource("6")
+what = "get up"
+
+[node name="Crawl" type="Node" parent="What now/On the ground/First that fits/Try in turn"]
+script = ExtResource("6")
+what = "crawl"
+
+[node name="Lie and glare" type="Node" parent="What now/On the ground/First that fits/Try in turn"]
 script = ExtResource("6")
 what = "lie and glare"
 

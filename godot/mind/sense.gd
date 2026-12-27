@@ -8,7 +8,7 @@ const DITHER := 0.12
 func tick(actor: Node, board: Blackboard) -> int:
 	var d: DemonView = actor; var now := d.body.abilities(); var known: Dictionary = board.get_value("can", {})
 	for k in now: known[k] = now[k] if not known.has(k) or now[k] < known[k] or now[k] > known[k] + DITHER else known[k]
-	board.set_value("can", known); d.mind.can = known; board.set_value("far", d.fighter.distance(d.mind.target))
+	board.set_value("can", known); d.mind.can = known; board.set_value("far", d.fighter.distance(d.mind.target) if not d.body.is_limp() else d.mind.floor_distance())
 	board.set_value("weak_leg", minf(known.leg_r, known.leg_l)); board.set_value("strong_leg", maxf(known.leg_r, known.leg_l))
 	if d.lost_flesh() > 0.4: d.dead = true
 	return FAILURE

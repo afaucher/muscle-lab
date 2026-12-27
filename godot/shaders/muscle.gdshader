@@ -65,6 +65,7 @@ varying vec2 f_b;        // openness, seized
 float mh(vec3 p) { p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
 vec3 mh3(vec2 p) { vec3 q = fract(p.xyx * vec3(0.1031, 0.1030, 0.0973)); q += dot(q, q.yxz + 33.33); return fract((q.xxy + q.yzz) * q.zyx); }
 
+vec3 unit(vec3 v, vec3 spare) { float l = dot(v, v); return l > 1e-14 && l < 1e14 ? v * inversesqrt(l) : spare; }   // flesh crushed flat in a fall has no direction of its own
 // value noise: x = value 0..1, yzw = its gradient, so relief costs no extra samples
 vec4 mn(vec3 x) {
 	vec3 i = floor(x); vec3 f = x - i; vec3 u = f * f * (3.0 - 2.0 * f); vec3 du = 6.0 * f * (1.0 - f);
@@ -95,8 +96,8 @@ void vertex() {
 #else
 	vec4 push = drive;
 #endif
-	vec3 rest_t = normalize(CUSTOM0.xyz + vec3(1e-6, 0.0, 0.0));
-	vec3 n = normalize(NORMAL);
+	vec3 rest_t = unit(CUSTOM0.xyz, vec3(0.0, 1.0, 0.0));
+	vec3 n = unit(NORMAL, vec3(0.0, 1.0, 0.0));
 	vec3 t = rest_t;
 	if (fibre_in_tangent) { t = TANGENT.xyz; }
 	t -= n * dot(t, n);
@@ -128,7 +129,7 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 smooth_n = normalize(NORMAL);
+	vec3 smooth_n = unit(NORMAL, VIEW);
 	#ifdef MERGED
 	float act = clamp(v_state.x, 0.0, 1.0); float seize = clamp(v_state.y, 0.0, 1.0);
 #else
@@ -236,12 +237,12 @@ void fragment() {
 	vec3 g_fin = l2 * hk * bs * 2.0 * f2.yzw * vec3(760.0, 760.0, 26.0);
 	vec3 g1 = g_big * (1.0 - 0.5 * ten) + g_bun + g_fin * mix(0.000085, 0.00011, ten) + l3 * f3.yzw * vec3(2300.0, 2300.0, 95.0) * 0.00003;
 	vec3 g2 = (g_big + 0.55 * g_bun + 0.3 * g_fin * 0.00009) * (1.0 - 0.35 * pool);
-	vec3 T = normalize(v_along.xyz - smooth_n * dot(v_along.xyz, smooth_n)); vec3 B = normalize(v_across);
+	vec3 T = unit(v_along.xyz - smooth_n * dot(v_along.xyz, smooth_n), unit(cross(smooth_n, vec3(0.3, 0.9, 0.3)), vec3(1.0, 0.0, 0.0))); vec3 B = unit(v_across, cross(smooth_n, T));
 	vec2 dens = vec2(v_along.w, v_rest.w);
 	vec3 dent = v_turn * w_grad;
 	vec3 s1 = (B * dot(g1.xy, dens) + T * g1.z) * relief + dent; s1 -= smooth_n * dot(s1, smooth_n);
 	vec3 s2 = (B * dot(g2.xy, dens) + T * g2.z) * relief + dent; s2 -= smooth_n * dot(s2, smooth_n);
-	vec3 bump_n = normalize(smooth_n - s1); f_film_n = normalize(smooth_n - s2);
+	vec3 bump_n = unit(smooth_n - s1, smooth_n); f_film_n = unit(smooth_n - s2, smooth_n);
 
 	float base_rough = clamp(mix(mix(0.62, 0.40, wet), mix(0.5, 0.36, wet), ten) + (b2 - 0.5) * 0.12 - 0.08 * film + (1.0 - l1) * 0.05 + 0.2 * w_in * wound_age, 0.2, 1.0);
 	float film_amt = wet * mix(mix(0.22, 1.0, smoothstep(0.34, 0.6, big.x * 0.7 + mac.x * 0.3 + 0.15 * film)), 0.5, ten) * mix(0.35, 1.0, cav);
@@ -252,7 +253,7 @@ void fragment() {
 	f_a = vec4(base_rough, film_amt, film_rough, ten); f_b = vec2(open, seize * bel);
 
 	ALBEDO = alb;
-	NORMAL = normalize(mix(bump_n, f_film_n, film_amt * 0.7));   // used for reflections of the surroundings; light() uses both
+	NORMAL = unit(mix(bump_n, f_film_n, film_amt * 0.7), smooth_n);   // used for reflections of the surroundings; light() uses both
 	METALLIC = 0.0;
 	ROUGHNESS = mix(base_rough, max(film_rough, 0.12), film_amt * 0.85);
 	SPECULAR = mix(0.12, 0.5, film_amt) * open;
@@ -270,8 +271,9 @@ void fragment() {
 
 // LIGHT_COLOR already carries a factor of pi. DIFFUSE_LIGHT is multiplied by ALBEDO afterwards.
 void light() {
-	vec3 lc = LIGHT_COLOR * ATTENUATION; vec3 S = normalize(NORMAL); vec3 F_N = normalize(f_film_n);
-	vec3 B = normalize(v_across); vec3 T = normalize(v_along.xyz);
+	vec3 d_was = DIFFUSE_LIGHT; vec3 s_was = SPECULAR_LIGHT;
+	vec3 lc = LIGHT_COLOR * ATTENUATION; vec3 S = unit(NORMAL, VIEW); vec3 F_N = unit(f_film_n, S);
+	vec3 B = unit(v_across, vec3(1.0, 0.0, 0.0)); vec3 T = unit(v_along.xyz, vec3(0.0, 1.0, 0.0));
 	float rough = f_a.x; float film_amt = f_a.y; float film_rough = f_a.z; float ten = f_a.w; float open = f_b.x;
 	float nl = max(dot(S, LIGHT), 0.0); float nv = clamp(dot(S, VIEW), 0.0, 1.0);
 	vec3 H = normalize(LIGHT + VIEW); float lh = max(dot(LIGHT, H), 0.0); float fre = pow(1.0 - lh, 5.0);
@@ -282,7 +284,7 @@ void light() {
 	// meat highlight, stretched across the fibres
 	{
 		float at = max(0.07, rough * 0.42); float ab = rough * 1.25; float th = dot(T, H); float bh = dot(B, H); float nh = max(dot(S, H), 0.0);
-		float q = th * th / (at * at) + bh * bh / (ab * ab) + nh * nh; float D = 1.0 / (at * ab * q * q);
+		float q = th * th / (at * at) + bh * bh / (ab * ab) + nh * nh; float D = min(1.0 / (at * ab * q * q), 60.0);
 		vec3 tint = mix(vec3(1.0, 0.62, 0.55), vec3(1.0, 0.95, 0.85), ten);
 		SPECULAR_LIGHT += lc / PI * tint * D * (0.04 + 0.9 * fre) * 0.25 * nl / max(mix(nl, nv, 0.5), 0.18) * open * mix(0.55, 0.8, ten) * SPECULAR_AMOUNT;
 	}
@@ -293,4 +295,5 @@ void light() {
 		float vis = 0.5 / max(fl * sqrt(a2 + (1.0 - a2) * fv * fv) + fv * sqrt(a2 + (1.0 - a2) * fl * fl), 0.02);
 		SPECULAR_LIGHT += lc / PI * film_amt * open * min(D, 400.0) * vis * (0.04 + 0.96 * fre) * fl * SPECULAR_AMOUNT;
 	}
+	if (any(isnan(SPECULAR_LIGHT)) || any(isnan(DIFFUSE_LIGHT)) || any(isinf(SPECULAR_LIGHT))) { DIFFUSE_LIGHT = d_was; SPECULAR_LIGHT = s_was; }   // one bad pixel on a folded muscle would bloom into a white flare
 }

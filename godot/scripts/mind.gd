@@ -10,7 +10,7 @@ const NATURES := {
 	steady = {walk_on = 0.4, bad_leg = 0.15, care = 3.0, pace = 1.0, likes = {swipe = 1.4, jab = 1.2}},
 	cautious = {walk_on = 0.55, bad_leg = 0.35, care = 1.8, pace = 0.95, likes = {jab = 2.0, backhand = 1.3}}}
 
-var demon: DemonView; var target := Vector3.ZERO; var nature: Dictionary = NATURES.steady; var nature_name := "steady"
+var demon: DemonView; var target := Vector3.ZERO; var feet := Vector3.ZERO; var nature: Dictionary = NATURES.steady; var nature_name := "steady"
 var tree: BeehaveTree; var now := ""; var can := {};   # what it believes it can do
 var trail := []; var _pick := {}; var _until := 0.0
 
@@ -21,6 +21,9 @@ func think() -> void:   # only while the body's physics is idle
 	if demon.body.walking().phase == "stand": demon.settled += 0.016
 	else: demon.settled = 0.0
 	var was := now; tree.tick(); if now != was: trail.push_front(now); if trail.size() > 6: trail.pop_back()
+
+func floor_distance() -> float: var h: Vector3 = demon.to_global(demon.body.crawl_state().head); h.y = feet.y; return h.distance_to(feet)
+func can_drag() -> bool: return maxf(can.get("reach_r", 0.0), can.get("reach_l", 0.0)) > 0.2
 
 func aim_point() -> Vector3: var from := demon.to_global(demon.body.position()); from.y = target.y; return target - (target - from).normalized() * 0.12
 func stand_off() -> float: return 0.93 if demon.fighter.weapon == "club" else 0.58

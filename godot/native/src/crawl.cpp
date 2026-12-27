@@ -13,6 +13,7 @@ double Crawler::facing() const { const double *R = b.d->xmat + 9 * b.bTorso; Mat
 double Crawler::chestDown() const { Matrix3d T = Map<const Matrix<double, 3, 3, RowMajor>>(b.d->xmat + 9 * b.bTorso) * b.torso0.transpose(); return -(T * Vector3d(0, -1, 0))[2]; }
 void Crawler::pickSide() { Matrix3d T = Map<const Matrix<double, 3, 3, RowMajor>>(b.d->xmat + 9 * b.bTorso) * b.torso0.transpose(); double lean = (T * Vector3d(1, 0, 0))[2]; rollSide = lean > 0 ? 0 : 1; }   // roll onto the shoulder that is already lower
 Vector2d Crawler::head() const { return Vector2d(b.d->xpos[3 * b.bHead], b.d->xpos[3 * b.bHead + 1]); }
+bool Crawler::grab(int s) { if (what != CRAWL) return false; what = GRAB; arm = s; t = 0; nearest = 9; grabbed = false; for (int k = 0; k < b.n; k++) from[k] = b.d->qpos[b.ind[k]]; return true; }
 void Crawler::goTo(double x, double y, double r) { goal = Vector2d(x, y); within = r; }
 double Crawler::headingError() const { Vector2d d = goal - Vector2d(b.d->xpos[3 * b.bTorso], b.d->xpos[3 * b.bTorso + 1]); double e = atan2(d[0], -d[1]) - facing(); while (e > M_PI) e -= 2 * M_PI; while (e < -M_PI) e += 2 * M_PI; return e; }
 bool Crawler::faceDown() const { Matrix3d T = Map<const Matrix<double, 3, 3, RowMajor>>(b.d->xmat + 9 * b.bTorso) * b.torso0.transpose(); return (T * Vector3d(0, -1, 0))[2] < -.5; }
@@ -31,7 +32,14 @@ void Crawler::tick() {
 	}
  VectorXd q = b.qr; double u = min(1., t / .8); u = u * u * (3 - 2 * u); if (u >= 1) phase += b.dt / g.beat; t += b.dt;
 	auto wave = [&](double at) { return sin(2 * M_PI * (phase - at)); };
-	double tu = steer ? min(1., max(-1., headingError() / (g.turnFull * D))) : 0;                      // + is to its left
+	if (what == GRAB) {                                                     // arm back, then out; the other arm props it up
+		static const double back[4] = {40, 95, 0, 100}, out[4] = {60, 179, 0, 4}, prop[4] = {80, 75, 40, 100}; double x = t < .3 ? t / .3 : 1, y = t < .3 ? 0 : min(1., (t - .3) / .28); x = x * x * (3 - 2 * x); t += b.dt; VectorXd q = b.qr;
+		for (int s = 0; s < 2; s++) { for (int c = 0; c < 4; c++) set(q, A[s][c], s == arm ? (1 - y) * back[c] + y * out[c] : prop[c]); set(q, A[s][4], g.palm); set(q, L[s][1], -g.spread); set(q, L[s][3], g.knee); set(q, L[s][4], -30); }
+		set(q, S[0], g.arch); set(q, S[1], (arm ? -1 : 1) * -10. * y); set(q, S[2], (arm ? -1 : 1) * 12. * y); q = (1 - x) * from + x * q; follow(q, 1 + y); b.drive();
+		int h = mj_name2id(b.m, mjOBJ_BODY, arm ? "midph3_l" : "midph3_r"); double L = hypot(b.d->xpos[3 * h] - goal[0], b.d->xpos[3 * h + 1] - goal[1]); if (t > .3) nearest = min(nearest, L); if (nearest < .2) grabbed = true;
+		if (t > 1.1) { what = CRAWL; t = 0; phase = arm ? .6 : .1; for (int k = 0; k < b.n; k++) from[k] = b.d->qpos[b.ind[k]]; } return;
+	}
+	double er = steer ? headingError() / D : 0, tu = min(1., max(0., fabs(er) - 7) / g.turnFull) * (er < 0 ? -1 : 1);                      // + is to its left
 	for (int s = 0; s < 2; s++) {
 		double p = phase + (s ? .5 : 0); p -= floor(p); static const double at[5] = {0, .2, .62, .82, 1}; int i = 0; while (i < 3 && p >= at[i + 1]) i++; double x = (p - at[i]) / (at[i + 1] - at[i]); x = x * x * (3 - 2 * x);
 		{ double in = max(0., s ? tu : -tu), out = max(0., s ? -tu : tu); for (int c = 0; c < 4; c++) set(q, A[s][c], (1 - in) * ((1 - x) * g.arm[i][c] + x * g.arm[(i + 1) % 4][c] + (c ? 0 : out * g.wide)) + in * g.hold[c]); } set(q, A[s][4], g.palm); set(q, A[s][5], 0); set(q, A[s][6], 0);

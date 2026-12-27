@@ -3,10 +3,10 @@ extends ActionLeaf
 ## One thing to do. Each reports what really happened: a blow that misses or a walk that ends in a fall has FAILED, and the tree chooses again.
 
 @export_enum("stay down", "brace", "get up", "crawl", "grab at ankle", "lie and glare", "switch hands", "let go of weapon", "attack", "aim and fire", "walk up", "scream") var what := "walk up"
-var began := 0.0; var landed := 0; var last_far := 99.0; var last_gain := 0.0; var shots := 0
+var began := 0.0; var landed := 0; var last_far := 99.0; var last_gain := 0.0; var lashed := false
 
 func before_run(actor: Node, board: Blackboard) -> void:
-	var d: DemonView = actor; began = d.body.status().time; landed = 0; last_far = board.get_value("far", 99.0); last_gain = began; d.mind.now = what
+	var d: DemonView = actor; began = d.body.status().time; landed = 0; lashed = false; last_far = board.get_value("far", 99.0); last_gain = began; d.mind.now = what
 	if what == "attack" and not d.fighter.struck.is_connected(_hit): d.fighter.struck.connect(_hit)
 func after_run(actor: Node, _b: Blackboard) -> void:
 	if what == "walk up" and not actor.body.is_limp(): actor.fighter.halt()
@@ -18,17 +18,28 @@ func tick(actor: Node, board: Blackboard) -> int:
 	var d: DemonView = actor; var f := d.fighter; var m := d.mind; var t: float = d.body.status().time
 	match what:
 		"stay down":
+			d.body.stop_crawl()
 			if not d.body.is_limp(): d.body.limp(true)
 			return RUNNING
 		"brace": m.brace(); return RUNNING if d.body.status().falling else SUCCESS
 		"get up": return FAILURE                                 # the body can't do this yet
 		"crawl":
-			if not d.body.has_method("crawl_to"): return FAILURE   # nor this
-			d.body.call("crawl_to", d.to_local(m.target)); return RUNNING
-		"grab at ankle": return FAILURE
+			var near := board.get_value("far", 99.0) as float
+			if near < last_far - 0.05: last_far = near; last_gain = t
+			if t - last_gain > 25.0 or not m.can_drag(): d.body.stop_crawl(); return FAILURE   # it can't get anywhere like this
+			if f.weapon != "bare": f.let_go()
+			d.body.crawl_to(d.to_local(m.feet)); return RUNNING
+		"grab at ankle":
+			var s: Dictionary = d.body.crawl_state(); var side := 0 if board.get_value("can").reach_r >= board.get_value("can").reach_l else 1
+			if not lashed:
+				if s.doing != "crawling" or not m.can_drag(): return FAILURE
+				d.body.crawl_to(d.to_local(m.feet)); lashed = d.body.lash(side); d.eyes.attack(); return RUNNING
+			if t - began < 0.05 or s.doing == "grabbing": return RUNNING
+			lashed = false; if s.grabbed: f.struck.emit("grab", 1.0, m.feet); return SUCCESS
+			return FAILURE
 		"lie and glare":
 			if f.weapon != "bare": f.let_go()
-			return RUNNING
+			return RUNNING if t - began < 1.5 else SUCCESS           # then see whether anything has changed
 		"switch hands":
 			var other: int = 1 - d.body.arm_state().weapon_side; var z := "_r" if other == 0 else "_l"; var can: Dictionary = board.get_value("can")
 			if can["reach" + z] < 0.35 or can["grip" + z] < 0.3: return FAILURE

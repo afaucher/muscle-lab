@@ -8,15 +8,17 @@ struct CrawlGait {                                                         // al
 	double palm = 14.88, arch = -8.684, sway = -53.22, swayAt = -0.0471, twist = 10.92, twistAt = 0.3099; // palm turn; back bent up; side bend and twist, and when in the beat
 	double hip = 0.8786, hipSwing = 13.18, knee = 0.1804, kneeSwing = 50.94, legAt = 0.3342, spread = 10.13;    // legs, if they still work
 	double kArm = 1.183, kBack = 1.737, kLeg = 1.175, damp = 0.4027;                        // how firmly each part keeps to its pose
-	double turnBend = 12, turnTwist = 0, hold[4] = {40, 90, 0, 90}, wide = 0, turnFull = 45; // to turn: bend that way, the inside arm waits in this pose, the outside arm reaches wider; full turn at this many degrees off
+	double turnBend = 18.42, turnTwist = -6.789, hold[4] = {119.6, 61.37, 103.9, 46.31}, wide = -71.46, turnFull = 25; // to turn: bend that way, the inside arm waits in this pose, the outside arm reaches wider; full turn at this many degrees off
 	static const int N = 41; double *data() { return &beat; } const double *data() const { return &beat; }
 };
-struct RollKey { double t, near_[4], far_[4], trunk[3], legNear[3], legFar[3]; };   // near: the side it rolls onto. Arms as above; trunk: bend, side bend, twist; legs: hip, spread, knee
-struct RollGait { double t0 = .45, a[2][17] = {{0, 60, 0, 40, 40, 90, 0, 20, 10, 0, 0, 0, -5, 10, 30, -5, 60}, {20, 150, 0, 40, 130, 85, 0, 20, 10, 10, 35, 0, 0, 10, 60, 20, 60}}, t1 = 1.2, k = 1.5; static const int N = 37; double *data() { return &t0; } };
+struct RollGait {                                                          // getting from its back to its front: two poses, tuned offline. In each: near arm (4), far arm (4), trunk bend, side bend, twist, near leg hip, spread, knee, far leg the same. Near is the side it rolls onto
+	double t0 = 0.3306, a[2][17] = {{77.58, 83.15, 10.92, 52.45, 8.951, 87.53, -18.53, -0.1388, 54.28, 14.09, 0.5468, -25.79, -57.77, -40.9, 12.21, 72.74, 36.56}, {-10.24, 77.74, 22.75, 49.24, 168.9, 155.9, -59.07, 9.071, 47.82, -43.55, 23.87, -58.8, 56.61, -12.13, 127, 28.13, 83.25}}, t1 = 0.7913, k = 2.298; static const int N = 37; double *data() { return &t0; }
+};
 struct Crawler {
-	enum Phase { OFF, ROLL, CRAWL, REST }; Phase what = OFF; RollGait r; int rollSide = 0, rolls = 0; double chestDown() const; Eigen::Vector2d head() const; double headingError() const; bool steer = true;
+	enum Phase { OFF, ROLL, CRAWL, GRAB }; Phase what = OFF; RollGait r; int rollSide = 0, rolls = 0; double chestDown() const; Eigen::Vector2d head() const; double headingError() const; bool steer = true;
 	using Vec = Eigen::VectorXd; MuscleBody &b; CrawlGait g; double phase = 0, t = 0; Eigen::Vector2d goal{0, 0}; double within = .8; Vec from;
-	Crawler(MuscleBody &body); void start(); void stop() { what = OFF; } void goTo(double x, double y, double stopWithin); void tick(); double facing() const; bool faceDown() const; // facing: where the head points, 0 = -y, like heading
+	Crawler(MuscleBody &body); void start(); void stop() { what = OFF; } bool grab(int side); double nearest = 9; int arm = 0; bool grabbed = false;                 // lash out along the floor at the goal; nearest: how close the hand came (m)
+	void goTo(double x, double y, double stopWithin); void tick(); double facing() const; bool faceDown() const; // facing: where the head points, 0 = -y, like heading
 	void lie(Vec &q);                                                      // put it on the floor face down, for tests
 	void follow(const Vec &qt, double effort = 1);                         // muscles pull the joints towards a pose, with no idea of balance
 private:
