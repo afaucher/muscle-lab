@@ -9,18 +9,20 @@
 #include <string>
 #include <vector>
 struct Gait {                                                            // how it walks; damage changes these. [0] right leg, [1] left leg. All doubles, in this order: add new ones at the END, with a line in gaitInfo
-	double width = .17, swing[2] = {.45, .45}, both = .16;               // metres between feet; seconds a foot is in the air; seconds on both feet
-	double maxStep = .42, crouch = .035, lean = 0, lift[2] = {.045, .045}, turn = .25; // longest step; metres lower than standing; forward trunk lean (rad); foot lift; most it turns per step (rad)
-	double legHold = .1;                                                 // how strongly the legs keep to their target pose while stepping
-	double speed = .45;                                                  // metres a second it tries for
-	double swingPull = 100, swingStiff = 400, balance = 60, upright = 8; // how much each aim counts: foot path, its stiffness, weight over the feet, trunk
-	double aimRate = .35, aimLock = .06, unload = .04, landing = .55;    // how fast the landing spot may change (per tick), when it is fixed (s before landing), how long the foot goes straight up first (s), earliest landing (share of swing)
-	double ahead[2] = {1, 1}, outward[2] = {1, 1};                       // where the foot lands compared with where theory says: along, across
-	double copEdge = .008, heightHold = 40, hipDrop = 0, footPush = 90;  // keep the pressure this far inside the foot; hold height; let the trunk tip over the standing leg (rad); most the foot is accelerated (m/s2)
+	double width = 0.157, swing[2] = {0.478, 0.476}, both = 0.124;               // metres between feet; seconds a foot is in the air; seconds on both feet
+	double maxStep = 0.422, crouch = 0.018, lean = -0.041, lift[2] = {.05, .05}, turn = 0.243; // longest step; metres lower than standing; forward trunk lean (rad); foot lift; most it turns per step (rad)
+	double legHold = 0.032;                                                 // how strongly the legs keep to their target pose while stepping
+	double speed = 0.485;                                                  // metres a second it tries for
+	double swingPull = 68.663, swingStiff = 473.194, balance = 52.656, upright = 12.064; // how much each aim counts: foot path, its stiffness, weight over the feet, trunk
+	double aimRate = 0.408, aimLock = 0.095, unload = 0.025, landing = 0.51;    // how fast the landing spot may change (per tick), when it is fixed (s before landing), how long the foot goes straight up first (s), earliest landing (share of swing)
+	double ahead[2] = {1.15, 1.15}, outward[2] = {1.25, 1.25};                       // where the foot lands compared with where theory says: along, across
+	double copEdge = .008, heightHold = 35.858, hipDrop = 0, footPush = 90;  // keep the pressure this far inside the foot; hold height; let the trunk tip over the standing leg (rad); most the foot is accelerated (m/s2)
 	double pelvisHold = 15, pelvisStiff = 60;                            // keep the pelvis level and facing the way it walks
-	double spare[2] = {0, 0};
+	double loadFirst = .6;                                               // before a foot lifts, the other must carry this share of the weight (waits up to 0.2 s)
+	double stepEdge = .012;                                              // take a step once the body is headed this close to the edge of its feet (m)
 	static const int N = 32; double *data() { return &width; } const double *data() const { return &width; }
 };
+inline Gait saving() { Gait g; g.swing[0] = g.swing[1] = .25; g.both = .1; g.aimRate = .7; g.aimLock = .05; g.unload = .01; g.width = .2; g.swingPull = 120; g.footPush = 160; return g; }  // quick steps to catch a fall
 struct GaitInfo { const char *name; double lo, hi, step; }; extern const GaitInfo gaitInfo[Gait::N];
 struct MuscleBody {
 	using Vec = Eigen::VectorXd; using Mat = Eigen::MatrixXd; using V3 = Eigen::Vector3d; using M3 = Eigen::Matrix3d;
@@ -37,10 +39,14 @@ struct MuscleBody {
 	struct Push { int body; V3 f; V3 at; double left; }; std::vector<Push> pushes; // a shove or a bullet's kick, for a short time
 
 	// ---- stepping
-	enum Mode { STAND, SHIFT, SWING, DOUBLE }; Mode mode = STAND; Gait gait; bool autostep = true;   // autostep: take a step when a shove would topple it
+	enum Mode { STAND, SHIFT, SWING, DOUBLE }; Mode mode = STAND; Gait gait, rescue = saving(); bool catching = false; const Gait &now() const { return catching ? rescue : gait; } // rescue: settings for the steps that save it after a shove
+	 bool autostep = true;    // autostep: take a step when a shove would topple it
 	double heading = 0, clock = 0, speed = 0; int sw = 0, steps = 0; bool going = false, moved = false; Eigen::Vector2d goal{0, 0}; double arrive = .4; // clock: seconds into this phase; sw: the foot in the air
 	bool plant[2] = {true, true}; Vec resid, asked, jointAcc; Eigen::Vector2d footAim{0, 0}, copWant{0, 0};
 	void walkTo(double x, double y, double metresPerSecond = 0, double stopWithin = .4); void stop(); Eigen::Vector2d where() const; const char *phase() const;
+
+	// ---- arms and anything else that wants a say in the plan
+	struct Extra { virtual ~Extra() {} virtual void tasks(MuscleBody &b) = 0; }; Extra *extra = nullptr; Vec hold; double tremor = 0; friend struct Arms; // hold: per joint, how strongly it keeps to the target pose (1 = as usual)
 
 	static void prepare(mjModel *m, double mu = .9);                    // collision set-up, once per model
 	bool init(const mjModel *model); ~MuscleBody();
