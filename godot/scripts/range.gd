@@ -54,6 +54,9 @@ func _hall() -> void:
 		var a := TAU * (i + 0.5) / 12.0; var c := MeshInstance3D.new(); var cm := CylinderMesh.new(); cm.top_radius = 0.38; cm.bottom_radius = 0.45; cm.height = 7.0; c.mesh = cm; c.material_override = stone; c.position = Vector3(sin(a) * 6.2, 3.5, cos(a) * 6.2); add_child(c)
 	for s in [[Vector3(-2.2, 3.6, 2.6), Color(1.0, 0.86, 0.68), 16.0, 28.0], [Vector3(2.4, 3.0, -2.6), Color(0.45, 0.65, 1.0), 13.0, 34.0], [Vector3(-2.6, 1.2, -2.0), Color(1.0, 0.32, 0.12), 5.0, 40.0], [Vector3(2.8, 1.6, 2.4), Color(0.7, 0.8, 1.0), 2.2, 40.0]]:
 		var l := SpotLight3D.new(); add_child(l); l.look_at_from_position(s[0], Vector3(0, 0.95, 0)); l.light_color = s[1]; l.light_energy = s[2]; l.spot_angle = s[3]; l.spot_range = 12; l.shadow_enabled = s[2] > 4.0; l.shadow_bias = 0.02; l.light_size = 0.05
+	# lamps over the player's end of the hall, so a demon that gets close is still lit: warm from high on one side, cold from behind it
+	for s in [[Vector3(-1.5, 2.7, 4.5), Vector3(0.1, 1.2, 3.0), Color(1, 0.74, 0.5), 5.0, true], [Vector3(1.9, 2.5, 1.6), Vector3(0, 1.3, 3.2), Color(0.5, 0.66, 1.0), 4.5, false], [Vector3(1.6, 0.9, 4.6), Vector3(0, 1.2, 3.2), Color(1, 0.3, 0.2), 0.7, false]]:
+		var l := SpotLight3D.new(); add_child(l); l.look_at_from_position(s[0], s[1]); l.light_color = s[2]; l.light_energy = s[3]; l.spot_angle = 46; l.spot_angle_attenuation = 0.8; l.spot_range = 4.6; l.shadow_enabled = s[4]; l.shadow_bias = 0.02; l.light_size = 0.04
 
 func _label(parent: Control, size: int, col := Color(0.93, 0.89, 0.82)) -> Label:
 	var l := Label.new(); l.add_theme_font_size_override("font_size", size); l.add_theme_color_override("font_color", col); l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8)); parent.add_child(l); return l
@@ -304,6 +307,9 @@ func _test(a: PackedStringArray) -> void:
 				for k in v[2]: aim(cam.unproject_position(c)); _run(0.09); demon.refresh(1.0)
 				_run(0.12); var hp := demon.body.health(); var lost := 0; for x in hp: if x <= 0.0: lost += 1
 				print("%s at %s: %d gone, %d hurt, " % [TOOLS[v[0]].n, v[1], lost, demon.wounded.size()], log_lines[0] if log_lines.size() else "missed"); look = c; dist = 1.3; await _snap(out + "/w%d.png" % n); look = Vector3(0, 0.95, 0); dist = 2.4; _run(3.0); print("   3 s later standing=", demon.body.status().standing); n += 1
+		"near":
+			_run(1.0); var n := 0
+			for z in [0.0, 1.4, 2.4, 3.4]: demon.position.z = z; demon.refresh(1.0); dist = 4.3; await _snap(out + "/near%d.png" % n); n += 1
 		"three":
 			add_demon(); add_demon()
 			for i in 500:

@@ -30,7 +30,7 @@ foreach ($dll in "MSVCP140.dll", "MSVCP140_ATOMIC_WAIT.dll", "VCRUNTIME140_1.dll
 }
 if ($Editor) { Start-Process -FilePath $engine -ArgumentList @("--path", "`"$here`"", "--editor"); return }
 $list = Join-Path $here ".godot\extension_list.cfg"
-$newest = (Get-ChildItem -Recurse -File -LiteralPath (Join-Path $here "scripts"), (Join-Path $here "bin") | Sort-Object LastWriteTime | Select-Object -Last 1).LastWriteTime
+$newest = (Get-ChildItem -Recurse -File -LiteralPath (Join-Path $here "scripts"), (Join-Path $here "mind"), (Join-Path $here "addons"), (Join-Path $here "bin") | Sort-Object LastWriteTime | Select-Object -Last 1).LastWriteTime
 if (-not (Test-Path -LiteralPath $list) -or (Get-Item -LiteralPath $list).LastWriteTime -lt $newest) {
     Write-Host "Preparing the project..." -ForegroundColor Cyan
     Start-Process -FilePath $engine -ArgumentList @("--path", "`"$here`"", "--headless", "--import") -Wait
