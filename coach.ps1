@@ -23,6 +23,7 @@ $inv = [Globalization.CultureInfo]::InvariantCulture
 
 # what can be practised: file with the result, and how much it matters for the game
 $skills = [ordered]@{
+    usual = @{ file = "gaits/usual.txt"; weight = 4.0; what = "walking round corners, arms held any way" }
     up = @{ file = "gaits/up.txt"; weight = 3.0; what = "getting up after a fall and walking on" }
     crawl = @{ file = "gaits/crawl.txt"; weight = 2.0; what = "rolling over and crawling to you" }
     quads_r = @{ file = "gaits/quads_r.txt"; weight = 1.5; what = "limping, front of one thigh gone" }
@@ -79,7 +80,12 @@ if (Test-Path -LiteralPath $lockFile) { $old = 0; [void][int]::TryParse((Get-Con
 Set-Content -LiteralPath $lockFile -Value $PID
 $cores = [Environment]::ProcessorCount; $usedNext = ""; $done = 0
 Write-Host "Coach started. Leave this window open; close it to stop. How it is going: coach\status.txt" -ForegroundColor Cyan
+$born = (Get-Item -LiteralPath $PSCommandPath).LastWriteTime
 while ($true) {
+    if ((Get-Item -LiteralPath $PSCommandPath).LastWriteTime -ne $born) {   # a newer coach has arrived: hand over to it
+        Write-Host "The coach was updated; carrying on with the new one." -ForegroundColor Cyan
+        Remove-Item -LiteralPath $lockFile -ErrorAction SilentlyContinue; & $PSCommandPath @PSBoundParameters; return
+    }
     $plan = ReadPlan
     if ($plan.stop) { Show $plan "stopped, as the plan says"; Write-Host "Stopped: the plan says so."; break }
     if ($plan.pause) { Show $plan "paused, as the plan says"; Start-Sleep -Seconds 15; continue }
