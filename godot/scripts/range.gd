@@ -8,10 +8,10 @@ var tool := 0; var scale_t := 1.0; var frozen := false; var layer := 1; var queu
 var flash := OmniLight3D.new(); var spurts := []; var ui := {}; var fell_note := false; var snd := {}
 ## hole = radius torn in the muscle (metres), kick = push along the shot (newton-seconds), rate = shots a second (0 = one per click)
 const TOOLS := [
-	{n = "Pistol", bone = 0.6, skull = 1.0, d = "One clean hole", hole = 0.021, kick = 8.0, stun = Vector2(0.7, 0.12), rate = 0.0, pellets = 1, spread = 0.0, blast = 0.0},
-	{n = "Exploding rounds", bone = 1.3, skull = 1.6, d = "Bursts inside the flesh and takes the deep muscles too", hole = 0.024, kick = 30.0, stun = Vector2(0.95, 0.45), rate = 0.0, pellets = 1, spread = 0.0, blast = 0.062},
-	{n = "Machine gun", bone = 0.35, skull = 0.8, d = "Hold to fire. The aim climbs", hole = 0.014, kick = 4.5, stun = Vector2(0.5, 0.08), rate = 11.0, pellets = 1, spread = 0.007, blast = 0.0},
-	{n = "Shotgun", bone = 0.3, skull = 0.75, d = "Nine pellets that spread with distance", hole = 0.013, kick = 4.5, stun = Vector2(0.8, 0.3), rate = 0.0, pellets = 9, spread = 0.03, blast = 0.0},
+	{n = "Pistol", rip = 0.22, bone = 0.6, skull = 1.0, d = "One clean hole", hole = 0.021, kick = 8.0, stun = Vector2(0.7, 0.12), rate = 0.0, pellets = 1, spread = 0.0, blast = 0.0},
+	{n = "Exploding rounds", rip = 0.85, bone = 1.3, skull = 1.6, d = "Bursts inside the flesh and takes the deep muscles too", hole = 0.024, kick = 30.0, stun = Vector2(0.95, 0.45), rate = 0.0, pellets = 1, spread = 0.0, blast = 0.062},
+	{n = "Machine gun", rip = 0.12, bone = 0.35, skull = 0.8, d = "Hold to fire. The aim climbs", hole = 0.014, kick = 4.5, stun = Vector2(0.5, 0.08), rate = 11.0, pellets = 1, spread = 0.007, blast = 0.0},
+	{n = "Shotgun", rip = 0.09, bone = 0.3, skull = 0.75, d = "Nine pellets that spread with distance", hole = 0.013, kick = 4.5, stun = Vector2(0.8, 0.3), rate = 0.0, pellets = 9, spread = 0.03, blast = 0.0},
 	{n = "Seize", d = "The muscle cramps and won't let go", hole = 0.0, kick = 1.0, rate = 0.0, pellets = 1, spread = 0.0, blast = 0.0},
 	{n = "Shove", d = "Pushes without hurting. Hold Shift to shove hard", hole = 0.0, kick = 11.0, rate = 0.0, pellets = 1, spread = 0.0, blast = 0.0}]
 const SEIZE := 4
@@ -128,6 +128,7 @@ func _aimed(o: Vector3, d: Vector3, kind: int, hard: bool) -> void:
 	if _off_hand(o, d, best.distance if not best.is_empty() else 30.0, kind): return
 	var stop = _stone(o, d, best.distance if not best.is_empty() else 30.0)
 	if stop != null: _burst({point = demon.to_local(stop), normal = -d}, d, true, 1.0); return
+	_limb(o, d, best.distance + 0.12 if not best.is_empty() else 30.0, kind)
 	_hit(best, d, kind, hard)
 
 ## Did it hit a weapon before it hit anyone?
@@ -165,18 +166,23 @@ func _wound(h: Dictionary, d: Vector3, kind: int, hard: bool) -> void:
 	if h.bone == demon.head_bone: demon.face.hurt(0.6)
 	if demon.fighter.disarmed_by(h.bone, d, w.kick): _note("Shot out of its hand"); demon.say("pain")
 	if demon.face.shot(h, d, w.hole * w.skull): _note("Head shot, %d%% of the brain left" % roundi((1.0 - demon.face.gone_share) * 100.0)); if w.blast <= 0.0: return
-	_bone(h, d, w)
 	if w.blast > 0.0: _explode(h, d, w); return
 	if p < 0: demon.chip(h.rest, w.hole * 0.8); _burst(h, d, true, w.hole / HOLE); _note("Hit bone"); return
 	var left := demon.tear(h, w.hole); _burst(h, d, false, w.hole / HOLE); _note(demon.title(p) + (" torn through" if left <= 0.0 else ", %d%% left" % roundi(left * 100.0)))
 
-## Bullets go through flesh into the bone behind it, with some of their force left.
-func _bone(h: Dictionary, d: Vector3, w: Dictionary) -> void:
-	var b := h; var left := 1.0
-	if h.part >= 0:
-		b = demon.body.raycast_bone(h.point - d * 0.01, d); left = 0.7 if w.pellets == 1 else 0.5
-		if b.is_empty() or b.distance > (0.09 if w.pellets == 1 else 0.055): return
-	if demon.hit_bone(b, d, w.bone * left): _burst(b, d, true, 2.0); _note("Broke the %s" % demon.body.bones()[b.bone].n.replace("_r", ", right side").replace("_l", ", left side")); _play("thump")
+## What the bullet does to the limb it goes through, whether or not there is any flesh left in its way. Returns whose limb it was.
+func _limb(o: Vector3, d: Vector3, far: float, kind: int, only: DemonView = null) -> DemonView:
+	var w: Dictionary = TOOLS[kind]; if not w.has("rip"): return null
+	var best := {}; var who: DemonView = null
+	for v in ([only] if only else demons):
+		if v.to_global(v.body.position()).distance_to(o) > far + 2.0: continue
+		var h: Dictionary = v.limb_on(o, d, far); if not h.is_empty() and (best.is_empty() or h.distance < best.distance): best = h; who = v
+	if who == null: return null
+	demon = who; var at := who.to_global(best.at); if who.limb_shot(best, d, w.bone, w.rip): _spray_bone(at, d); _note("Broke the %s" % best.name.replace("_r", ", right side").replace("_l", ", left side"))
+	who.eyes.hurt(0.3); var bit := who.come_apart(d, w.kick * w.pellets)
+	if bit: _off_it(bit, d)
+	return who
+func _spray_bone(at: Vector3, d: Vector3) -> void: _burst({point = demon.to_local(at), normal = -d}, d, true, 2.0)
 
 func _explode(h: Dictionary, d: Vector3, w: Dictionary) -> void:
 	var at: Vector3 = h.point + d * 0.025; var gone := 0
@@ -354,7 +360,7 @@ func _test(a: PackedStringArray) -> void:
 					pass
 				if OS.has_environment("FINE") and demon.body.status().time > float(OS.get_environment("FINE")) and demon.body.status().time < float(OS.get_environment("FINE")) + 2.5: var z := demon.body.status(); print("   away -> %.2f %s head %.2f sway %.3f floor %.0f phase %s limp %s" % [z.time, demon.body.crawl_state().doing, z.head_height, z.sway, z.floor_newtons, demon.body.walking().phase, demon.body.is_limp()])
 				if demon.mind.now != said: said = demon.mind.now; print("%.1f s   -> %s" % [demon.body.status().time, said])
-				for i in 4: demon.body.sync(); demon.fighter.watch(); _drive(demon, 0.01); _between(); _pose(demon, demon.body.status().time); demon.body.advance(1)
+				for i in 4: demon.body.sync(); demon.face.step(0.01); demon.fighter.watch(); _drive(demon, 0.01); _between(); _pose(demon, demon.body.status().time); demon.body.advance(1)
 				demon.body.sync(); demon.refresh(1.0); demon.eyes.look = cam.global_position; demon.eyes.alive = not demon.body.is_limp(); demon.eyes.step(0.04); sting = maxf(0.0, sting - 0.07); shake = maxf(0.0, shake - 0.3); ui.sting.color.a = sting * 0.45; _aim_cam(); _show()
 				if n % 50 == 0: print("%.1f s  %.2f m away  %s  steps %d  %s" % [demon.body.status().time, demon.fighter.distance(_eye()), demon.body.walking().phase, demon.body.walking().steps, log_lines[0] if log_lines.size() else ""], "  ", demon.body.crawl_state().doing if demon.body.is_limp() else "", " %.2f m from your feet, %.0f deg off, chest down %.2f" % [demon.mind.floor_distance(), rad_to_deg(demon.body.crawl_state().off), demon.body.crawl_state().chest_down] if demon.body.is_limp() else "", "  [", demon.mind.now, "]  right arm reach %.2f grip %.2f swing %.2f, left %.2f %.2f %.2f, legs %.2f %.2f" % ["reach_r", "grip_r", "swing_r", "reach_l", "grip_l", "swing_l", "leg_r", "leg_l"].map(func(k): return demon.body.abilities()[k]))
 				if out != "-": await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_jpg(out + "/f%04d.jpg" % n, 0.9)

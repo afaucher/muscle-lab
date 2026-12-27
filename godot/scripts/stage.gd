@@ -82,7 +82,7 @@ func _sounds() -> void:
 func _ready() -> void:
 	super(); cam.fov = 58; walk_cam = true; coming = true; flash.visible = false; _aim_cam()
 	gun = FirstPerson.new(); cam.add_child(gun); gun.hold(0, true); demon.queue_free(); demons.clear(); demon = null
-	var a := OS.get_cmdline_user_args(); watching = a.size() > 0 and a[0] in ["stage", "shots", "routes", "off", "ring", "look"]
+	var a := OS.get_cmdline_user_args(); watching = a.size() > 0 and a[0] in ["stage", "shots", "routes", "off", "ring", "look", "damage"]
 	if not watching: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	else:
 		set_process(false)
@@ -139,6 +139,25 @@ func _unhandled_input(e: InputEvent) -> void:
 ## How much danger one demon is, 0..1: whether it can still hurt you, and how soon. Asked of the body, not of a health bar.
 var look_at := {}; var seen := {}      # when it last had you in sight
 var nearest := {}   # demon -> [closest it has come, when]
+## What goes wrong in real play, for the coach: one line each time one goes down or gives up getting up. Kept beside the project in coach/play.jsonl.
+var was_up := {}
+func _log(d: DemonView) -> void:
+	var low: bool = d.body.is_limp(); var w := d.body.walking()
+	if low and was_up.get(d, false) and not d.dead:
+		var c := d.can(); var skill: String = {quads = "quads_r", glutes = "glutes_r", shin = "shin_r", hamstrings = "hamstrings_seized_r", thigh = "thigh_all_r", leg = "leg_dead_r"}.get(w.limp, "rush" if d.manner.hurry else "usual"); var shot: bool = clock - hit_at.get(d, -9.0) < 1.2
+		_write({t = snappedf(clock, 0.1), what = "fell", skill = skill, shot = shot, style = d.manner.now, since_style = snappedf(d.body.status().time - d.manner.since, 0.1), steps = w.steps, doing = d.mind.now, wall = roundi(d.body.touching().wall), itself = roundi(d.body.touching().itself), legs = [snappedf(c.leg_r, 0.01), snappedf(c.leg_l, 0.01), snappedf(c.step_r, 0.01), snappedf(c.step_l, 0.01)], broken = d.broken.keys(), hall = hall, lap = lap})
+	elif not low and was_up.has(d) and not was_up[d]: _write({t = snappedf(clock, 0.1), what = "got up", skill = "up", tries = d.mind.falls})
+	if low and d.mind.falls > tries_seen.get(d, 0): _write({t = snappedf(clock, 0.1), what = "tried to get up", skill = "up", tries = d.mind.falls})
+	tries_seen[d] = d.mind.falls; was_up[d] = not low
+var hit_at := {}; var tries_seen := {}; var _file: FileAccess
+func _write(q: Dictionary) -> void:
+	if watching: return
+	if _file == null:
+		var dir := ProjectSettings.globalize_path("res://").path_join("../coach"); if not DirAccess.dir_exists_absolute(dir): return
+		var f := dir.path_join("play.jsonl"); _file = FileAccess.open(f, FileAccess.READ_WRITE if FileAccess.file_exists(f) else FileAccess.WRITE); if _file == null: return
+		_file.seek_end()
+	_file.store_line(JSON.stringify(q)); _file.flush()
+
 func _threat(d: DemonView) -> float:
 	if d.dead: return 0.0
 	var c: Dictionary = d.fighter.can_do(); var far: float = d.fighter.distance(Vector3(eye.x, 0, eye.z)); var arm := maxf(minf(c.reach_r, c.swing_r), minf(c.reach_l, c.swing_l)); var side := "_r" if d.body.arm_state().weapon_side == 0 else "_l"
@@ -158,7 +177,7 @@ func _direct() -> void:
 			if not gone_at.has(d): d.dead = false; _kill(d, "flesh")
 			if clock - gone_at[d] > 20.0 or (demons.size() > most + 3 and clock - gone_at[d] > 3.0): _leave(d)
 			continue
-		var t := _threat(d); danger += t
+		_log(d); var t := _threat(d); danger += t
 		if t > 0.0: idle_since.erase(d); continue
 		if not idle_since.has(d): idle_since[d] = clock
 		if clock - idle_since[d] > 5.0: _kill(d, "helpless")                   # it lies there, and the next one comes
@@ -202,7 +221,7 @@ func _enter(weapon: String, at = null) -> void:
 		var spots := _spots(); var free := spots.filter(func(e): return demons.all(func(o): return o.to_global(o.body.position()).distance_to(e) > 1.2)); at = (free if free.size() else spots).pick_random()
 	d.position = at + Vector3(randf_range(-0.05, 0.05), 0, 0); var out: Array = Crowd.path(d.position, eye); var first: Vector3 = (out[0] if out.size() else Vector3(eye.x, 0, eye.z)) - d.position; d.rotation.y = atan2(first.x, first.z); d.visible = true; _bump(d); d.due = 0; d.beat = randf() * 20.0; d.manner = Menace.Gait.new(); d.gait_mix = 0.0
 	d.mind.nature_name = ["reckless", "steady", "steady", "cautious"].pick_random(); d.mind.nature = Mind.NATURES[d.mind.nature_name]; d.mind.walk_to_shoot = randf_range(5.5, 8.5); d.set_eyes("smoky" if randf() < 0.2 else "frantic"); d.eyes.fear = 0.2; d.fighter.hold(weapon)
-	gone_at.erase(d); seen[d] = clock; look_at.erase(d); idle_since.erase(d); nearest.erase(d); demons.append(d); if demon == null: demon = d
+	was_up.erase(d); tries_seen.erase(d); hit_at.erase(d); gone_at.erase(d); seen[d] = clock; look_at.erase(d); idle_since.erase(d); nearest.erase(d); demons.append(d); if demon == null: demon = d
 
 func _leave(d: DemonView) -> void:
 	demons.erase(d); d.visible = false; d.position = Vector3(0, 0, -60); warn.drop(d.get_instance_id()); d.drop_pieces(); if held_by == d: held_by = null
@@ -269,7 +288,9 @@ func _aimed(o: Vector3, d: Vector3, kind: int, hard: bool) -> void:
 		tries += 1; var best := {}; var who: DemonView = null
 		for v in demons: var h := v.shoot(from, d); if not h.is_empty() and (best.is_empty() or h.distance < best.distance): best = h; who = v
 		if _off_hand(from, d, best.distance if who else far, kind): hud.score += 300; return
-		var wall := _wall(from, d, best.distance if who else far); var reach: float = wall.distance if not wall.is_empty() else (best.distance if who else far); var thing := loose.hit(from, d, reach)
+		var wall := _wall(from, d, best.distance if who else far); var limb := _limb(from, d, minf(wall.distance if not wall.is_empty() else far, best.distance + 0.12 if who else far), kind) if tries == 1 or w.pellets == 1 else null
+		if who == null and limb: fx.tracer(start, limb.to_global(limb.body.position())); hud.score += 50; return      # through a hole it has already
+		var reach: float = wall.distance if not wall.is_empty() else (best.distance if who else far); var thing := loose.hit(from, d, reach)
 		if not thing.is_empty():
 			if tries == 1: fx.tracer(start, thing.position)
 			if w.blast > 0.0 and not thing.has("find"): _boom(thing.position, 0.34)
@@ -282,7 +303,7 @@ func _aimed(o: Vector3, d: Vector3, kind: int, hard: bool) -> void:
 			return
 		if who == null: return
 		if tries == 1: fx.tracer(start, from + d * best.distance)
-		demon = who; combo_until = clock + 2.4; hud.combo += 1 if w.pellets == 1 else 0; hud.score += 100 * maxi(1, hud.combo); _apply(best, d, kind, hard); if not who.dead and randf() < 0.5: who.say("pain")
+		hit_at[who] = clock; demon = who; combo_until = clock + 2.4; hud.combo += 1 if w.pellets == 1 else 0; hud.score += 100 * maxi(1, hud.combo); _apply(best, d, kind, hard); if not who.dead and randf() < 0.5: who.say("pain")
 		return
 
 func _burst(h: Dictionary, d: Vector3, chips: bool, size := 1.0) -> void:
@@ -395,7 +416,7 @@ func _watch(a: PackedStringArray) -> void:
 	var out: String = a[1]; var secs := float(a[2]) if a.size() > 2 else 20.0; var shoot := a.size() > 3; var pics := [3.0, 7.0, 10.0, 14.0, 20.0, 28.0, 36.0]; var n := 0; var next := 1.0; var seen := 0
 	while clock < secs:
 		_tell_minds(); clock += 0.02; for d in demons: d.body.sync(); d.due = 0
-		for d in demons: d.refresh(1.0); d.eyes.step(0.02); d.fighter.watch(); _drive(d, 0.02)
+		for d in demons: d.refresh(1.0); d.eyes.step(0.02); d.face.step(0.02); d.fighter.watch(); _drive(d, 0.02)
 		_between(); _direct(); if demons.size() > 1: Crowd.part(demons, 0.02)
 		for d in demons:
 			var low: bool = d.body.is_limp(); if low and not was_down.get(d, false): var p: Vector3 = d.to_global(d.body.position()); print("   %.1f DOWN at %.1f,%.1f doing %s, style %s for %.1f s, phase %s" % [clock, p.x, p.z, d.mind.now, d.manner.now, d.body.status().time - d.manner.since, d.body.walking().phase])
@@ -421,7 +442,7 @@ func _routes(secs: float) -> void:
 		_tell_minds(); clock += 0.02; for d in demons: d.body.sync(); d.due = 0
 		while demons.size() < 4: var had := demons.duplicate(); _enter(["bare", "bare", "club", "gun"].pick_random()); for d in demons: if not had.has(d): from[d] = [clock, d.position, d.fighter.weapon]
 		for d in demons.duplicate():
-			d.refresh(1.0); d.fighter.watch(); _drive(d, 0.02); var p: Vector3 = d.to_global(d.body.position()); var far: float = d.fighter.distance(d.mind.target); var end := ""
+			d.refresh(1.0); d.face.step(0.02); d.fighter.watch(); _drive(d, 0.02); var p: Vector3 = d.to_global(d.body.position()); var far: float = d.fighter.distance(d.mind.target); var end := ""
 			if d.body.is_limp(): end = "FELL %s" % ("early" if clock - from[d][0] < 2.0 else "")
 			elif d.fighter.doing != "" or d.body.arm_state().aiming: end = "arrived"
 			elif clock - from[d][0] > 45.0: end = "STUCK"

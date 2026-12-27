@@ -41,7 +41,7 @@ func via(goal: Vector3) -> Vector3:
 	return _corners[0] if _corners.size() else goal
 
 ## Nothing between it and you, and already facing you: it can come at a run.
-func clear_run() -> bool: return _corners.is_empty() and _path_to != Vector3.INF and demon.fighter.distance(target) > 2.2 and absf(demon.body.off_heading(demon.to_local(target))) < (0.35 if demon.manner.hurry else 0.12)
+func clear_run() -> bool: return _corners.is_empty() and _path_to != Vector3.INF and demon.fighter.distance(target) > 2.2 and absf(demon.body.off_heading(demon.to_local(target))) < (0.6 if demon.manner.hurry else 0.3)
 
 ## What it knows about you: {eye, look, busy (reloading or empty), held (who has hold of you), moving}. Set by the game.
 static var you := {}
@@ -96,5 +96,5 @@ func choose_attack(far: float) -> Dictionary:
 	_pick = best; _until = t + 0.6; if best.size(): last_blow = best.name
 	return best
 
-func brace() -> void: if demon.fighter.doing == "" and demon.fighter.weapon == "bare": var side := 0 if demon.body.abilities().reach_r >= demon.body.abilities().reach_l else 1; demon.body.strike(Fighter.attacks.brace, side, Vector3.ZERO, 1.0)
+func brace() -> void: if demon.fighter.doing == "" and demon.fighter.weapon == "bare": var side := 0 if demon.can().reach_r >= demon.can().reach_l else 1; demon.body.strike(Fighter.attacks.brace, side, Vector3.ZERO, 1.0)
 func forget() -> void: now = ""; trail.clear(); sees = true; flushed = false; eyed = 0.0; heard = -9.0; _go = false; _go_since = -9.0; _path_at = 1e9; _cry = 0.0; _pick = {}; can = {}; no_shot_until = 0.0; hide_after = 0.0; falls = 0; steady_at = 0.0; up_after = 0.0; tree.blackboard.erase_value("can"); tree.interrupt()

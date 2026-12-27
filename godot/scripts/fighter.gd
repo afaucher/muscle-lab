@@ -22,7 +22,7 @@ var _told := false; var _prop: Node3D; var _from: Transform3D; var _pass := 0.0;
 func _init(d: DemonView) -> void:
 	demon = d; if attacks.is_empty(): attacks = JSON.parse_string(FileAccess.get_file_as_string("res://data/attacks.json"))
 
-func can_do() -> Dictionary: return demon.mind.can if demon.mind and demon.mind.can.size() else demon.body.abilities()
+func can_do() -> Dictionary: return demon.mind.can if demon.mind and demon.mind.can.size() else demon.can()
 
 ## Is this attack possible now, with what the body has left? side 0 = right, 1 = left.
 func able(attack: String, side: int) -> bool:

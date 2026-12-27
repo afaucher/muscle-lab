@@ -135,19 +135,47 @@ func flinch(i: int) -> void:
 func tear(hit: Dictionary, radius: float) -> float:
 	var i: int = hit.part; _open(i); wounded[i] = true; flinch(i); return body.wound(i, hit.rest, hit.s, radius)
 
-## How much a limb bone takes before it breaks. The trunk's bones only chip: there is always another rib. The skull is DemonFace's business.
-const TOUGH := {neck = 0.6, femur = 1.0, tibia = 0.8, humerus = 0.75, ulna = 0.6, radius = 0.6}
-var harm := {}; var broken := {}
+## The limbs as a bullet meets them: from joint to joint, how thick, how much the bone takes before it breaks, and how much ripping before the limb parts.
+## Counted by where the bullet passes, so a second shot through the same hole still counts. The skull is DemonFace's business.
+const LIMBS := [["humerus", "ulna", 0.052, 0.75, 0.8], ["ulna", "thirdmc", 0.043, 0.55, 0.6], ["femur", "tibia", 0.080, 1.0, 1.25], ["tibia", "talus", 0.054, 0.75, 0.8]]
+var harm := {}; var ripped := {}; var broken := {}
 
-## A bullet reached a bone. True if it breaks here: then its muscles pull on a loose end and the limb is nearly useless.
-func hit_bone(h: Dictionary, dir: Vector3, much: float) -> bool:
-	var n: String = body.bones()[h.bone].n; var kind := n.split("_")[0]
-	if not TOUGH.has(kind) or broken.has(n): return false
-	harm[n] = harm.get(n, 0.0) + much
-	if harm[n] < TOUGH[kind]: return false
-	var X := body.bone_pose(h.bone) * body.bind(h.bone); broken[n] = {bone = h.bone, at = h.rest}; face.hurt(1.0); say("crack")
-	if kind == "neck": face.brain_gone.emit()
-	else: face.gap(h.rest, 0.017 if kind == "femur" else 0.014, X.basis.inverse() * dir); body.break_bone(h.bone, 0.12)
+## Which limb a bullet on this line goes through first: {bone, name, i, distance, at (on the bone, in my space), off (how far from its middle, 1 = the edge)} or {}
+func limb_on(from: Vector3, dir: Vector3, far: float) -> Dictionary:
+	var o := to_local(from); var d := (global_basis.inverse() * dir).normalized(); var best := {}
+	for z in ["_r", "_l"]:
+		for i in LIMBS.size():
+			var l: Array = LIMBS[i]; var b := _bone(l[0] + z); var a := body.bone_pose(b).origin; var e := body.bone_pose(_bone(l[1] + z)).origin; var p := Geometry3D.get_closest_points_between_segments(o, o + d * far, a, e); var off := p[0].distance_to(p[1]) / float(l[2])
+			if off < 1.0: _nearer(best, {bone = b, name = l[0] + z, i = i, distance = o.distance_to(p[0]), at = p[1], off = off})
+	var h := body.bone_pose(head_bone).origin; var c := h - body.bone_pose(_bone("torso")).basis.y.normalized() * 0.11; var q := Geometry3D.get_closest_points_between_segments(o, o + d * far, c, h); var off2 := q[0].distance_to(q[1]) / 0.06
+	if off2 < 1.0: _nearer(best, {bone = _bone("neck"), name = "neck", i = -1, distance = o.distance_to(q[0]), at = q[1], off = off2})
+	return best
+func _nearer(best: Dictionary, h: Dictionary) -> void:
+	var rest: Vector3 = body.bind(h.bone).affine_inverse() * (body.bone_pose(h.bone).affine_inverse() * h.at)
+	if cuts.any(func(c): return c.limb == body.level(h.bone, rest).limb and (rest - c.at).dot(c.dir) > -0.01): return       # that part is gone
+	if best.is_empty() or h.distance < best.distance: h.rest = rest; best.merge(h, true)
+
+## What it can still do: the muscles' answer, less what broken bones and missing limbs take away.
+func can() -> Dictionary:
+	var c := body.abilities()
+	for n in broken:
+		var z: String = n.right(2)
+		if n.begins_with("ulna"): c["grip" + z] = 0.0; c["swing" + z] *= 0.15; c["reach" + z] *= 0.4
+		elif n.begins_with("humerus"): c["swing" + z] *= 0.1; c["reach" + z] *= 0.2; c["grip" + z] *= 0.4
+		elif z in ["_r", "_l"]: c["leg" + z] *= 0.1; c["step" + z] *= 0.2
+	for q in cuts:
+		var z := "_r" if q.limb % 2 == 1 else "_l"
+		if q.limb < 3: c["grip" + z] = 0.0; c["swing" + z] = 0.0; c["reach" + z] = 0.0
+		elif q.limb < 5: c["leg" + z] = 0.0; c["step" + z] = 0.0
+	return c
+
+## The bullet does its work on the limb. True if the bone breaks here: then its muscles pull on a loose end and the limb is nearly useless.
+func limb_shot(h: Dictionary, dir: Vector3, bone_: float, rip: float) -> bool:
+	var n: String = h.name; harm[n] = harm.get(n, 0.0) + bone_ * (1.0 if h.off < 0.55 else 0.55); ripped[n] = ripped.get(n, 0.0) + rip * (1.0 if h.off < 0.75 else 0.7)
+	if broken.has(n) or harm[n] < (0.6 if h.i < 0 else LIMBS[h.i][3]): return false
+	var X := body.bone_pose(h.bone) * body.bind(h.bone); broken[n] = {bone = h.bone, at = h.rest, i = h.i}; face.hurt(1.0); say("crack")
+	if h.i < 0: face.brain_gone.emit()
+	else: face.gap(h.rest, 0.017 if n.begins_with("femur") else 0.014, X.basis.inverse() * dir); body.break_bone(h.bone, 0.12); for x in ({tibia = ["patella", "talus", "calcn"], ulna = ["radius", "thirdmc"]}.get(n.left(-2), []) as Array): body.break_bone(_bone(x + n.right(2)), 0.12)
 	return true
 
 ## A limb comes off where its bone is broken and most of the flesh passing that spot is torn. Returns the loose piece, or null.
@@ -156,7 +184,7 @@ var cuts := []   # {limb, at, dir}
 func come_apart(dir: Vector3, force: float) -> RigidBody3D:
 	for n in broken:
 		var b: Dictionary = broken[n]; if b.has("off") or cuts.size() >= 4: continue
-		var l := body.level(b.bone, b.at); if l.limb == 0 or l.torn < TORN_OFF: continue
+		var l := body.level(b.bone, b.at); if l.limb == 0 or l.torn < TORN_OFF and ripped.get(n, 0.0) < (0.75 if b.i < 0 else LIMBS[b.i][4]): continue
 		if cuts.any(func(c): return c.limb == l.limb and (b.at - c.at).dot(c.dir) > 0.0): b.off = true; continue     # that bit is gone already
 		b.off = true; return _off(b.bone, b.at, l, dir, force)
 	return null
@@ -195,10 +223,10 @@ func _off(which: int, at: Vector3, l: Dictionary, dir: Vector3, force: float) ->
 	piece.linear_velocity = dir * clampf(force * 0.12, 0.6, 3.5) + Vector3(0, 1.4, 0); piece.angular_velocity = Vector3(randf_range(-5, 5), randf_range(-3, 3), randf_range(-5, 5)); pieces.append(piece); return piece
 
 var pieces := []; var hurt_mat: ShaderMaterial
+static var _names := {}
 func _bone(n: String) -> int:
-	for i in body.bones().size():
-		if body.bones()[i].n == n: return i
-	return 0
+	if _names.is_empty(): for i in body.bones().size(): _names[body.bones()[i].n] = i
+	return _names.get(n, 0)
 func _copy(src: MeshInstance3D, m: Material, sk: Skeleton3D) -> void:
 	var o := MeshInstance3D.new(); o.mesh = src.mesh; o.skin = shared.skin; o.material_override = m; sk.add_child(o); o.skeleton = o.get_path_to(sk); o.custom_aabb = src.custom_aabb; o.layers = src.layers
 	for k in FOLLOW: var v = src.get_instance_shader_parameter(k); if v != null: o.set_instance_shader_parameter(k, v)
@@ -217,7 +245,7 @@ func cramp(i: int) -> void: flinch(i); body.seize(i, true); wounded[i] = true
 func restore() -> void:
 	dead = false; fallen = false; mind.forget(); fighter.hold("bare"); fighter.doing = ""; body.reset(); acc = 0.0; wounded.clear(); chips.clear(); chip(Vector3.ZERO, 0.0); chips.clear(); inner.visible = layer > 1
 	for i in own: body.set_instance(i, RID()); own[i].queue_free()
-	own.clear(); harm.clear(); broken.clear(); _rejoin(); face.restore()
+	own.clear(); harm.clear(); ripped.clear(); broken.clear(); _rejoin(); face.restore()
 
 func peel(l: int) -> void:
 	layer = l; inner.visible = l > 1 or own.size() > 0

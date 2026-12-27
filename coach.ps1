@@ -67,14 +67,28 @@ function Newest($kind, $asked) {   # the trainer to run: the one asked for, or t
 $memory = @{}; foreach ($k in $skills.Keys) { $memory[$k] = @{ gain = 0.12; slices = 0; last = 0 } }
 if (Test-Path -LiteralPath $memoryFile) { try { $m = Get-Content -Raw -LiteralPath $memoryFile | ConvertFrom-Json; foreach ($k in @($skills.Keys)) { if ($m.$k) { $memory[$k] = @{ gain = [double]$m.$k.gain; slices = [int]$m.$k.slices; last = [int]$m.$k.last } } } } catch { } }
 $turn = 0; foreach ($k in $skills.Keys) { $turn = [Math]::Max($turn, $memory[$k].last) }
+$playFile = Join-Path $dir "play.jsonl"; $historyFile = Join-Path $dir "history.csv"
+function Seen {   # what went wrong in the games you played, from the game's own log: how often each skill let a demon down. A fall right after a bullet counts for less: that one was yours
+    $c = @{}; foreach ($k in $skills.Keys) { $c[$k] = 0.0 }
+    if (Test-Path -LiteralPath $playFile) {
+        foreach ($l in @(Get-Content -LiteralPath $playFile -Tail 600)) {
+            try { $q = $l | ConvertFrom-Json } catch { continue }
+            if (-not $q.skill -or -not $c.ContainsKey([string]$q.skill)) { continue }
+            if ($q.what -eq "fell") { $c[[string]$q.skill] += $(if ($q.shot) { 0.25 } else { 1.0 }) } elseif ($q.what -eq "tried to get up") { $c["up"] += 0.5 }
+        }
+    }
+    return $c
+}
+$seen = Seen
 function Worth($k, $plan) {   # what a slice on this is worth: importance x how often it still fails x how fast it is improving, and a little more the longer it has waited
     $w = $skills[$k].weight; if ($plan.weight.ContainsKey($k)) { $w = $plan.weight[$k] }
+    $all = ($seen.Values | Measure-Object -Sum).Sum; if ($all -ge 5) { $w *= 0.5 + 4 * $seen[$k] / $all }   # what goes wrong most in real play comes first
     $wait = 1 + 0.06 * [Math]::Min(30, $script:turn - $memory[$k].last)
     return $w * (1.02 - (Rate $k)) * (0.02 + $memory[$k].gain) * $wait
 }
 function Show($plan, $doing) {
-    $t = @("Muscle lab coach, $(Get-Date -Format 'yyyy-MM-dd HH:mm')   $doing", "", ("{0,-22}{1,10}{2,9}{3,9}   {4}" -f "skill", "succeeds", "slices", "worth", "what it is"))
-    foreach ($k in $skills.Keys) { $t += ("{0,-22}{1,9:0}%{2,9}{3,9:0.000}   {4}" -f $k, (100 * (Rate $k)), $memory[$k].slices, (Worth $k $plan), $skills[$k].what) }
+    $t = @("Muscle lab coach, $(Get-Date -Format 'yyyy-MM-dd HH:mm')   $doing", "", ("{0,-22}{1,10}{2,9}{3,9}{4,17}   {5}" -f "skill", "succeeds", "slices", "worth", "failed in play", "what it is"))
+    foreach ($k in $skills.Keys) { $t += ("{0,-22}{1,9:0}%{2,9}{3,9:0.000}{4,17:0}   {5}" -f $k, (100 * (Rate $k)), $memory[$k].slices, (Worth $k $plan), $seen[$k], $skills[$k].what) }
     try { Set-Content -LiteralPath $statusFile -Value $t } catch { }
 }
 if (Test-Path -LiteralPath $lockFile) { $old = 0; [void][int]::TryParse((Get-Content -LiteralPath $lockFile -TotalCount 1), [ref]$old); if ($old -and $old -ne $PID -and (Get-Process -Id $old -ErrorAction SilentlyContinue)) { Write-Host "The coach is already running."; return } }
@@ -87,7 +101,7 @@ while ($true) {
         Write-Host "The coach was updated; carrying on with the new one." -ForegroundColor Cyan
         Remove-Item -LiteralPath $lockFile -ErrorAction SilentlyContinue; & $PSCommandPath @PSBoundParameters; return
     }
-    $plan = ReadPlan
+    $plan = ReadPlan; $seen = Seen
     if ($plan.stop) { Show $plan "stopped, as the plan says"; Write-Host "Stopped: the plan says so."; break }
     if ($plan.pause) { Show $plan "paused, as the plan says"; Start-Sleep -Seconds 15; continue }
     $order = "$($plan.now)|$($plan.next)|$($plan.text)"; $pick = ""
@@ -120,6 +134,8 @@ while ($true) {
     if (-not $cut) { $memory[$pick].gain = 0.65 * $memory[$pick].gain + 0.35 * [Math]::Max(0, $after - $before) }
     $memory | ConvertTo-Json | Set-Content -LiteralPath $memoryFile
     $line = "{0:yyyy-MM-dd HH:mm}  {1,-20} {2,3:0}% -> {3,3:0}%  {4:0.0} min  {5}{6}" -f (Get-Date), $pick, (100 * $before), (100 * $after), ((Get-Date) - $t0).TotalMinutes, [IO.Path]::GetFileName($exe), $(if ($cut) { "  (broken off)" } elseif ($p.ExitCode) { "  (error $($p.ExitCode))" } else { "" })
+    if (-not (Test-Path -LiteralPath $historyFile)) { Set-Content -LiteralPath $historyFile -Value "when,skill,before,after,failed_in_play" }
+    Add-Content -LiteralPath $historyFile -Value ([string]::Format($inv, "{0:yyyy-MM-dd HH:mm},{1},{2:0.000},{3:0.000},{4:0.0}", (Get-Date), $pick, $before, $after, $seen[$pick]))
     Add-Content -LiteralPath $logFile -Value $line; Write-Host $line -ForegroundColor Green
     if (-not $cut -and ((Get-Date) - $t0).TotalSeconds -lt 20) { Start-Sleep -Seconds 20 }   # something is wrong: don't spin
     $done++; if ($MaxSlices -gt 0 -and $done -ge $MaxSlices) { break }
