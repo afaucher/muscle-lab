@@ -167,7 +167,7 @@ bool Demon::get_up() { return crawler->getUp(); }
 void Demon::stop_crawl() { crawler->stop(); }
 bool Demon::lash_at(int side, const Vector3 &at) { if (!crawler->grab(side)) return false; crawler->atSpot = true; crawler->reachFor = Eigen::Vector2d(at.x, -at.z); return true; }
 bool Demon::lash(int side) { crawler->atSpot = false; return crawler->grab(side); }
-Dictionary Demon::crawl_state() const { Dictionary r; static const char *N[] = {"off", "rolling over", "crawling", "grabbing", "shooting", "getting up", "getting up"}; r["doing"] = N[crawler->what]; r["chest_down"] = crawler->chestDown(); r["grabbed"] = crawler->grabbed; r["nearest"] = crawler->nearest; r["off"] = crawler->headingError(); r["rolls"] = crawler->rolls; r["ups"] = ups; Eigen::Vector2d h = crawler->head(); r["head"] = Vector3(h[0], 0, -h[1]); return r; }
+Dictionary Demon::crawl_state() const { Dictionary r; static const char *N[] = {"off", "rolling over", "crawling", "grabbing", "shooting", "getting up", "getting up", "rolling over"}; r["doing"] = N[crawler->what]; r["chest_down"] = crawler->chestDown(); r["grabbed"] = crawler->grabbed; r["nearest"] = crawler->nearest; r["off"] = crawler->headingError(); r["rolls"] = crawler->rolls; r["ups"] = ups; Eigen::Vector2d h = crawler->head(); r["head"] = Vector3(h[0], 0, -h[1]); return r; }
 void Demon::walk_to(const Vector3 &at, double v, double within) { b.walkTo(at.x, -at.z, v, within); } void Demon::halt() { b.stop(); }
 Vector3 Demon::position() const { auto w = b.where(); return Vector3(w[0], 0, -w[1]); }
 double Demon::facing() const { return b.heading; }                                      // radians about the up axis; 0 = towards +Z

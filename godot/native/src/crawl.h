@@ -21,7 +21,8 @@ struct UpGait {                                                            // fr
 	static const int N = 48; double *data() { return t; }
 };
 struct Crawler {
-	enum Phase { OFF, ROLL, CRAWL, GRAB, SHOOT, UP, RISE }; UpGait up; double knee0 = 0; bool stood = false; bool getUp();  // UP, RISE: getting to its feet; stood: it made it, and the ordinary balance can take over
+	enum Phase { OFF, ROLL, CRAWL, GRAB, SHOOT, UP, RISE, SWEEP }; Phase then = CRAWL; bool armsBack() const; void sweep(Phase next);   // SWEEP: an arm lying along its side is brought forward round the outside, since straight forward is through the floor
+	 UpGait up; double knee0 = 0; bool stood = false; bool getUp();  // UP, RISE: getting to its feet; stood: it made it, and the ordinary balance can take over
 	 Eigen::VectorXd gunArm; int gunSide = 0;   // SHOOT: prop itself up and point the gun; gunArm is set from outside every tick
 	bool shoot(int side); Phase what = OFF; RollGait r; int rollSide = 0, rolls = 0; double chestDown() const; Eigen::Vector2d head() const; double headingError() const; bool steer = true;
 	using Vec = Eigen::VectorXd; MuscleBody &b; CrawlGait g; double phase = 0, t = 0, flipped = 0; Eigen::Vector2d goal{0, 0}; double within = .8; Vec from;

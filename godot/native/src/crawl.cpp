@@ -13,7 +13,9 @@ double Crawler::facing() const { const double *R = b.d->xmat + 9 * b.bTorso; Mat
 double Crawler::chestDown() const { Matrix3d T = Map<const Matrix<double, 3, 3, RowMajor>>(b.d->xmat + 9 * b.bTorso) * b.torso0.transpose(); return -(T * Vector3d(0, -1, 0))[2]; }
 void Crawler::pickSide() { Matrix3d T = Map<const Matrix<double, 3, 3, RowMajor>>(b.d->xmat + 9 * b.bTorso) * b.torso0.transpose(); double lean = (T * Vector3d(1, 0, 0))[2]; rollSide = lean > 0 ? 0 : 1; }   // roll onto the shoulder that is already lower
 Vector2d Crawler::head() const { return Vector2d(b.d->xpos[3 * b.bHead], b.d->xpos[3 * b.bHead + 1]); }
-bool Crawler::getUp() { if (what != CRAWL && what != SHOOT) return false; what = UP; t = -.9; stood = false; for (int k = 0; k < b.n; k++) from[k] = b.d->qpos[b.ind[k]]; return true; }
+bool Crawler::armsBack() const { double lo = 9; for (int s = 0; s < 2; s++) if (A[s][1] >= 0) lo = min(lo, b.d->qpos[b.ind[A[s][1]]] / D); return lo < 75; }
+void Crawler::sweep(Phase next) { then = next; what = SWEEP; t = 0; for (int k = 0; k < b.n; k++) from[k] = b.d->qpos[b.ind[k]]; }
+bool Crawler::getUp() { if (what != CRAWL && what != SHOOT) return false; stood = false; if (armsBack()) { sweep(UP); return true; } what = UP; t = -.9; for (int k = 0; k < b.n; k++) from[k] = b.d->qpos[b.ind[k]]; return true; }
 bool Crawler::shoot(int s) { if (what != CRAWL && what != SHOOT) return false; if (what == CRAWL) { what = SHOOT; gunSide = s; t = 0; for (int k = 0; k < b.n; k++) from[k] = b.d->qpos[b.ind[k]]; } return true; }
 bool Crawler::grab(int s) { if (what != CRAWL) return false; what = GRAB; arm = s; t = 0; nearest = 9; grabbed = false; for (int k = 0; k < b.n; k++) from[k] = b.d->qpos[b.ind[k]]; return true; }
 void Crawler::goTo(double x, double y, double r) { goal = Vector2d(x, y); within = r; }
@@ -23,9 +25,9 @@ void Crawler::lie(VectorXd &q) { q = b.qr; q[b.jointIndex("root_rx")] = 88 * D; 
 void Crawler::start() { what = chestDown() < .35 ? ROLL : CRAWL; rolls = 0; if (what == ROLL) pickSide(); phase = 0; t = 0; from.resize(b.n); for (int k = 0; k < b.n; k++) from[k] = b.d->qpos[b.ind[k]]; b.y.resize(0); }
 void Crawler::tick() {
 	mj_forward(b.m, b.d);
-	flipped = chestDown() < -.1 ? flipped + b.dt : 0; if ((what == CRAWL || what == SHOOT) && flipped > .35) { what = ROLL; t = 0; rolls = 0; pickSide(); for (int k = 0; k < b.n; k++) from[k] = b.d->qpos[b.ind[k]]; }   // tipped onto its back again
+	flipped = chestDown() < -.1 ? flipped + b.dt : 0; if ((what == CRAWL || what == SHOOT || what == SWEEP) && flipped > .35) { what = ROLL; t = 0; rolls = 0; pickSide(); for (int k = 0; k < b.n; k++) from[k] = b.d->qpos[b.ind[k]]; }   // tipped onto its back again
 	if (what == ROLL) {
-		if (chestDown() > .75) { what = CRAWL; t = 0; phase = 0; for (int k = 0; k < b.n; k++) from[k] = b.d->qpos[b.ind[k]]; }
+		if (chestDown() > .75) { if (armsBack()) sweep(CRAWL); else { what = CRAWL; t = 0; phase = 0; for (int k = 0; k < b.n; k++) from[k] = b.d->qpos[b.ind[k]]; } }
 		else {
 			t += b.dt; if (t > r.t0 + r.t1 + .5) { t = 0; rolls++; pickSide(); if (rolls % 3 == 2) rollSide ^= 1; for (int k = 0; k < b.n; k++) from[k] = b.d->qpos[b.ind[k]]; }
 			VectorXd q = b.qr; int i = t > r.t0; double x = min(1., i ? (t - r.t0) / r.t1 : t / r.t0); x = x * x * (3 - 2 * x); auto K = [&](int c) { return i ? (1 - x) * r.a[0][c] + x * r.a[1][c] : r.a[0][c]; }; int n = rollSide, f = 1 - n; double sg = n ? -1 : 1;
@@ -35,6 +37,12 @@ void Crawler::tick() {
 	}
  VectorXd q = b.qr; double u = min(1., t / .8); u = u * u * (3 - 2 * u); if (u >= 1) phase += b.dt / g.beat; t += b.dt;
 	auto wave = [&](double at) { return sin(2 * M_PI * (phase - at)); };
+	if (what == SWEEP) {
+		static const double K[3][4] = {{-20, 45, -10, 95}, {5, 95, 0, 95}, {50, 135, 0, 55}}, at[4] = {0, .4, .8, 1.2}; int i = 0; while (i < 2 && t >= at[i + 1]) i++; double x = min(1., (t - at[i]) / (at[i + 1] - at[i])); x = x * x * (3 - 2 * x); VectorXd q = b.qr; t += b.dt;
+		for (int s = 0; s < 2; s++) { bool back = from[A[s][1]] / D < 75; for (int c = 0; c < 4; c++) { double a0 = i ? K[i - 1][c] : from[A[s][c]] / D; set(q, A[s][c], back ? (1 - x) * a0 + x * K[i][c] : K[2][c]); } set(q, A[s][4], 60); set(q, L[s][0], 0); set(q, L[s][1], -14); set(q, L[s][3], 8); set(q, L[s][4], -30); }
+		set(q, S[0], -14); double l = from[A[0][1]], r_ = from[A[1][1]]; set(q, S[1], (l < r_ ? -1 : 1) * 10); if (t < .3) q = (1 - t / .3) * from + t / .3 * q; follow(q, 1.5); b.drive();
+		if (t >= 1.2) { what = CRAWL; t = 0; phase = 0; for (int k = 0; k < b.n; k++) from[k] = b.d->qpos[b.ind[k]]; if (then == UP) { what = UP; t = -.9; } } return;
+	}
 	if (what == UP) {
 		if (t < 0) { double x = min(1., (t + .9) / .5); x = x * x * (3 - 2 * x); VectorXd q = b.qr; static const double rest[5] = {60, 140, 0, 50, 60}; for (int s = 0; s < 2; s++) { for (int c = 0; c < 5; c++) set(q, A[s][c], rest[c]); set(q, L[s][0], 0); set(q, L[s][1], -8); set(q, L[s][3], 5); set(q, L[s][4], -30); } q = (1 - x) * from + x * q; follow(q, 1.2); b.drive(); t += b.dt; if (t >= 0) { t = 0; for (int k = 0; k < b.n; k++) from[k] = b.d->qpos[b.ind[k]]; } return; }   // lie still first, so every try starts alike
 		double at = 0; int i = 0; while (i < 3 && t >= at + up.t[i]) at += up.t[i++]; double x = min(1., (t - at) / up.t[i]); x = x * x * (3 - 2 * x); VectorXd q = b.qr, p(10); static const int al[5] = {0, 1, 2, 3, 4};
