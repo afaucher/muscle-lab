@@ -1,0 +1,9 @@
+// Prints the abilities after each kind of damage.
+#include "src/abilities.h"
+#include <chrono>
+#include <cstdio>
+#include <regex>
+int main(int c, char **v) { mjModel *m = mj_loadModel(v[1], nullptr); MuscleBody::prepare(m); FILE *f = fopen(v[2], "r"); std::vector<double> q; double t; while (fscanf(f, "%lf", &t) == 1) q.push_back(t); MuscleBody b; b.init(m); b.start(Eigen::Map<Eigen::VectorXd>(q.data(), q.size()));
+	const char *T[][3] = {{"unhurt", "", "c"}, {"right quads torn", "(vas|recfem).*_r", "c"}, {"right thigh outer+front torn", "(vaslat|recfem)_r", "c"}, {"right hip side torn", "glm(ed|in).*_r", "c"}, {"right calf torn", "(gas|soleus).*_r", "c"}, {"right shin torn", "(tibant|edl|ehl).*_r", "c"}, {"right hip flexors torn", "(iliacus|psoas|Ps_|recfem|sart|tfl).*_r", "c"}, {"right hamstrings seized", "(bf|semi).*_r", "s"}, {"right side shoulder torn", "DELT[12]", "c"}, {"right shoulder, all of it", "(DELT|SUPSP|PECM1).*", "c"}, {"right forearm flexors torn", "(FDS|FDP|FPL|FCR|FCU|PL)[0-9]?", "c"}, {"back torn", "(IL_|LTp|MF_|QL).*", "c"}};
+	printf("%-30s support R/L (bw)  leg   step  | lift N  reach swing | grip N  grip | upright\n", ""); for (auto &t : T) { b.health.setOnes(); b.seized.setZero(); for (int i = 0; i < b.nu; i++) if (*t[1] && std::regex_match(mj_id2name(m, mjOBJ_ACTUATOR, i), std::regex(t[1]))) { if (*t[2] == 's') b.seized[i] = 1; else b.health[i] = 0; } auto a = std::chrono::steady_clock::now(); Abilities r = measure(b); double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - a).count();
+		printf("%-30s %.2f / %.2f       %.2f  %.2f  | %4.0f   %.2f  %.2f  | %4.0f   %.2f | %.2f (%.1fx)   %.1f ms\n", t[0], r.support[0], r.support[1], r.leg[0], r.step[0], r.lift[0], r.reach[0], r.swing[0], r.squeeze[0], r.grip[0], r.upright, r.trunk, ms); } }

@@ -1,5 +1,6 @@
 // Godot face of the muscle body: loads the anatomy, runs the physics on its own thread, answers shots.
 #pragma once
+#include "abilities.h"
 #include "muscle_body.h"
 #include <condition_variable>
 #include <godot_cpp/classes/ref_counted.hpp>
@@ -18,7 +19,7 @@ class Demon : public godot::RefCounted {
 	std::vector<godot::Transform3D> prev, cur, shown;                    // per drawn bone, in Godot axes
 	struct State { double health = 1, seized = 0, act = 0, shownAct = -1; float bulge = 0; double cutAge = 9; godot::Vector3 x, v, at, vel; bool first = true; godot::Vector4 sent; };
 	std::vector<State> st; std::vector<double> len0; std::vector<godot::RID> inst; std::vector<char> hidden; std::vector<std::vector<godot::Vector4>> holes; std::vector<godot::Vector2> cut;
-	std::thread th; std::mutex mu; std::condition_variable cv; int want = 0; bool busy = false, quit = false; double fell = -1; bool autofall = true;
+	std::thread th; std::mutex mu; std::condition_variable cv; int want = 0; bool busy = false, quit = false; double fell = -1; bool autofall = true; Abilities can{}; bool recheck = true;
 	void loop(); void tickOnce(); void grab(std::vector<godot::Transform3D> &t); void refresh();
 protected:
 	static void _bind_methods();
@@ -30,5 +31,5 @@ public:
 	void show_on(godot::Skeleton3D *sk, double alpha); void set_instances(const godot::Array &rids); void push_state(double wobble, bool glow);
 	godot::Dictionary raycast(const godot::Vector3 &o, const godot::Vector3 &dir) const; double wound(int part, const godot::Vector3 &rest, double s, double radius); godot::Array blast(const godot::Vector3 &at, double radius) const; void seize(int part, bool on); void heal(int part);
 	void shove(int bone, const godot::Vector3 &point, const godot::Vector3 &force, double secs); void kick(int part, const godot::Vector3 &v); void set_hidden(int part, bool h);
-	godot::PackedFloat32Array health() const; godot::PackedFloat32Array activation() const; godot::Dictionary status() const; godot::Transform3D bone_pose(int i) const; void limp(bool on); bool is_limp() const { return !b.active; }
+	godot::PackedFloat32Array health() const; godot::PackedFloat32Array activation() const; godot::Dictionary status() const; godot::Dictionary abilities() const; godot::Transform3D bone_pose(int i) const; void limp(bool on); bool is_limp() const { return !b.active; }
 };

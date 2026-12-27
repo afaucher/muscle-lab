@@ -62,6 +62,7 @@ func _hud() -> void:
 	var c := CanvasLayer.new(); add_child(c); var r := Control.new(); r.set_anchors_preset(Control.PRESET_FULL_RECT); r.mouse_filter = Control.MOUSE_FILTER_IGNORE; c.add_child(r); ui.root = r
 	var tl := VBoxContainer.new(); tl.position = Vector2(28, 22); r.add_child(tl); ui.say = _label(tl, 30); ui.sub = _label(tl, 17, Color(0.72, 0.7, 0.66))
 	var tr := VBoxContainer.new(); tr.set_anchors_preset(Control.PRESET_TOP_RIGHT); tr.offset_left = -400; tr.offset_top = 26; tr.offset_right = -28; tr.grow_horizontal = Control.GROW_DIRECTION_BEGIN; r.add_child(tr); ui.hurt = _label(tr, 18); ui.hurt.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; ui.hurt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ui.can = Control.new(); ui.can.set_script(load("res://scripts/can_do.gd")); ui.can.position = Vector2(28, 190); ui.can.mouse_filter = Control.MOUSE_FILTER_IGNORE; r.add_child(ui.can)
 	var bl := VBoxContainer.new(); bl.set_anchors_preset(Control.PRESET_BOTTOM_LEFT); bl.offset_left = 28; bl.offset_top = -112; r.add_child(bl); ui.tools = _label(bl, 20); ui.keys = _label(bl, 15, Color(0.62, 0.6, 0.57))
 	ui.keys.text = "Click to fire   Right-drag to look around   Wheel to zoom   1 to 6 weapon   Space slow motion   F freeze   R reset   T same shots again\nTab peel a layer   G show effort   + and - add or remove a demon   C count how many this PC can run"
 	var x := Control.new(); x.set_script(load("res://scripts/crosshair.gd")); x.set_anchors_preset(Control.PRESET_FULL_RECT); x.mouse_filter = Control.MOUSE_FILTER_IGNORE; r.add_child(x)
@@ -167,7 +168,7 @@ func _show() -> void:
 	for i in demon.wounded:
 		var seized: bool = demon.flesh[i].get_instance_shader_parameter("seized") == 1.0; if hp[i] < 1.0 or seized: L.append([hp[i] - demon.parts[i].vol * 1e-5, demon.title(i) + ("  seized" if seized and hp[i] >= 1.0 else ("  gone" if hp[i] <= 0.0 else "  %d%%" % roundi(hp[i] * 100.0)))])
 	L.sort_custom(func(a, b): return a[0] < b[0]); ui.hurt.text = "\n".join(L.slice(0, 14).map(func(a): return a[1])) + ("\nand %d more" % (L.size() - 14) if L.size() > 14 else "")
-	ui.say.text = "Standing" if st.standing else "Down"; if st.standing and st.sway > 0.05: ui.say.text = "Losing its balance"
+	ui.can.show_for(demon.body.abilities(), st.standing); ui.say.text = "Standing" if st.standing else "Down"; if st.standing and st.sway > 0.05: ui.say.text = "Losing its balance"
 	ui.sub.text = ("Average muscle effort %.0f%%" % (st.effort * 100.0) if st.standing else "Fell %.1f seconds in. Press R to stand it up again, or T to fire the same shots." % st.fell_at) + ("\n" + log_lines[0] if log_lines.size() else "") + "\nPhysics %.1f ms per 10 ms each, %d frames per second, %d demon%s" % [st.ms_per_tick, Engine.get_frames_per_second(), demons.size(), "" if demons.size() == 1 else "s"] + ("   Slow motion" if scale_t < 1.0 else "") + ("   Frozen" if frozen else "") + ("   Peeled to layer %d" % layer if layer > 1 else "")
 	if count_log.size() or counting >= 0.0: ui.sub.text += "\nCounting how many demons this PC can run\n" + "\n".join(count_log.slice(-6)) if counting >= 0.0 else "\n" + "\n".join(count_log.slice(-4))
 	ui.tools.text = "   ".join(range(TOOLS.size()).map(func(i): return ("[ %d %s ]" if i == tool else "  %d %s  ") % [i + 1, TOOLS[i].n])) + "      " + TOOLS[tool].d

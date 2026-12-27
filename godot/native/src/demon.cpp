@@ -32,13 +32,13 @@ bool Demon::setup(const String &dir) {
 	if (!load(dir) || !b.init(A->m)) return false; int n = A->parts.size(); st.resize(n); hidden.assign(n, 0); holes.resize(n); cut.assign(n, Vector2(0, -1)); prev.resize(A->body.size()); cur = shown = prev; ok = true; reset(); th = std::thread(&Demon::loop, this); return true;
 }
 Demon::~Demon() { if (th.joinable()) { { std::lock_guard<std::mutex> l(mu); quit = true; } cv.notify_all(); th.join(); } }
-void Demon::loop() { std::unique_lock<std::mutex> l(mu); for (;;) { cv.wait(l, [&] { return want > 0 || quit; }); if (quit) return; int n = want; want = 0; busy = true; l.unlock(); auto t = std::chrono::steady_clock::now(); for (int i = 0; i < n; i++) tickOnce(); double e = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t).count() / n; l.lock(); ms = ms * .95 + e * .05; busy = false; cv.notify_all(); } }
+void Demon::loop() { std::unique_lock<std::mutex> l(mu); for (;;) { cv.wait(l, [&] { return want > 0 || quit; }); if (quit) return; int n = want; want = 0; busy = true; l.unlock(); auto t = std::chrono::steady_clock::now(); for (int i = 0; i < n; i++) tickOnce(); double e = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t).count() / n; if (recheck) { recheck = false; can = measure(b); } l.lock(); ms = ms * .95 + e * .05; busy = false; cv.notify_all(); } }
 void Demon::advance(int n) { if (!ok || n < 1) return; { std::lock_guard<std::mutex> l(mu); want = n; } cv.notify_all(); }
 void Demon::sync() { std::unique_lock<std::mutex> l(mu); cv.wait(l, [&] { return !busy && want == 0; }); }
 void Demon::grab(vector<Transform3D> &t) { for (size_t i = 0; i < A->body.size(); i++) { int k = A->body[i]; t[i] = Transform3D(upR(b.d->xmat + 9 * k), up(b.d->xpos + 3 * k)); } }
 void Demon::reset() {
 	sync(); home = Eigen::Map<Eigen::VectorXd>(A->stand.data(), A->stand.size()); mj_resetData(A->m, b.d); b.health.setOnes(); b.seized.setZero(); home = b.start(home); target = home; drop = 0; fell = -1; ticks = 0; for (State &s : st) s = State(); for (auto &h : holes) h.clear(); for (Vector2 &c : cut) c = Vector2(0, -1);
-	grab(cur); prev = cur; shown = cur; len0.resize(b.nu); for (int i = 0; i < b.nu; i++) len0[i] = b.d->actuator_length[i];
+	grab(cur); prev = cur; shown = cur; can = measure(b); recheck = false; len0.resize(b.nu); for (int i = 0; i < b.nu; i++) len0[i] = b.d->actuator_length[i];
 }
 void Demon::set_pose(const Dictionary &q, double lower) {
 	target = home; Array k = q.keys(); for (int i = 0; i < k.size(); i++) { int j = b.jointIndex(String(k[i]).utf8().get_data()); if (j < 0 || b.isRoot[j]) continue; int J = b.ind[j]; double v = (double)q[k[i]] * M_PI / 180; if (A->m->jnt_limited[J]) v = std::min(std::max(v, A->m->jnt_range[2 * J] + .03), A->m->jnt_range[2 * J + 1] - .03); target[j] = v; } drop = lower;
@@ -98,7 +98,7 @@ Dictionary Demon::raycast(const Vector3 &o, const Vector3 &dir) const {
 	if (best > 1e8) return r; if (nor.dot(dir) > 0) nor = -nor; r["distance"] = best; r["point"] = o + dir * best; r["normal"] = nor; r["part"] = part; r["rest"] = rest; r["s"] = sv;
 	if (part >= 0) { Vector3 pt = o + dir * best; float bd = 1e9; const Part &p = A->parts[part]; for (int j = 0; j < 4; j++) if (p.cw[j] > .05f) { float d = pt.distance_to(shown[p.cb[j]].origin); if (d < bd) { bd = d; bone = p.cb[j]; } } } r["bone"] = bone; return r;
 }
-void Demon::refresh() { vector<double> h(b.nu, 0), z(b.nu, 0), w(b.nu, 0); for (size_t i = 0; i < st.size(); i++) for (int c : A->parts[i].cables) { double v = A->parts[i].vol + 1e-3; h[c] += v * st[i].health; z[c] += v * st[i].seized; w[c] += v; } for (int c = 0; c < b.nu; c++) if (w[c] > 0) { b.health[c] = h[c] / w[c]; b.seized[c] = z[c] / w[c] > .5 ? 1 : 0; } }
+void Demon::refresh() { vector<double> h(b.nu, 0), z(b.nu, 0), w(b.nu, 0); for (size_t i = 0; i < st.size(); i++) for (int c : A->parts[i].cables) { double v = A->parts[i].vol + 1e-3; h[c] += v * st[i].health; z[c] += v * st[i].seized; w[c] += v; } for (int c = 0; c < b.nu; c++) if (w[c] > 0) { b.health[c] = h[c] / w[c]; b.seized[c] = z[c] / w[c] > .5 ? 1 : 0; } recheck = true; }
 double Demon::wound(int i, const Vector3 &rest, double s, double rad) {              // a hole, and the share of the muscle's cross-section it takes with it; below a quarter left, the rest tears
 	State &q = st[i]; const Part &p = A->parts[i]; if (holes[i].size() >= 3) holes[i].erase(holes[i].begin()); holes[i].push_back(Vector4(rest.x, rest.y, rest.z, std::min(rad, std::max(.008, p.r * .8 + .004)))); double R = std::max(.006, p.r); q.health = std::max(0., q.health - rad * rad / (R * R) * .85);
 	if (q.health < .25 && cut[i].y < 0) { q.health = 0; q.seized = 0; cut[i] = Vector2(s, std::min(.016, .005 + .35 * p.r)); q.cutAge = 0; } refresh();
@@ -121,7 +121,11 @@ void Demon::kick(int i, const Vector3 &v) { st[i].v += v; } void Demon::set_hidd
 PackedFloat32Array Demon::health() const { PackedFloat32Array a; a.resize(st.size()); for (size_t i = 0; i < st.size(); i++) a.set(i, st[i].health); return a; }
 PackedFloat32Array Demon::activation() const { PackedFloat32Array a; a.resize(st.size()); for (size_t i = 0; i < st.size(); i++) a.set(i, st[i].act); return a; }
 Dictionary Demon::status() const { Dictionary r; r["standing"] = b.active; r["fell_at"] = fell; r["time"] = ticks * b.dt; r["sway"] = b.comerr.head<2>().norm(); r["effort"] = b.a.size() ? b.a.mean() : 0.; r["floor_newtons"] = b.floorN; r["ms_per_tick"] = ms; r["head_height"] = b.d->xpos[3 * b.bHead + 2]; return r; }
+Dictionary Demon::abilities() const {                                              // 0..1 against the unhurt body; the raw numbers beside them
+	Dictionary r; const char *z[2] = {"_r", "_l"}; for (int i = 0; i < 2; i++) { r[String("leg") + z[i]] = can.leg[i]; r[String("step") + z[i]] = can.step[i]; r[String("reach") + z[i]] = can.reach[i]; r[String("swing") + z[i]] = can.swing[i]; r[String("grip") + z[i]] = can.grip[i]; r[String("support") + z[i]] = can.support[i]; r[String("lift_n") + z[i]] = can.lift[i]; r[String("grip_n") + z[i]] = can.squeeze[i]; }
+	r["upright"] = can.upright; return r;
+}
 void Demon::_bind_methods() {
 #define M(n, ...) ClassDB::bind_method(D_METHOD(#n, ##__VA_ARGS__), &Demon::n)
-	M(setup, "dir"); M(parts); M(bones); M(part_mesh, "part"); M(bone_mesh, "bone"); M(bind, "bone"); M(bone_pose, "bone"); M(reset); M(set_pose, "degrees", "lower"); M(advance, "ticks"); M(sync); M(show_on, "skeleton", "alpha"); M(set_instances, "rids"); M(push_state, "wobble", "glow"); M(raycast, "origin", "direction"); M(wound, "part", "rest", "s", "radius"); M(seize, "part", "on"); M(blast, "at", "radius"); M(heal, "part"); M(shove, "bone", "point", "force", "seconds"); M(kick, "part", "velocity"); M(set_hidden, "part", "hidden"); M(health); M(activation); M(status); M(limp, "on"); M(is_limp);
+	M(setup, "dir"); M(parts); M(bones); M(part_mesh, "part"); M(bone_mesh, "bone"); M(bind, "bone"); M(bone_pose, "bone"); M(reset); M(set_pose, "degrees", "lower"); M(advance, "ticks"); M(sync); M(show_on, "skeleton", "alpha"); M(set_instances, "rids"); M(push_state, "wobble", "glow"); M(raycast, "origin", "direction"); M(wound, "part", "rest", "s", "radius"); M(seize, "part", "on"); M(blast, "at", "radius"); M(heal, "part"); M(shove, "bone", "point", "force", "seconds"); M(kick, "part", "velocity"); M(set_hidden, "part", "hidden"); M(health); M(activation); M(status); M(abilities); M(limp, "on"); M(is_limp);
 }
