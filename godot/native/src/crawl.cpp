@@ -13,6 +13,7 @@ double Crawler::facing() const { const double *R = b.d->xmat + 9 * b.bTorso; Mat
 double Crawler::chestDown() const { Matrix3d T = Map<const Matrix<double, 3, 3, RowMajor>>(b.d->xmat + 9 * b.bTorso) * b.torso0.transpose(); return -(T * Vector3d(0, -1, 0))[2]; }
 void Crawler::pickSide() { Matrix3d T = Map<const Matrix<double, 3, 3, RowMajor>>(b.d->xmat + 9 * b.bTorso) * b.torso0.transpose(); double lean = (T * Vector3d(1, 0, 0))[2]; rollSide = lean > 0 ? 0 : 1; }   // roll onto the shoulder that is already lower
 Vector2d Crawler::head() const { return Vector2d(b.d->xpos[3 * b.bHead], b.d->xpos[3 * b.bHead + 1]); }
+bool Crawler::shoot(int s) { if (what != CRAWL && what != SHOOT) return false; if (what == CRAWL) { what = SHOOT; gunSide = s; t = 0; for (int k = 0; k < b.n; k++) from[k] = b.d->qpos[b.ind[k]]; } return true; }
 bool Crawler::grab(int s) { if (what != CRAWL) return false; what = GRAB; arm = s; t = 0; nearest = 9; grabbed = false; for (int k = 0; k < b.n; k++) from[k] = b.d->qpos[b.ind[k]]; return true; }
 void Crawler::goTo(double x, double y, double r) { goal = Vector2d(x, y); within = r; }
 double Crawler::headingError() const { Vector2d d = goal - Vector2d(b.d->xpos[3 * b.bTorso], b.d->xpos[3 * b.bTorso + 1]); double e = atan2(d[0], -d[1]) - facing(); while (e > M_PI) e -= 2 * M_PI; while (e < -M_PI) e += 2 * M_PI; return e; }
@@ -21,7 +22,7 @@ void Crawler::lie(VectorXd &q) { q = b.qr; q[b.jointIndex("root_rx")] = 88 * D; 
 void Crawler::start() { what = chestDown() < .35 ? ROLL : CRAWL; rolls = 0; if (what == ROLL) pickSide(); phase = 0; t = 0; from.resize(b.n); for (int k = 0; k < b.n; k++) from[k] = b.d->qpos[b.ind[k]]; b.y.resize(0); }
 void Crawler::tick() {
 	mj_forward(b.m, b.d);
-	flipped = chestDown() < -.1 ? flipped + b.dt : 0; if (what == CRAWL && flipped > .35) { what = ROLL; t = 0; rolls = 0; pickSide(); for (int k = 0; k < b.n; k++) from[k] = b.d->qpos[b.ind[k]]; }   // tipped onto its back again
+	flipped = chestDown() < -.1 ? flipped + b.dt : 0; if ((what == CRAWL || what == SHOOT) && flipped > .35) { what = ROLL; t = 0; rolls = 0; pickSide(); for (int k = 0; k < b.n; k++) from[k] = b.d->qpos[b.ind[k]]; }   // tipped onto its back again
 	if (what == ROLL) {
 		if (chestDown() > .75) { what = CRAWL; t = 0; phase = 0; for (int k = 0; k < b.n; k++) from[k] = b.d->qpos[b.ind[k]]; }
 		else {
@@ -33,11 +34,15 @@ void Crawler::tick() {
 	}
  VectorXd q = b.qr; double u = min(1., t / .8); u = u * u * (3 - 2 * u); if (u >= 1) phase += b.dt / g.beat; t += b.dt;
 	auto wave = [&](double at) { return sin(2 * M_PI * (phase - at)); };
+	if (what == SHOOT) {
+		static const double prop[4] = {80, 75, 40, 100}; double x = min(1., t / .6); x = x * x * (3 - 2 * x); t += b.dt; VectorXd q = b.qr; for (int s = 0; s < 2; s++) { if (s != gunSide) { for (int c = 0; c < 4; c++) set(q, A[s][c], prop[c]); set(q, A[s][4], g.palm); } else if (gunArm.size() == 7) for (int c = 0; c < 7; c++) set(q, A[s][c], gunArm[c] / D); set(q, L[s][1], -g.spread - 8); set(q, L[s][3], g.knee); set(q, L[s][4], -30); }
+		set(q, S[0], g.arch - 6); set(q, S[1], 0); set(q, S[2], 0); q = (1 - x) * from + x * q; follow(q, 1.6); b.drive(); return;
+	}
 	if (what == GRAB) {                                                     // arm back, then out; the other arm props it up
 		static const double back[4] = {40, 95, 0, 100}, out[4] = {60, 179, 0, 4}, prop[4] = {80, 75, 40, 100}; double x = t < .3 ? t / .3 : 1, y = t < .3 ? 0 : min(1., (t - .3) / .28); x = x * x * (3 - 2 * x); t += b.dt; VectorXd q = b.qr;
 		for (int s = 0; s < 2; s++) { for (int c = 0; c < 4; c++) set(q, A[s][c], s == arm ? (1 - y) * back[c] + y * out[c] : prop[c]); set(q, A[s][4], g.palm); set(q, L[s][1], -g.spread); set(q, L[s][3], g.knee); set(q, L[s][4], -30); }
 		set(q, S[0], g.arch); set(q, S[1], (arm ? -1 : 1) * -10. * y); set(q, S[2], (arm ? -1 : 1) * 12. * y); q = (1 - x) * from + x * q; follow(q, 1 + y); b.drive();
-		int h = mj_name2id(b.m, mjOBJ_BODY, arm ? "midph3_l" : "midph3_r"); double L = hypot(b.d->xpos[3 * h] - goal[0], b.d->xpos[3 * h + 1] - goal[1]); if (t > .3) nearest = min(nearest, L); if (nearest < .2) grabbed = true;
+		int h = mj_name2id(b.m, mjOBJ_BODY, arm ? "midph3_l" : "midph3_r"); double L = hypot(b.d->xpos[3 * h] - (atSpot ? reachFor : goal)[0], b.d->xpos[3 * h + 1] - (atSpot ? reachFor : goal)[1]); if (t > .3) nearest = min(nearest, L); if (nearest < .2) grabbed = true;
 		if (t > 1.1) { what = CRAWL; t = 0; phase = arm ? .6 : .1; for (int k = 0; k < b.n; k++) from[k] = b.d->qpos[b.ind[k]]; } return;
 	}
 	double er = steer ? headingError() / D : 0, tu = min(1., max(0., fabs(er) - 7) / g.turnFull) * (er < 0 ? -1 : 1) * min(1., max(0., (chestDown() - .35) / .4));   // no hard turns while it is tipping                      // + is to its left

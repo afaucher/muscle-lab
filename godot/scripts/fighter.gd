@@ -14,6 +14,7 @@ var demon: DemonView
 var weapon := "bare"
 var side := 0           # the arm it is using
 var doing := ""          # the attack in progress
+var lost: RigidBody3D; var lost_kind := ""   # what it dropped, and where
 var _told := false; var _prop: Node3D; var _from: Transform3D; var _pass := 0.0; var _aim_time := 0.0; var _steady := 0.0
 
 func _init(d: DemonView) -> void:
@@ -41,6 +42,11 @@ func go(at: Vector3, stop_within := 0.6, speed := 0.0) -> void: var p := demon.t
 func halt() -> void: demon.body.halt()
 func distance(at: Vector3) -> float: var p := demon.to_local(at) - demon.body.position(); p.y = 0.0; return p.length()
 
+func pick_up(side: int) -> void:
+	var k := lost_kind
+	if is_instance_valid(lost): lost.queue_free()
+	lost = null; hold(k, side)
+
 func hold(what: String, side := 0) -> void:
 	_from = Transform3D(); _pass = 0.0; if _prop: _from = _prop.transform; _pass = 1.0 if weapon == what else 0.0; _prop.queue_free(); _prop = null
 	demon.body.drop_weapon(); weapon = what
@@ -49,7 +55,9 @@ func hold(what: String, side := 0) -> void:
 ## Let go: the weapon falls as an ordinary object.
 func let_go() -> void:
 	if weapon == "bare" or _prop == null: return
-	var b := RigidBody3D.new(); b.mass = 1.5; var s := CollisionShape3D.new(); var q := BoxShape3D.new(); q.size = Vector3(0.5, 0.06, 0.3) if weapon == "club" else Vector3(0.14, 0.04, 0.2); s.shape = q; b.add_child(s); demon.get_parent().add_child(b); b.global_transform = _prop.global_transform; _prop.reparent(b); _prop.transform = Transform3D.IDENTITY; _prop = null; demon.body.drop_weapon(); weapon = "bare"; doing = ""
+	var b := RigidBody3D.new(); b.mass = 1.5; var s := CollisionShape3D.new(); var q := BoxShape3D.new(); q.size = Vector3(0.5, 0.06, 0.3) if weapon == "club" else Vector3(0.14, 0.04, 0.2); s.shape = q; b.add_child(s); demon.get_parent().add_child(b); b.global_transform = _prop.global_transform; _prop.reparent(b); _prop.transform = Transform3D.IDENTITY; _prop = null
+	if is_instance_valid(lost): lost.queue_free()
+	lost = b; lost_kind = weapon; demon.body.drop_weapon(); weapon = "bare"; doing = ""
 
 ## Point the gun. Returns how far off it is, in degrees. Call every frame while aiming.
 func aim(at: Vector3, both := true) -> float: demon.body.aim_at(demon.to_local(at), both); return demon.body.arm_state().aim_error

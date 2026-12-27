@@ -2,7 +2,7 @@ class_name Do
 extends ActionLeaf
 ## One thing to do. Each reports what really happened: a blow that misses or a walk that ends in a fall has FAILED, and the tree chooses again.
 
-@export_enum("stay down", "brace", "get up", "crawl", "grab at ankle", "lie and glare", "switch hands", "let go of weapon", "attack", "aim and fire", "walk up", "scream", "drop to the floor") var what := "walk up"
+@export_enum("stay down", "brace", "get up", "crawl", "grab at ankle", "lie and glare", "switch hands", "let go of weapon", "attack", "aim and fire", "walk up", "scream", "drop to the floor", "shoot from there", "pick it up") var what := "walk up"
 var began := 0.0; var landed := 0; var last_far := 99.0; var last_gain := 0.0; var lashed := false
 
 func before_run(actor: Node, board: Blackboard) -> void:
@@ -27,7 +27,7 @@ func tick(actor: Node, board: Blackboard) -> int:
 			var near := board.get_value("far", 99.0) as float
 			if near < last_far - 0.05: last_far = near; last_gain = t
 			if t - last_gain > 25.0 or not m.can_drag(): d.body.stop_crawl(); return FAILURE   # it can't get anywhere like this
-			if f.weapon != "bare": f.let_go()
+			if f.weapon == "club": f.let_go()
 			d.body.crawl_to(d.to_local(m.feet)); return RUNNING
 		"grab at ankle":
 			var s: Dictionary = d.body.crawl_state(); var side := 0 if board.get_value("can").reach_r >= board.get_value("can").reach_l else 1
@@ -38,8 +38,22 @@ func tick(actor: Node, board: Blackboard) -> int:
 			lashed = false; if s.grabbed: f.struck.emit("grab", 1.0, m.feet); return SUCCESS
 			return FAILURE
 		"lie and glare":
-			if f.weapon != "bare": f.let_go()
 			return RUNNING if t - began < 1.5 else SUCCESS           # then see whether anything has changed
+		"shoot from there":
+			if not d.body.prone_aim(d.to_local(m.target)): return FAILURE
+			var held := t - began; var off: float = d.body.arm_state().aim_error
+			if held > 1.6 and off < m.nature.care + 2.0: f.shoot(); began = t - 1.0; last_gain = t; return RUNNING
+			if t - last_gain > 5.0: m.no_shot_until = t + 5.0; return FAILURE   # can't bring it to bear from here: get closer, or round
+			return RUNNING
+		"pick it up":
+			var it := f.lost.global_position; var hand := m.spare_hand()
+			if lashed:
+				if d.body.crawl_state().doing == "grabbing" and not d.body.crawl_state().grabbed: return RUNNING
+				lashed = false; if d.body.crawl_state().grabbed: f.pick_up(hand); return SUCCESS
+				return FAILURE
+			if t - last_gain > 12.0: f.lost_kind = ""; return FAILURE   # give it up
+			d.body.crawl_to(d.to_local(it)); if m.to_floor(it) < 0.62 and absf(d.body.crawl_state().off) < 0.5: lashed = d.body.lash_at(hand, d.to_local(it))
+			return RUNNING
 		"switch hands":
 			var other: int = 1 - d.body.arm_state().weapon_side; var z := "_r" if other == 0 else "_l"; var can: Dictionary = board.get_value("can")
 			if can["reach" + z] < 0.35 or can["grip" + z] < 0.3: return FAILURE

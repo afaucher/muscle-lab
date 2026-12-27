@@ -2,7 +2,7 @@ class_name Check
 extends ConditionLeaf
 ## One yes-or-no question about the demon.
 
-@export_enum("dead", "falling", "down", "weapon arm useless", "can attack", "can move", "can aim", "at your feet", "can crawl") var question := "down"
+@export_enum("dead", "falling", "down", "weapon arm useless", "can attack", "can move", "can aim", "at your feet", "can crawl", "can shoot lying", "gun on the floor") var question := "down"
 
 func tick(actor: Node, board: Blackboard) -> int: return SUCCESS if _yes(actor, board) else FAILURE
 
@@ -19,5 +19,12 @@ func _yes(d: DemonView, board: Blackboard) -> bool:
 		"can aim": return f.weapon == "gun" and board.get_value("far", 99.0) < 14.0
 		"at your feet": return d.body.crawl_state().doing in ["crawling", "grabbing"] and board.get_value("far", 99.0) < (1.05 if d.body.crawl_state().doing == "grabbing" else 0.72)
 		"can crawl": return not d.body.is_limp() and m.can_drag() and board.get_value("far", 0.0) > m.stand_off() + 0.2 and f.weapon != "gun"
+		"can shoot lying":
+			if f.weapon != "gun" or d.body.status().time < m.no_shot_until: return false
+			var c: Dictionary = d.body.crawl_state(); var z := "_r" if d.body.arm_state().weapon_side == 0 else "_l"
+			return can["reach" + z] > 0.25 and (c.doing == "shooting" and absf(c.off) < 1.2 or c.doing == "crawling" and absf(c.off) < 0.5 and c.chest_down > 0.5)
+		"gun on the floor":
+			if f.weapon != "bare" or f.lost_kind != "gun" or not is_instance_valid(f.lost) or m.spare_hand() < 0: return false
+			return d.body.crawl_state().doing in ["crawling", "grabbing"] and m.to_floor(f.lost.global_position) < 1.8
 		"can move": return board.get_value("far", 0.0) > m.stand_off() + (0.05 if d.body.walking().phase != "stand" else 0.2) and board.get_value("strong_leg", 0.0) > m.nature.walk_on and not d.body.walking().lame and (d.body.walking().limp != "" or (minf(can.step_r, can.step_l) > 0.05 and board.get_value("weak_leg", 0.0) > m.nature.bad_leg))
 	return false

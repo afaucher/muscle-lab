@@ -11,7 +11,7 @@ const NATURES := {
 	cautious = {walk_on = 0.55, bad_leg = 0.35, care = 1.8, pace = 0.95, likes = {jab = 2.0, backhand = 1.3}}}
 
 var demon: DemonView; var target := Vector3.ZERO; var feet := Vector3.ZERO; var nature: Dictionary = NATURES.steady; var nature_name := "steady"
-var tree: BeehaveTree; var now := ""; var can := {};   # what it believes it can do
+var no_shot_until := 0.0; var tree: BeehaveTree; var now := ""; var can := {};   # what it believes it can do
 var trail := []; var _pick := {}; var _until := 0.0
 
 func _init(d: DemonView, kind := "steady") -> void:
@@ -22,7 +22,10 @@ func think() -> void:   # only while the body's physics is idle
 	else: demon.settled = 0.0
 	var was := now; tree.tick(); if now != was: trail.push_front(now); if trail.size() > 6: trail.pop_back()
 
-func floor_distance() -> float: var h: Vector3 = demon.to_global(demon.body.crawl_state().head); h.y = feet.y; return h.distance_to(feet)
+func floor_distance() -> float: return to_floor(feet)
+func to_floor(at: Vector3) -> float: var h: Vector3 = demon.to_global(demon.body.crawl_state().head); h.y = 0.0; at.y = 0.0; return h.distance_to(at)
+func spare_hand() -> int:   # the better hand that can still hold something, or -1
+	var r := minf(can.get("reach_r", 0.0), can.get("grip_r", 0.0)); var l := minf(can.get("reach_l", 0.0), can.get("grip_l", 0.0)); return -1 if maxf(r, l) < 0.3 else (0 if r >= l else 1)
 func can_drag() -> bool: return maxf(can.get("reach_r", 0.0), can.get("reach_l", 0.0)) > 0.2
 
 func aim_point() -> Vector3: var from := demon.to_global(demon.body.position()); from.y = target.y; return target - (target - from).normalized() * 0.12
@@ -41,4 +44,4 @@ func choose_attack(far: float) -> Dictionary:
 	_pick = best; _until = t + 0.6; return best
 
 func brace() -> void: if demon.fighter.doing == "" and demon.fighter.weapon == "bare": var side := 0 if demon.body.abilities().reach_r >= demon.body.abilities().reach_l else 1; demon.body.strike(Fighter.attacks.brace, side, Vector3.ZERO, 1.0)
-func forget() -> void: now = ""; trail.clear(); _pick = {}; can = {}; tree.blackboard.erase_value("can"); tree.interrupt()
+func forget() -> void: now = ""; trail.clear(); _pick = {}; can = {}; no_shot_until = 0.0; tree.blackboard.erase_value("can"); tree.interrupt()

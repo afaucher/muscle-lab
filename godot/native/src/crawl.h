@@ -15,9 +15,10 @@ struct RollGait {                                                          // ge
 	double t0 = 0.3306, a[2][17] = {{77.58, 83.15, 10.92, 52.45, 8.951, 87.53, -18.53, -0.1388, 54.28, 14.09, 0.5468, -25.79, -57.77, -40.9, 12.21, 72.74, 36.56}, {-10.24, 77.74, 22.75, 49.24, 168.9, 155.9, -59.07, 9.071, 47.82, -43.55, 23.87, -58.8, 56.61, -12.13, 127, 28.13, 83.25}}, t1 = 0.7913, k = 2.298; static const int N = 37; double *data() { return &t0; }
 };
 struct Crawler {
-	enum Phase { OFF, ROLL, CRAWL, GRAB }; Phase what = OFF; RollGait r; int rollSide = 0, rolls = 0; double chestDown() const; Eigen::Vector2d head() const; double headingError() const; bool steer = true;
+	enum Phase { OFF, ROLL, CRAWL, GRAB, SHOOT }; Eigen::VectorXd gunArm; int gunSide = 0;   // SHOOT: prop itself up and point the gun; gunArm is set from outside every tick
+	bool shoot(int side); Phase what = OFF; RollGait r; int rollSide = 0, rolls = 0; double chestDown() const; Eigen::Vector2d head() const; double headingError() const; bool steer = true;
 	using Vec = Eigen::VectorXd; MuscleBody &b; CrawlGait g; double phase = 0, t = 0, flipped = 0; Eigen::Vector2d goal{0, 0}; double within = .8; Vec from;
-	Crawler(MuscleBody &body); void start(); void stop() { what = OFF; } bool grab(int side); double nearest = 9; int arm = 0; bool grabbed = false;                 // lash out along the floor at the goal; nearest: how close the hand came (m)
+	Crawler(MuscleBody &body); void start(); void stop() { what = OFF; } bool grab(int side); double nearest = 9; Eigen::Vector2d reachFor{0, 0}; bool atSpot = false; int arm = 0; bool grabbed = false;                 // lash out along the floor at the goal; nearest: how close the hand came (m)
 	void goTo(double x, double y, double stopWithin); void tick(); double facing() const; bool faceDown() const; // facing: where the head points, 0 = -y, like heading
 	void lie(Vec &q);                                                      // put it on the floor face down, for tests
 	void follow(const Vec &qt, double effort = 1);                         // muscles pull the joints towards a pose, with no idea of balance

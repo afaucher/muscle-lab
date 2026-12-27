@@ -14,6 +14,7 @@ var eyes: DemonEyes
 var fighter: Fighter
 var mind: Mind
 var dead := false
+var fallen := false
 var state: ImageTexture
 var chips := []
 var layer := 1
@@ -107,7 +108,7 @@ func tear(hit: Dictionary, radius: float) -> float:
 func cramp(i: int) -> void: flinch(i); body.seize(i, true); wounded[i] = true
 
 func restore() -> void:
-	dead = false; mind.forget(); fighter.hold("bare"); fighter.doing = ""; body.reset(); acc = 0.0; wounded.clear(); chips.clear(); chip(Vector3.ZERO, 0.0); chips.clear(); inner.visible = layer > 1
+	dead = false; fallen = false; mind.forget(); fighter.hold("bare"); fighter.doing = ""; body.reset(); acc = 0.0; wounded.clear(); chips.clear(); chip(Vector3.ZERO, 0.0); chips.clear(); inner.visible = layer > 1
 	for i in own: body.set_instance(i, RID()); own[i].queue_free()
 	own.clear()
 

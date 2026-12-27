@@ -60,6 +60,28 @@ question = "at your feet"
 script = ExtResource("6")
 what = "grab at ankle"
 
+[node name="Gun in hand" type="Node" parent="What now/On the ground/First that fits"]
+script = ExtResource("4")
+
+[node name="If can shoot lying" type="Node" parent="What now/On the ground/First that fits/Gun in hand"]
+script = ExtResource("5")
+question = "can shoot lying"
+
+[node name="Shoot from there" type="Node" parent="What now/On the ground/First that fits/Gun in hand"]
+script = ExtResource("6")
+what = "shoot from there"
+
+[node name="Gun within reach" type="Node" parent="What now/On the ground/First that fits"]
+script = ExtResource("4")
+
+[node name="If gun on the floor" type="Node" parent="What now/On the ground/First that fits/Gun within reach"]
+script = ExtResource("5")
+question = "gun on the floor"
+
+[node name="Pick it up" type="Node" parent="What now/On the ground/First that fits/Gun within reach"]
+script = ExtResource("6")
+what = "pick it up"
+
 [node name="Try in turn" type="Node" parent="What now/On the ground/First that fits"]
 script = ExtResource("7")
 

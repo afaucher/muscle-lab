@@ -15,6 +15,7 @@ struct Arms : MuscleBody::Extra {
 	double nearT = 0, topSpeed = 0, nearest = 9, hitSpeed = 0, aimError = 90, behind = 0, short_ = 0; bool hit = false; double hitRadius = .15; V3 hitAt{0, 0, 0};   // short_: how far out of reach the target was (m)
 	Arms(MuscleBody &body, mjModel *model); ~Arms();
 	void strike(const Move &mv, int side, const V3 &at, double pace = 1); void aimAt(const V3 &at, bool bothHands); void rest(); bool busy() const { return act != REST; } double length() const;
+	Vec point(const V3 &at);                                              // for a body on the floor: the armed arm's pose that points the gun at something; call every tick
 	void take(Weapon w, int side); void drop();                           // weight goes on or off the hand
 	void tasks(MuscleBody &b) override; void after();                      // after(): call once per tick, to see what the blow did
 	V3 grip(int side, const mjData *d) const; V3 tip(int side, const mjData *d) const; V3 along(int side, const mjData *d) const; V3 grip(int s) const { return grip(s, b.d); } V3 tip(int s) const { return tip(s, b.d); } V3 along(int s) const { return along(s, b.d); }
