@@ -134,27 +134,36 @@ bool Crawler::learnWay(const char *file) { FILE *f = fopen(file, "r"); if (!f) r
 // parts: 0,1 toes 2,3 heel 4,5 shin 6,7 hand 8,9 forearm; even right, odd left. Each stage: until which row, what is in the air, and what its weight goes over
 struct Stage { double until; int off[10]; double on[10]; };
 static const Stage KN[] = {
-	{37, {0, 0, 0, 0, 0, 0, 0, 0, 0, 0}, {0, 0, 0, 0, 1.2, .8, .4, .4, 0, 0}},
-	{50, {0, 1, 0, 1, 0, 1, 0, 0, 0, 0}, {0, 0, 0, 0, 1.6, 0, .6, .5, 0, 0}},
-	{53, {0, 0, 0, 0, 0, 1, 0, 0, 0, 0}, {.3, .6, 0, .6, .4, 0, .3, .3, 0, 0}},
-	{62, {0, 0, 0, 0, 1, 1, 0, 0, 0, 0}, {.6, 1, 0, 1, 0, 0, .2, .2, 0, 0}},
-	{99, {0, 0, 0, 0, 1, 1, 1, 1, 1, 1}, {1, 1, 1, 1, 0, 0, 0, 0, 0, 0}}};
+	{12, {0, 0, 0, 0, 0, 0, 0, 0, 0, 0}, {.22, .22, 0, 0, .78, .78, 0, 0, 0, 0}},             // all fours: the weight comes back onto its knees, hands sliding with it
+	{36, {0, 0, 0, 0, 0, 0, 1, 1, 1, 1}, {.22, .22, 0, 0, .78, .78, 0, 0, 0, 0}},             // hands off, up tall
+	{48, {0, 0, 0, 0, 0, 0, 1, 1, 1, 1}, {.2, 0, 0, 0, .8, -1, 0, 0, 0, 0}},                // over to the knee that stays
+	{58, {0, 1, 0, 1, 0, 1, 1, 1, 1, 1}, {.2, 0, 0, 0, .8, -1, 0, 0, 0, 0}},                   // the other foot comes forward and is put down
+	{62, {0, 0, 0, 0, 0, 1, 1, 1, 1, 1}, {.1, .1, 0, .2, .6, 0, 0, 0, 0, 0}},                 // both take some
+	{999, {0, 0, 0, 0, 1, 1, 1, 1, 1, 1}, {.2, .4, 0, .4, 0, 0, 0, 0, 0, 0}}};                // over the front foot, and up
+static const int LAST = 5, THROUGH = 3;
 void Crawler::startKneel() {
 	if (partOf.empty()) { partOf.assign(b.m->nbody, -1); const char *z[2] = {"_r", "_l"}; for (int s = 0; s < 2; s++) { auto B = [&](const char *n) { return mj_name2id(b.m, mjOBJ_BODY, (string(n) + z[s]).c_str()); }; partOf[B("toes")] = s; partOf[B("calcn")] = 2 + s; partOf[B("tibia")] = 4 + s; for (int i = B("lunate"); i <= B("distph5"); i++) partOf[i] = 6 + s; partOf[B("ulna")] = partOf[B("radius")] = 8 + s; } }
-	what = KNEEL; row = kneel.first; stage = 0; held = spent = t = 0; for (int k = 0; k < b.n; k++) from[k] = b.d->qpos[b.ind[k]]; double h = 0; for (int s = 0; s < 2; s++) h += b.d->xpos[3 * b.bCal[s]] * 0; b.adopt(); b.heading = facing(); b.active = true; b.track.on = true; b.track.anchor.clear(); b.track.leave.assign(b.m->nbody, 0); b.track.keep.assign(b.m->nbody, 0);
+	{ VectorXd q(b.n); for (int k = 0; k < b.n; k++) q[k] = way[(int)KN[THROUGH].until][k]; b.full(q, b.x->qpos); mj_kinematics(b.m, b.x); const double *a = b.x->xpos + 3 * mj_name2id(b.m, mjOBJ_BODY, "calcn_l"), *c = b.x->xpos + 3 * mj_name2id(b.m, mjOBJ_BODY, "tibia_r"); stepOut = Vector2d(c[1] - a[1], a[0] - c[0]); }
+	swungAt = -1; what = KNEEL; row = kneel.first; stage = 0; while (KN[stage].until <= row) stage++; held = spent = t = 0; for (int k = 0; k < b.n; k++) from[k] = b.d->qpos[b.ind[k]]; double h = 0; for (int s = 0; s < 2; s++) h += b.d->xpos[3 * b.bCal[s]] * 0; b.adopt(); { Matrix3d W; for (int a = 0; a < 9; a++) W(a / 3, a % 3) = way[(int)row][b.n + a]; Matrix3d A = Map<const Matrix<double, 3, 3, RowMajor>>(b.d->xmat + 9 * mj_name2id(b.m, mjOBJ_BODY, "pelvis")) * W.transpose(); b.heading = atan2(A(1, 0) - A(0, 1), A(0, 0) + A(1, 1)); } b.active = true; b.track.on = true; b.track.anchor.clear(); b.track.leave.assign(b.m->nbody, 0); b.track.keep.assign(b.m->nbody, 0);
 	foot_ = b.d->xpos[3 * mj_name2id(b.m, mjOBJ_BODY, "tibia_r") + 2] < b.d->xpos[3 * mj_name2id(b.m, mjOBJ_BODY, "tibia_l") + 2] ? 1 : 0;       // the knee that is lower stays down
 }
 void Crawler::tickKneel() {
 	const KneelGait &g = kneel; MuscleBody::Track &T = b.track; mj_forward(b.m, b.d); const Stage &S_ = KN[stage]; bool flip = foot_ == 0; auto src = [&](int p) { return flip ? p ^ 1 : p; };
-	static const char *nm[10] = {"toes_r", "toes_l", "calcn_r", "calcn_l", "tibia_r", "tibia_l", "thirdmc_r", "thirdmc_l", "ulna_r", "ulna_l"}; Vector2d aim(0, 0); double sum = 0; for (int p = 0; p < 10; p++) if (S_.on[src(p)] > 0) { const double *x = b.d->xpos + 3 * mj_name2id(b.m, mjOBJ_BODY, nm[p]); aim += S_.on[src(p)] * Vector2d(x[0], x[1]); sum += S_.on[src(p)]; } aim /= sum;
-	for (int i = 0; i < b.m->nbody; i++) { int p = partOf[i] >= 0 ? src(partOf[i]) : -1; T.leave[i] = p >= 0 && S_.off[p]; T.keep[i] = p >= 0 && (stage ? S_.on[p] > 0 || p < 4 : p == 6 || p == 7) && !S_.off[p]; }
-	Vector2d com(b.d->subtree_com[0], b.d->subtree_com[1]); double off = (com - aim).norm(), sp = comSpeed().norm(); double rate = g.pace * min(1., max(0., 1.6 - T.error / g.err)); if (t < .3) rate = 0; if (row + rate * 20 * b.dt >= S_.until - 1e-6) { held += b.dt; if ((off < g.near_ && sp < g.slow && T.error < 1.3 * g.err) || held > g.patience) { if (stage < 4) stage++; held = 0; } else rate = 0; }
+	static const char *nm[10] = {"toes_r", "toes_l", "calcn_r", "calcn_l", "tibia_r", "tibia_l", "thirdmc_r", "thirdmc_l", "ulna_r", "ulna_l"}; Vector2d aim(0, 0); double sum = 0; for (int p = 0; p < 10; p++) if (S_.on[src(p)] > 0) { const double *x = b.d->xpos + 3 * mj_name2id(b.m, mjOBJ_BODY, nm[p]); aim += S_.on[src(p)] * Vector2d(x[0], x[1]); sum += S_.on[src(p)]; } aim /= sum; if (stage == 2 || stage == 3) { Vector2d si(cos(b.heading), sin(b.heading)); aim += si * (foot_ ? 1 : -1) * (stage == 2 ? g.inside : g.fall); }   // a little to the side of the coming foot: it falls onto it
+	for (int i = 0; i < b.m->nbody; i++) { int p = partOf[i] >= 0 ? src(partOf[i]) : -1; T.leave[i] = p >= 0 && S_.off[p]; T.keep[i] = p >= 0 && S_.on[p] > 0 && !S_.off[p]; }
+	Vector2d com(b.d->subtree_com[0], b.d->subtree_com[1]); double off = (com - aim).norm(), sp = comSpeed().norm(); double rate = g.pace * (stage == THROUGH ? g.swift : min(1., max(0., 1.6 - T.error / g.err))); if (t < .3) rate = 0; if (row + rate * 20 * b.dt >= S_.until - 1e-6) { held += b.dt; if ((off < g.near_ && sp < g.slow && T.error < 1.3 * g.err) || held > g.patience) { if (stage < LAST) stage++; held = 0; } else rate = 0; }
 	double last = min(g.last, way.size() - 1.); row = min(last, row + rate * 20 * b.dt); int i = min((int)row, (int)way.size() - 2); double x = row - i; VectorXd q(b.n), v = VectorXd::Zero(b.n); Matrix3d R[2];
 	auto at = [&](int r, int k) { return way[r][k]; }; for (int k = 0; k < b.n; k++) { q[k] = (1 - x) * at(i, k) + x * at(i + 1, k); v[k] = rate * 20 * (at(i + 1, k) - at(i, k)); } for (int m = 0; m < 2; m++) for (int a = 0; a < 9; a++) R[m](a / 3, a % 3) = (1 - x) * at(i, b.n + 9 * m + a) + x * at(i + 1, b.n + 9 * m + a);
 	if (flip) { VectorXd q0 = q, v0 = v; for (int k = 0; k < b.n; k++) { string s = mj_id2name(b.m, mjOBJ_JOINT, b.ind[k]); int o = -1; if (s.size() > 2 && s[s.size() - 2] == '_') { s[s.size() - 1] = s.back() == 'r' ? 'l' : 'r'; o = b.jointIndex(s); } if (o >= 0) { q[k] = q0[o]; v[k] = v0[o]; } } for (int m = 1; m < 3; m++) if (S[m] >= 0) { q[S[m]] *= -1; v[S[m]] *= -1; } Matrix3d M = Vector3d(-1, 1, 1).asDiagonal(); for (auto &r : R) r = M * r * M; }
 	Matrix3d Z = AngleAxisd(b.heading, Vector3d::UnitZ()).toRotationMatrix(); for (auto &r : R) { JacobiSVD<Matrix3d> sv(r, ComputeFullU | ComputeFullV); r = Z * sv.matrixU() * sv.matrixV().transpose(); }
-	double y = min(1., t / g.blend); y = y * y * (3 - 2 * y); T.q = (1 - y) * from + y * q; T.v = y * v; T.pelvis = R[0]; T.torso = R[1]; T.height = (1 - x) * at(i, b.n + 18) + x * at(i + 1, b.n + 18); T.joints = g.joints; T.stiff = g.stiff; T.damp = 1.8 * sqrt(g.stiff); T.trunk = g.trunk * (.2 + .8 * y); T.up = g.up; T.across = g.across; T.stick = g.stick; T.target = aim; b.tick(T.q, 0); t += 2 * b.dt; spent += b.dt;
+	double y = min(1., t / g.blend); y = y * y * (3 - 2 * y); T.q = (1 - y) * from + y * q; T.v = y * v; T.pelvis = R[0]; T.torso = R[1]; T.height = (1 - x) * at(i, b.n + 18) + x * at(i + 1, b.n + 18); T.joints = g.joints; T.learn = g.learn; T.stops = g.stops; T.stiff = g.stiff; T.damp = 1.8 * sqrt(g.stiff); T.trunk = g.trunk * (.2 + .8 * y); T.up = stage == LAST ? g.push : g.up; T.footPull = g.pull; T.across = g.across; T.stick = g.stick; T.target = aim; T.foot = -1;
+	if (stage == THROUGH) {                                                  // the foot in the air goes to where the drawing has it, measured from the knee on the floor
+		int k = foot_; const double *c = b.d->xpos + 3 * b.bCal[k], *kn = b.d->xpos + 3 * mj_name2id(b.m, mjOBJ_BODY, k ? "tibia_r" : "tibia_l"); if (swungAt != stage) { swungAt = stage; swungFrom = V3_(c[0], c[1], c[2]); } double r0 = KN[stage - 1].until, r1 = S_.until - 1, w = min(1., max(0., (row - r0) / (r1 - r0))), z = w * w * (3 - 2 * w), dz = 6 * w * (1 - w) / (r1 - r0) * rate * 20;
+		Vector2d f(sin(b.heading), -cos(b.heading)), si(cos(b.heading), sin(b.heading)); Vector2d to = Vector2d(kn[0], kn[1]) + f * (stepOut[0] + g.short_) + si * (k ? 1 : -1) * max(g.apart, stepOut[1]);
+		T.foot = k; double up_ = g.clear; T.footAt.head<2>() = swungFrom.head<2>() + z * (to - swungFrom.head<2>()); T.footAt[2] = swungFrom[2] + z * (b.flatZ - swungFrom[2]) + up_ * 4 * w * (1 - w); T.footVel.head<2>() = dz * (to - swungFrom.head<2>()); T.footVel[2] = dz * (b.flatZ - swungFrom[2]) + up_ * 4 * (1 - 2 * w) / (r1 - r0) * rate * 20;
+	}
+	else swungAt = -1; b.tick(T.q, 0); t += 2 * b.dt; spent += b.dt;
 	double head_ = b.d->xpos[3 * b.bHead + 2];
 	if (row >= last - .01 && head_ > 1.15 && off < .1 && sp < .3) { T.on = false; b.adopt(); stood = true; what = OFF; return; }
-	if (b.d->subtree_com[2] < .16 || spent > 16 || (stage >= 3 && head_ < .35)) { T.on = false; sit(); }
+	if (b.d->subtree_com[2] < .16 || spent > 16 || (stage >= 2 && head_ < .5)) { T.on = false; sit(); }
 }

@@ -161,8 +161,9 @@ void MuscleBody::tick(const VectorXd &qt, double drop) {
 		mju_copy(x->qpos, d->qpos, m->nq); mju_zero(x->qvel, nv); for (int j = 0; j < nv; j++) if (col[j] >= 0) { if (run) x->qvel[j] = stride.quick * d->qvel[j]; else if (wish[col[j]]) x->qvel[j] = gv[j] * wish[col[j]]; }   // muscles pull less when shortening: judge an arm at the speed it should be moving
 		 mju_zero(x->act, m->na); mj_forward(m, x); VectorXd f0 = Map<VectorXd>(x->actuator_force, nu); mju_fill(x->act, 1, m->na); mj_fwdActuation(m, x);
 		vector<Col> Fl;
-		vector<int> on; for (int g : foot) if (m->geom_type[g] == mjGEOM_CAPSULE && plant[footSide(g)]) on.push_back(g); if (hands) for (auto &h_ : handG) for (int g : h_) on.push_back(g); if (track.on) { on = bodyGeoms; }
+		vector<int> on; for (int g : foot) if (m->geom_type[g] == mjGEOM_CAPSULE && plant[footSide(g)]) on.push_back(g); if (hands) for (auto &h_ : handG) for (int g : h_) on.push_back(g); if (track.on) { on.clear(); for (auto &q_ : track.points) if (on.empty() || on.back() != q_.first) on.push_back(q_.first); }
 		for (int g : on) for (int s = -1; s < 2; s += 2) {
+			if (track.on && find(track.points.begin(), track.points.end(), make_pair(g, s)) == track.points.end()) continue;
 			double p[3]; for (int k = 0; k < 3; k++) p[k] = d->geom_xpos[3 * g + k] + s * d->geom_xmat[9 * g + 3 * k + 2] * m->geom_size[3 * g + 1]; p[2] -= m->geom_size[3 * g]; if (p[2] > .03) continue;
 			mj_jac(m, d, Jp.data(), nullptr, p, m->geom_bodyid[g]); MatrixXd K = reduce(Jp, 3); double e = mu * .7, E[4][2] = {{e, 0}, {-e, 0}, {0, e}, {0, -e}};
 			for (auto &t : E) { Col c; c.k = 0; for (int k = 0; k < n; k++) { double v = 100 * (K(0, k) * t[0] + K(1, k) * t[1] + K(2, k)); if (v && c.k < 64) { c.idx[c.k] = k; c.v[c.k++] = v; } } Fl.push_back(c); }
@@ -182,6 +183,9 @@ void MuscleBody::tick(const VectorXd &qt, double drop) {
 		if (!one) for (int k = 0; k < n; k++) if (!isRoot[k]) need[k] += .05 * Dr[k] * 60 * (qt[k] - qi[k]);
 		for (Col &f : Fl) C.push_back(f);
 		if (mode != STAND || track.on) for (int k = 0; k < n; k++) if (m->jnt_limited[ind[k]] && !isRoot[k]) { double lo_ = m->jnt_range[2 * ind[k]], hi_ = m->jnt_range[2 * ind[k] + 1]; int s = qi[k] < lo_ + .035 ? 1 : qi[k] > hi_ - .035 ? -1 : 0; if (s) { Col c; c.k = 1; c.idx[0] = k; c.v[0] = s * 10; C.push_back(c); } } // a joint against its stop is held by bone and ligament for free: how a locked knee carries weight
+		if (track.on && track.learn > 0) {                                     // what the plan got wrong a moment ago (fingers on the floor, soft tissue, friction) is made up for
+			Track &t = track; if (t.lack.size() != n) t.lack = VectorXd::Zero(n); if (t.was.size() == n && jointAcc.size() == n) { VectorXd got(n); for (int k = 0; k < n; k++) got[k] = (vi[k] - t.was[k]) / dt - jointAcc[k]; for (int k = 0; k < n; k++) got[k] = clamp(got[k], -60., 60.); t.lack += min(1., dt * t.learn) * (Mr * got) - .3 * dt * t.lack; for (int k = 0; k < n; k++) { double top = isRoot[k] ? (k < 3 ? 80 : 40) : Mr(k, k) * 20 + 1; t.lack[k] = clamp(t.lack[k], -top, top); } }
+			t.was = vi; need -= t.lack; }
 		if (one) { solveWhole(need, x->qfrc_bias); for (int i = 0; i < nu; i++) if (seized[i] > 0) a[i] = 1; } else {
 		VectorXd w(n); for (int k = 0; k < n; k++) w[k] = isRoot[k] ? .6 * guard : 1 / sqrt(Mr(k, k) * 20 + .4 * Dr[k] + 1e-3);
 		for (Col &c : C) for (int p = 0; p < c.k; p++) c.v[p] *= w[c.idx[p]];
@@ -244,14 +248,19 @@ void MuscleBody::trackTasks(const V3 &com, const V3 &vc, const MatrixXd &Jcom) {
 	if (bodyGeoms.empty()) for (int g = 0; g < m->ngeom; g++) if (m->geom_type[g] == mjGEOM_CAPSULE && (m->geom_contype[g] || m->geom_conaffinity[g]) && m->geom_bodyid[g] != bHead) { string s = nameOf(m, mjOBJ_GEOM, g); if (s.find("dist") == string::npos && s.find("mid") == string::npos && s.find("thumb") == string::npos && s.find("1mc") == string::npos) bodyGeoms.push_back(g); }
 	Track &t = track; clock += dt; vector<double> Jp(3 * nv), Jr(3 * nv); auto mul = [&](const vector<double> &K) { V3 r = V3::Zero(); for (int i = 0; i < 3; i++) for (int j = 0; j < nv; j++) r[i] += K[i * nv + j] * d->qvel[j]; return r; };
 	double e2 = 0; int ne = 0; for (int k = 0; k < n; k++) { double q_ = d->qpos[ind[k]], v_ = d->qvel[ind[k]], w = isRoot[k] ? 0 : t.joints * hold[k]; double a_ = clamp(t.stiff * (t.q[k] - q_) + t.damp * (t.v[k] - v_), -120., 120.); H(k, k) += w + 9e-4; rhs[k] += w * a_; if (k >= n - 14 && k % 7 != 6) { double e = t.q[k] - q_; e2 += e * e; ne++; } }
+	// a joint near its end stop: there is nothing to be had by pushing on
+	if (stops.empty()) { stops.assign(n, V2(-1e9, 1e9)); for (int j = 0; j < m->njnt; j++) if (m->jnt_limited[j] && j < (int)m->njnt) { int k = col[m->jnt_dofadr[j]]; if (k >= 0 && !isRoot[k] && dep[j] < 0) stops[k] = V2(m->jnt_range[2 * j], m->jnt_range[2 * j + 1]); } }
+	for (int k = 0; k < n; k++) { double q_ = d->qpos[ind[k]], v_ = d->qvel[ind[k]], m_ = .10, over = q_ + .08 * v_ - (stops[k][1] - m_), under = stops[k][0] + m_ - q_ - .08 * v_, x = max(over, under); if (x <= 0 || stops[k][1] - stops[k][0] < .5) continue; double w = t.stops * min(1., x / .08), a_ = (over > under ? -1 : 1) * 150 * x - 20 * v_; H(k, k) += w; rhs[k] += w * clamp(a_, -120., 120.); }
 	auto tilt_ = [&](int b, const M3 &want, double w) { mj_jacBody(m, d, nullptr, Jr.data(), b); V3 r = turn(rot(d->xmat + 9 * b), want); addTask(reduce(Jr, 3), 60 * r - 14 * mul(Jr), w); return r.norm(); };
 	double tp = tilt_(bPelvis, t.pelvis, t.trunk), tt = tilt_(bTorso, t.torso, t.trunk); t.error = sqrt(e2 / max(1, ne)) + .5 * (tp + tt);
 	// what it is leaning on
-	vector<V2> P; t.touching = 0; map<int, int> seen; for (int g : bodyGeoms) for (int s = -1; s < 2; s += 2) {
+	vector<V2> P; t.touching = 0; t.points.clear(); map<int, int> seen; for (int g : bodyGeoms) for (int s = -1; s < 2; s += 2) {
 		double p[3]; for (int k = 0; k < 3; k++) p[k] = d->geom_xpos[3 * g + k] + s * d->geom_xmat[9 * g + 3 * k + 2] * m->geom_size[3 * g + 1]; p[2] -= m->geom_size[3 * g]; if (p[2] > .012) continue;
-		int b = m->geom_bodyid[g]; bool go = b < (int)t.leave.size() && t.leave[b]; if (!go) P.push_back(V2(p[0], p[1])); t.touching++; if (go || !(b < (int)t.keep.size() && t.keep[b]) || seen[b]++) continue;
-		V3 at = Map<V3>(d->xpos + 3 * b); auto f = t.anchor.find(b); if (f == t.anchor.end() || (f->second - at).head<2>().norm() > .08) f = t.anchor.insert_or_assign(b, at).first; mj_jacBody(m, d, Jp.data(), nullptr, b); MatrixXd K = reduce(Jp, 3); V3 pull = 100 * (f->second - at); pull[2] = 0; addTask(K, pull - 20 * mul(Jp), t.stick); }
+		int b = m->geom_bodyid[g]; bool go = b < (int)t.leave.size() && t.leave[b]; t.touching++; if (go) continue; P.push_back(V2(p[0], p[1])); t.points.push_back({g, s}); int id = 2 * g + (s > 0); seen[id]++;
+		// the floor only pushes on what stays put on it: a point it counts on must not be planned to lift or slide
+		V3 at(p[0], p[1], p[2]); auto f = t.anchor.find(id); if (f == t.anchor.end() || (f->second - at).head<2>().norm() > .06) f = t.anchor.insert_or_assign(id, at).first; mj_jac(m, d, Jp.data(), nullptr, p, b); MatrixXd K = reduce(Jp, 3); V3 pull = 60 * (f->second - at); pull[2] = 0; addTask(K, pull - 25 * mul(Jp), t.stick); }
 	for (auto i = t.anchor.begin(); i != t.anchor.end();) i = seen.count(i->first) ? next(i) : t.anchor.erase(i);                                              // it stays where it leans
+	if (t.foot >= 0) { int b = bCal[t.foot]; mj_jacBody(m, d, Jp.data(), Jr.data(), b); V3 e = 160 * (t.footAt - V3(Map<V3>(d->xpos + 3 * b))) + 22 * (t.footVel - mul(Jp)); double l = e.norm(); if (l > 60) e *= 60 / l; addTask(reduce(Jp, 3), e, t.footPull); }      // the foot that comes through is put down where it is needed
 	addTask(Jcom.bottomRows(1), Eigen::Matrix<double, 1, 1>(clamp(40 * (t.height - com[2]) - 11 * vc[2], -5., 7.)), t.up);
 	if (P.size() >= 3) { double w2 = 9.81 / max(.25, com[2]), w = sqrt(w2); V2 xi = com.head<2>() + vc.head<2>() / w, c = V2::Zero(); for (auto &p : P) c += p / P.size(); support = V3(t.target[0], t.target[1], 0); auto h = hull(P); vector<V2> in; for (auto &p : h) { V2 r = p - c; double l = r.norm(); in.push_back(c + r * max(.1, 1 - t.edge / max(l, .02))); }
 		copWant = clipHull(in, xi + kcp * (xi - V2(support[0], support[1]))); addTask(Jcom.topRows(2), w2 * (com.head<2>() - copWant), t.across); }
