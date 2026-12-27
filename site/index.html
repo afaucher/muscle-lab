@@ -49,6 +49,7 @@ small{font-size:13px;color:var(--dim)}small a{color:inherit}
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="muscle-shader.js"></script>
 <script>
 {
 const $=i=>document.getElementById(i),stage=$('stage');
@@ -64,7 +65,7 @@ const floor=new THREE.Mesh(new THREE.CircleGeometry(1.1,64),new THREE.MeshBasicM
 const fit=()=>{const w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return;ren.setSize(w,h,false);cam.aspect=w/h;cam.fov=w/h<.62?42:32;cam.updateProjectionMatrix()};
 const ro=new ResizeObserver(fit);ro.observe(stage);
 async function get(u,note){const r=await fetch(u);if(!r.ok)throw Error(u);if(!note||!r.body)return r.arrayBuffer();const rd=r.body.getReader(),c=[];let n=0;for(;;){const{done,value}=await rd.read();if(done)break;c.push(value);n+=value.length;$('load').textContent=note+' '+(n/1e6).toFixed(1)+' MB'}const o=new Uint8Array(n);let p=0;for(const x of c){o.set(x,p);p+=x.length}return o.buffer}
-const bones=[],ghosts=[],balls=[];let sheet;const halves=[];let mus,geo,pos,nor,col,ringOf,mesh,order;const SIDES=8;
+const bones=[],ghosts=[],balls=[];let sheet;const halves=[];let mus,geo,pos,nor,col,tan,ringOf,mesh,order;const SIDES=8;
 const ghostM=new THREE.MeshBasicMaterial({color:0x9fe6ff,transparent:true,opacity:.2,depthWrite:false,polygonOffset:true,polygonOffsetFactor:2,polygonOffsetUnits:8});
 /* Bone shader. Baked per vertex: crevice shading (aB.x) and thickness (aB.y). Computed per pixel: mottled colour,
    pores, uneven gloss, and light bleeding through thin bone (after Barre-Brisebois, GDC 2011). */
@@ -112,9 +113,9 @@ function build(V,F,N){
  S.split=x=>{const[sv,sf,sn]=x;S.half=S.runs.broken.swap.add.map(b=>{const m=bone(b,sv,sf,sn);m.visible=false;halves.push(m);scene.add(m)})};
  for(const h of S.hands){const m=new THREE.Mesh(new THREE.SphereGeometry(.042,24,16),new THREE.MeshStandardMaterial({color:0x23272b,roughness:.35,metalness:.5}));m.userData={b:h,s:balls.length?-1:1};balls.push(m);scene.add(m)}
  mus=S.muscles;let k=0,r=0;for(const m of mus){m.a=k;m.r=r;m.R=2*m.k-1;k+=m.k;r+=m.R;m.g=GROUPS.findIndex(x=>x[0].test(m.n))}
- S.k=k;pos=new Float32Array(r*SIDES*3);nor=new Float32Array(r*SIDES*3);col=new Float32Array(r*SIDES*3);
- geo=new THREE.BufferGeometry();for(const[n,a]of[['position',pos],['normal',nor],['color',col]]){const x=new THREE.BufferAttribute(a,3);x.setUsage(THREE.DynamicDrawUsage);geo.setAttribute(n,x)}
- mesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.5,envMapIntensity:.6,side:THREE.DoubleSide}));mesh.frustumCulled=false;scene.add(mesh);
+ S.k=k;pos=new Float32Array(r*SIDES*3);nor=new Float32Array(r*SIDES*3);col=new Float32Array(r*SIDES*3);tan=new Float32Array(r*SIDES*3);
+ geo=new THREE.BufferGeometry();for(const[n,a]of[['position',pos],['normal',nor],['aM',col],['aT',tan]]){const x=new THREE.BufferAttribute(a,3);x.setUsage(THREE.DynamicDrawUsage);geo.setAttribute(n,x)}
+ {const MS=MuscleShader(THREE,ren),fib=new Float32Array(r*SIDES*4);mus.forEach((m,i)=>{const bl=Math.max(.3*m.l,m.f);MS.tube(fib,m.r*SIDES,m.R,SIDES,Math.min(.036,Math.sqrt(m.v/2*1e-6/(2.2*bl))),m.l,i)});geo.setAttribute('aF',new THREE.BufferAttribute(fib,4));mesh=new THREE.Mesh(geo,MS.material({tube:true}))}mesh.frustumCulled=false;scene.add(mesh);
  {const [R,L,top,bot]=S.sheet,ix=[],n=R.length;sheet=new THREE.Mesh(new THREE.BufferGeometry(),new THREE.MeshStandardMaterial({color:new THREE.Color(.6,.38,.27),roughness:.5,envMapIntensity:.4,side:THREE.DoubleSide,transparent:true,opacity:.88}));
   sheet.geometry.setAttribute('position',new THREE.BufferAttribute(new Float32Array((n+2)*5*3),3).setUsage(THREE.DynamicDrawUsage));for(let r=0;r<n+1;r++)for(let c=0;c<4;c++){const a=r*5+c;ix.push(a,a+5,a+1,a+1,a+5,a+6)}sheet.geometry.setIndex(ix);sheet.frustumCulled=false;scene.add(sheet)}
  order=mus.map((m,i)=>i).sort((a,b)=>mus[b].d-mus[a].d);peel()}
@@ -138,15 +139,15 @@ function pose(){const d=data[run],n=S.runs[run].frames,f0=Math.min(n-1,Math.floo
   let L=0;for(let i=0;i<K;i++)for(let c=0;c<3;c++)buf[i*6+c]=g(i,c);
   for(let i=0;i<K-1;i++){let q=0;for(let c=0;c<3;c++){const p1=buf[i*6+c],p2=buf[i*6+6+c];buf[i*6+3+c]=(p1+p2)*.5625-(g(i-1,c)+g(i+2,c))*.0625;q+=(p2-p1)**2}L+=Math.sqrt(q)}
   const b0=Math.max(m.f,.5*m.l),bl=Math.max(.3*L,Math.min(.97*L,b0+L-m.l)),R=Math.min(.036,Math.sqrt(m.v/2*1e-6/(2.2*bl)));
-  let nx=0,ny=0,nz=0;const c0=a<.5?C[0]:C[1],c1=a<.5?C[1]:C[2],w=a<.5?a*2:a*2-1;
+  let nx=0,ny=0,nz=0;const lock=+(run==='seized'&&/^(bf|semi).*_r$/.test(m.n));
   for(let r=0;r<m.R;r++){const i0=Math.max(0,r-1)*3,i1=Math.min(m.R-1,r+1)*3;let x=buf[i1]-buf[i0],y=buf[i1+1]-buf[i0+1],z=buf[i1+2]-buf[i0+2],l=Math.hypot(x,y,z)||1;x/=l;y/=l;z/=l;
    if(!r){if(Math.abs(z)<.8){nx=y;ny=-x;nz=0}else{nx=0;ny=z;nz=-y}}const dt=nx*x+ny*y+nz*z;nx-=dt*x;ny-=dt*y;nz-=dt*z;l=Math.hypot(nx,ny,nz)||1;nx/=l;ny/=l;nz/=l;
    const bx=y*nz-z*ny,by=z*nx-x*nz,bz=x*ny-y*nx,s=(r/(m.R-1)-.5)*L/bl,e=Math.abs(s)<.5?Math.cos(Math.PI*s)**.6:0,gap=off.has(mi)?Math.min(1,Math.max(0,(Math.abs(s-.05)-.13)/.12)):1,rad=gap?Math.max(.0016,R*e*Math.sqrt(gap)):0,mix=Math.min(1,e*1.7);
    for(let k=0;k<SIDES;k++){const h=k/SIDES*6.28319,co=Math.cos(h),si=Math.sin(h),j=((m.r+r)*SIDES+k)*3,X=nx*co+bx*si,Y=ny*co+by*si,Z=nz*co+bz*si;
     nor[j]=X;nor[j+1]=Y;nor[j+2]=Z;pos[j]=buf[r*3]+X*rad;pos[j+1]=buf[r*3+1]+Y*rad;pos[j+2]=buf[r*3+2]+Z*rad;
-    for(let c=0;c<3;c++)col[j+c]=T[c]*(1-mix)+(c0[c]*(1-w)+c1[c]*w)*mix}}});
+    col[j]=1-mix;col[j+1]=lock?0:a;col[j+2]=lock;tan[j]=x;tan[j+1]=y;tan[j+2]=z}}});
  drape((x,o)=>{const m=mus[x.i],j=(m.a+(x.e?m.k-1:0))*3;for(let c=0;c<3;c++)o[c]=(A[o0+j+c]*(1-u)+A[o1+j+c]*u)/10000});
- for(const n of['position','normal','color'])geo.attributes[n].needsUpdate=true}
+ for(const n of['position','normal','aM','aT'])geo.attributes[n].needsUpdate=true}
 const segNow=()=>S.runs[run].seg.find(s=>t<s.end)||S.runs[run].seg.slice(-1)[0],limp=()=>segNow().name==='Muscles off';
 let lastUi=0;function ui(force){const now=performance.now();if(!force&&now-lastUi<120)return;lastUi=now;
  const s=segNow();[...$('poses').children].forEach(b=>b.setAttribute('aria-pressed',b.textContent===s.name));

@@ -3,8 +3,19 @@
 Muscle-driven pose matching: give it a target pose, and it works out which of 416 muscles to
 activate, then simulates the body moving under those muscle forces alone.
 
+## Play the shooting range (Windows)
+
+Double-click `godot/play.cmd`. The first run downloads Godot 4.7 into `godot/build/` (about 80 MB) and checks it; nothing is installed.
+
+Click to fire. Right-drag to look around, wheel to zoom. **1 2 3** tear, seize or shove (Shift shoves hard). **Space** slow motion,
+**F** freeze, **R** reset, **T** fire the same shots again, **Tab** peel a layer, **G** show how hard each muscle is working.
+
+## What is here
+
 | File | What it does |
 |---|---|
+| `godot/` | The game. `native/src` is the physics and muscle controller in C++, `scripts` the scene, `shaders` the look. |
+| `gamemodel.py`, `gameskin.py`, `gameexport.py` | Pack the body for the game: physics, muscles hung on moving bones, baked shading. Run in that order after `read_zanatomy.py` and `shader/`. |
 | `muscle_pose.py` | The body, the poses and the controller. Add poses to `POSES`. |
 | `attach.py` | Continues tendons that stop in mid-air on to the bone. Drawing only; forces are unchanged. |
 | `live.py` | Plays the poses in MuJoCo's 3D window; you can shove the body with the mouse. |
@@ -43,6 +54,8 @@ activate, then simulates the body moving under those muscle forces alone.
   web viewer. `live.py` shows the raw model, where they still float.
 - The spine half of the psoas stops at the pelvis instead of carrying on to the thigh; the source model splits it.
 - Muscles are cables. The bulging shapes in the viewer are drawn from volume and length, not simulated.
+
+Credits and licences for everything borrowed: [`THIRD_PARTY.md`](THIRD_PARTY.md).
 
 ## Prior art
 

@@ -1,0 +1,34 @@
+// Godot face of the muscle body: loads the anatomy, runs the physics on its own thread, answers shots.
+#pragma once
+#include "muscle_body.h"
+#include <condition_variable>
+#include <godot_cpp/classes/ref_counted.hpp>
+#include <godot_cpp/classes/skeleton3d.hpp>
+#include <godot_cpp/variant/packed_float32_array.hpp>
+#include <mutex>
+#include <thread>
+struct Part { int v0, nv, f0, nf, sk, layer, orig; bool mirror, soft; double vol, r; std::vector<int> cables; float c[3]; float cw[4]; int cb[4]; };
+struct Anatomy {                                                        // shared by every demon, read only
+	mjModel *m = nullptr; std::vector<Part> parts; std::vector<float> V, bV; std::vector<uint32_t> F, bF; std::vector<uint8_t> S;
+	std::vector<int> body; std::vector<godot::Transform3D> bind; std::vector<std::array<int, 4>> bone; godot::Array info, bones; std::vector<double> stand;
+};
+class Demon : public godot::RefCounted {
+	GDCLASS(Demon, godot::RefCounted)
+	MuscleBody b; bool ok = false; Eigen::VectorXd target, home; double drop = 0; int ticks = 0; double ms = 0;
+	std::vector<godot::Transform3D> prev, cur, shown;                    // per drawn bone, in Godot axes
+	struct State { double health = 1, seized = 0, act = 0, shownAct = -1; float bulge = 0; double cutAge = 9; godot::Vector3 x, v, at, vel; bool first = true; godot::Vector4 sent; };
+	std::vector<State> st; std::vector<double> len0; std::vector<godot::RID> inst; std::vector<char> hidden; std::vector<std::vector<godot::Vector4>> holes; std::vector<godot::Vector2> cut;
+	std::thread th; std::mutex mu; std::condition_variable cv; int want = 0; bool busy = false, quit = false; double fell = -1; bool autofall = true;
+	void loop(); void tickOnce(); void grab(std::vector<godot::Transform3D> &t); void refresh();
+protected:
+	static void _bind_methods();
+public:
+	~Demon();
+	bool setup(const godot::String &dir);
+	godot::Array parts() const; godot::Array bones() const; godot::Array part_mesh(int i) const; godot::Array bone_mesh(int i) const; godot::Transform3D bind(int i) const;
+	void reset(); void set_pose(const godot::Dictionary &degrees, double lower); void advance(int n); void sync();
+	void show_on(godot::Skeleton3D *sk, double alpha); void set_instances(const godot::Array &rids); void push_state(double wobble, bool glow);
+	godot::Dictionary raycast(const godot::Vector3 &o, const godot::Vector3 &dir) const; double wound(int part, const godot::Vector3 &rest, double s, double radius); void seize(int part, bool on); void heal(int part);
+	void shove(int bone, const godot::Vector3 &point, const godot::Vector3 &force, double secs); void kick(int part, const godot::Vector3 &v); void set_hidden(int part, bool h);
+	godot::PackedFloat32Array health() const; godot::PackedFloat32Array activation() const; godot::Dictionary status() const; godot::Transform3D bone_pose(int i) const; void limp(bool on); bool is_limp() const { return !b.active; }
+};

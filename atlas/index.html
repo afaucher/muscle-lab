@@ -40,6 +40,7 @@ footer label{font-size:15px;display:flex;align-items:center;gap:10px;min-height:
 <label><input id="soft" type="checkbox">Connective tissue</label></footer></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="muscle-shader.js"></script>
 <script>
 {
 const $=i=>document.getElementById(i),stage=$('stage'),esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -50,11 +51,39 @@ scene.add(new THREE.HemisphereLight(0xfff4e0,0x0c3a40,.5));const key=new THREE.D
 {const e=new THREE.Scene,c=(col,x,y,z,r)=>{const m=new THREE.Mesh(new THREE.SphereGeometry(r,24,16),new THREE.MeshBasicMaterial({color:col}));m.position.set(x,y,z);e.add(m)};e.background=new THREE.Color(.05,.13,.145);c(new THREE.Color(9,8,6.6),4,-3,6,1.7);c(new THREE.Color(2.2,3.4,3.8),-6,-2,2,1.6);scene.environment=new THREE.PMREMGenerator(ren).fromScene(e,.05).texture}
 const fit=()=>{const w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return;ren.setSize(w,h,false);cam.aspect=w/h;cam.fov=w/h<.6?40:30;cam.updateProjectionMatrix();draw()};let dirty=true;const draw=()=>dirty=true;const ro=new ResizeObserver(fit);ro.observe(stage);ctl.addEventListener('change',draw);
 const std=(c,o={})=>new THREE.MeshStandardMaterial({roughness:.5,envMapIntensity:.55,color:new THREE.Color(...c),...o});
-const MU=[0,1,2,3,4,5].map(i=>{const m=std([1,1,1],{vertexColors:true,side:THREE.DoubleSide});m.color.setScalar(1-.04*i);return m}),HOT=std([1.5,1.1,.55],{vertexColors:true,side:THREE.DoubleSide,emissive:0x2a0c02}),LOCK=std([.62,.75,2.1],{vertexColors:true,side:THREE.DoubleSide,emissive:0x05081c}),BONE=std([.6,.46,.31]),SOFT=std([.75,.68,.58],{transparent:true,opacity:.42,side:THREE.DoubleSide,depthWrite:false}),PO=std([.95,.09,.06],{emissive:0x3a0503,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-6,side:THREE.DoubleSide}),PE=std([.08,.25,.95],{emissive:0x030a3a,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-6,side:THREE.DoubleSide});
+const MS=MuscleShader(THREE,ren),MU=[0,1,2,3,4,5].map(i=>MS.material({shade:1-.04*i})),HOT=MS.material({selected:1}),LOCK=MS.material({seized:1}),SOFT=std([.75,.68,.58],{transparent:true,opacity:.42,side:THREE.DoubleSide,depthWrite:false}),PO=std([.95,.09,.06],{emissive:0x3a0503,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-6,side:THREE.DoubleSide}),PE=std([.08,.25,.95],{emissive:0x030a3a,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-6,side:THREE.DoubleSide});
+/* Bone shader. Baked per vertex: crevice shading (aB.x) and thickness (aB.y). Computed per pixel: mottled colour,
+   pores, uneven gloss, and light bleeding through thin bone (after Barre-Brisebois, GDC 2011). */
+const U={uA:{value:new THREE.Color(.60,.45,.30)},uB:{value:new THREE.Color(.50,.25,.15)},uC:{value:new THREE.Color(.25,.04,.03)},uS:{value:new THREE.Color(1,.32,.16)},uK:{value:new THREE.Vector3(1,.7,.9)}};
+const NOISE=`float h3(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+float vn(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}
+float fbm(vec3 p){return .5*vn(p)+.25*vn(p*2.03+7.)+.125*vn(p*4.1+3.)+.0625*vn(p*8.3);}`;
+const PIT=`float pit(vec3 p){vec3 i=floor(p),f=fract(p),o=step(.5,f)-1.;float d=9.;for(int a=0;a<2;a++)for(int b=0;b<2;b++)for(int c=0;c<2;c++){vec3 g=o+vec3(a,b,c),q=i+g;
+  float r=h3(q+3.7);if(r<.62)continue;vec3 z=g+.5+.42*(vec3(h3(q),h3(q+11.3),h3(q+23.1))-.5)-f;d=min(d,length(z)/(.16+.34*fract(r*17.)));}return 1.-smoothstep(.45,1.,d);}
+float relief(vec3 p,float w){return .00030*fbm(p*vec3(300.,300.,150.))-.00042*w*pit(p*430.);}`;
+const BONE=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.5,envMapIntensity:.55});
+BONE.onBeforeCompile=q=>{Object.assign(q.uniforms,U);
+ q.vertexShader=q.vertexShader.replace('#include <common>','#include <common>\nattribute vec2 aB;varying vec2 vB;varying vec3 vO;').replace('#include <begin_vertex>','#include <begin_vertex>\nvB=aB;vO=position;');
+ q.fragmentShader=q.fragmentShader.replace('#include <common>','#include <common>\nuniform vec3 uA,uB,uC,uS,uK;uniform mat3 normalMatrix;varying vec2 vB;varying vec3 vO;\n'+NOISE+PIT)
+ .replace('#include <color_fragment>',`float fw=length(fwidth(vO)),big=fbm(vO*38.),fine=fbm(vO*vec3(260.,260.,120.)),cav=smoothstep(.2,.95,vB.x);
+  float lod=1.-smoothstep(.00035,.0011,fw),pw=uK.z*smoothstep(.36,.62,big),pore=lod>0.?pit(vO*430.)*lod*pw:0.;
+  vec3 alb=mix(uA,uB,clamp(smoothstep(.3,.72,big)*.6+(fine-.45)*.6*uK.y,0.,1.));
+  alb=mix(uC,alb,mix(1.,cav,.9));alb*=1.-.4*pore;diffuseColor.rgb=alb;`)
+ .replace('#include <roughnessmap_fragment>','float roughnessFactor=clamp(mix(.82,.42,uK.x)+(fine-.45)*.4+(1.-cav)*.25+pore*.25,.22,1.);')
+ .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+  if(lod>0.){float e=.00022,h0=relief(vO,pw);vec3 gr=vec3(relief(vO+vec3(e,0,0),pw)-h0,relief(vO+vec3(0,e,0),pw)-h0,relief(vO+vec3(0,0,e),pw)-h0)/e*lod*.55*uK.y;
+   gr=normalMatrix*gr;normal=normalize(normal-(gr-dot(gr,normal)*normal));}`)
+ .replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
+  reflectedLight.indirectDiffuse*=mix(.25,1.,vB.x);reflectedLight.indirectSpecular*=cav;reflectedLight.directSpecular*=cav;reflectedLight.directDiffuse*=mix(.5,1.,cav);
+  {vec3 L=directionalLights[0].direction,V=normalize(vViewPosition),lc=directionalLights[0].color;float nl=dot(normal,L),thin=1.-smoothstep(.05,.5,vB.y);
+  float wrap=max(0.,(nl+.45)/1.45)-max(0.,nl);
+  float back=pow(clamp(dot(V,-normalize(L+normal*.35)),0.,1.),2.)*.6+.12*clamp(-nl+.3,0.,1.);
+  reflectedLight.directDiffuse+=lc*alb*uS*(wrap*.55+back*thin*1.2)*uK.x*mix(.4,1.,cav);}`)};
 let S,M=[],BO=[],SO=[],PA=[],sel=null,tool='cut',layer=1,hist=[];
 const get=async(u,note)=>{const r=await fetch(u);if(!r.ok)throw Error(u);const rd=r.body.getReader(),c=[];let n=0;for(;;){const{done,value}=await rd.read();if(done)break;c.push(value);n+=value.length;if(note)$('load').textContent='Loading the anatomy, '+(n/1e6).toFixed(1)+' MB'}const o=new Uint8Array(n);let p=0;for(const x of c){o.set(x,p);p+=x.length}return o.buffer};
 function geo(g,V,N,F){const[a,n,f,m]=g,p=new Float32Array(n*3),q=new Float32Array(n*3),c=new Float32Array(n*3);for(let i=0;i<n;i++){const t=N[(a+i)*4+3]/127;for(let k=0;k<3;k++){p[i*3+k]=V[(a+i)*3+k]/16000;q[i*3+k]=N[(a+i)*4+k]/127}c[i*3]=.30+.42*t;c[i*3+1]=.045+.52*t;c[i*3+2]=.05+.36*t}
  const G=new THREE.BufferGeometry();G.setAttribute('position',new THREE.BufferAttribute(p,3));G.setAttribute('normal',new THREE.BufferAttribute(q,3));G.setAttribute('color',new THREE.BufferAttribute(c,3));G.setIndex(new THREE.BufferAttribute(F.slice(f*3,(f+m)*3),1));return G}
+const shade=(G,B,a,n)=>G.setAttribute('aB',new THREE.BufferAttribute(B.slice(a*2,(a+n)*2),2,true));
 function add(list,g,mat,data,sym){const mk=(s)=>{const o=new THREE.Mesh(g,mat);if(s<0){o.scale.x=-1}o.userData={...data,side:sym?(s<0?'left':'right'):'mid'};list.push(o);scene.add(o);return o};mk(1);if(sym)mk(-1)}
 const BR=[[/^Femur/,'Thigh bone',{leg:[.12,.15,.1,.15,.3,.35,1,.2]},'The leg folds and shortens. It cannot take any weight.'],[/^Tibia/,'Shin bone',{leg:[1,1,1,1,.4,.6,.2,.05]},'No weight on this leg. The foot swings loose.'],[/^Fibula/,'Outer shin bone',{leg:[1,1,1,1,1,.9,.8,.8]},'A limp, not a drop. This bone carries little weight.'],[/^Patella/,'Kneecap',{leg:[1,1,1,1,.05,1,1,1]},'The quads lose their grip on the shin, so the knee buckles.'],[/^(Calcaneus|Talus)/,'Heel and ankle',{leg:[1,1,1,1,1,1,.4,.05]},'No push off. It hobbles on the other foot.'],[/^Hip bone/,'Pelvis',{leg:[.3,.3,.25,.3,.8,.7,1,.7],trunk:[.6,.6]},'Both hips lose their anchor. It goes down and crawls.'],[/^(metatarsal|.*metatarsal|.*cuneiform|Cuboid|Navicular|.*of foot)/i,'Foot',{leg:[1,1,1,1,1,1,.8,.45]},'A limp on this side.'],[/^Humerus/,'Upper arm bone',{arm:[.15,.2,.2,.2,.7,.8]},'The arm hangs and swings from the break.'],[/^Clavicle/,'Collarbone',{arm:[.2,.6,1,1,1,1]},'It can hold a weapon but not raise it.'],[/^Scapula/,'Shoulder blade',{arm:[.25,.4,.9,.8,1,1]},'The shoulder loses its base.'],[/^Radius/,'Forearm, thumb side',{arm:[1,1,.5,.7,.35,.6]},'Weak grip and no twist.'],[/^Ulna/,'Forearm, little finger side',{arm:[1,1,.45,.25,.45,.6]},'It cannot push the elbow straight.'],[/^(Vertebra|Sacrum|Atlas|Axis)/,'Spine',{leg:[0,0,0,0,0,0,0,0],trunk:[.1,.1]},'Everything below the break goes limp.'],[/rib|Costal|sternum|Manubrium|Xiphoid/i,'Rib cage',{trunk:[.75,.7]},'It slows down and hunches over.']];
 const kill=o=>o.userData.st==='cut',lockd=o=>o.userData.st==='seize';
@@ -82,7 +111,7 @@ function snap(o,pt){const u=o.userData;if(!u.rule)return;hist.push([o,u.st,u.bro
   for(let i=0;i<ix.length;i+=3){let q=0,r=0;for(let k=0;k<3;k++){q+=P.array[ix[i+k]*3+ax]/3;r+=P.array[ix[i+k]*3+(ax+1)%3]/3}A[q+w*Math.sin(r*900)<cut?0:1].push(ix[i],ix[i+1],ix[i+2])}
   u.halves=A.map((a,i)=>{const g=G.clone();g.setIndex(a);const h=new THREE.Mesh(g,BONE2);h.scale.copy(o.scale);const pv=new THREE.Vector3;pv.setComponent(ax,cut);pv.setComponent((ax+1)%3,(b.min.getComponent((ax+1)%3)+b.max.getComponent((ax+1)%3))/2);pv.setComponent((ax+2)%3,(b.min.getComponent((ax+2)%3)+b.max.getComponent((ax+2)%3))/2);g.translate(-pv.x,-pv.y,-pv.z);h.position.copy(pv).multiply(o.scale);if(i===0){const t=Math.min(.022,sz.getComponent(ax)*.06);h.rotation.set(ax===0?0:.16,ax===1?0:.1,ax===2?0:.16);h.position.z+=ax===2?t:0;h.position.y-=t*.7}scene.add(h);return h})}
  const r=u.rule[2];focus={side:u.side==='mid'?focus.side:u.side,limb:r.leg?'Leg':r.arm?'Arm':'Trunk'};sel=null;$('card').innerHTML='<h2>'+(u.broke?'Broken: ':'Mended: ')+u.rule[1].toLowerCase()+'</h2><small>'+esc(u.n)+(u.side==='mid'?'':', '+u.side+' side')+'</small>';paint();status()}
-const BONE2=BONE.clone();BONE2.side=THREE.DoubleSide;
+const BONE2=BONE.clone();BONE2.side=THREE.DoubleSide;BONE2.onBeforeCompile=BONE.onBeforeCompile;
 const ray=new THREE.Raycaster();let down;ren.domElement.addEventListener('pointerdown',e=>down=[e.clientX,e.clientY]);
 ren.domElement.addEventListener('pointerup',e=>{if(!S||!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>5)return;const b=stage.getBoundingClientRect();ray.setFromCamera({x:(e.clientX-b.left)/b.width*2-1,y:1-(e.clientY-b.top)/b.height*2},cam);
  if(tool==='break'){const h=ray.intersectObjects(BO.filter(o=>o.visible&&o.userData.rule))[0];if(h)snap(h.object,h.point);return}
@@ -96,8 +125,8 @@ $('find').oninput=e=>{const q=e.target.value.trim().toLowerCase();$('hits').inne
 $('hits').onclick=e=>{const b=e.target.closest('button');if(!b)return;const o=M.find(x=>x.userData.i===+b.dataset.i);$('hits').innerHTML='';$('find').value='';o.geometry.computeBoundingBox();const c=o.geometry.boundingBox.getCenter(new THREE.Vector3).multiply(o.scale),d=cam.position.clone().sub(ctl.target).setLength(1.1);ctl.target.copy(c);cam.position.copy(c).add(d);setTool('look');pick(o)};
 function loop(){requestAnimationFrame(loop);ctl.update();if(dirty){dirty=false;ren.render(scene,cam)}}
 const fail=e=>{console.error(e);$('load').hidden=false;$('load').textContent='The anatomy could not be loaded. Reload the page to try again.'};
-(async()=>{S=await(await fetch('atlas.json')).json();const[v,n,f]=await Promise.all([get('v.bin'),get('n.bin'),get('f.bin',1)]),V=new Int16Array(v),N=new Int8Array(n),F=new Uint32Array(f);
- S.muscles.forEach((m,i)=>add(M,geo(m.g,V,N,F),MU[0],{m,i},m.s));S.bones.forEach(b=>add(BO,geo(b.g,V,N,F),BONE,{n:b.n,rule:BR.find(r=>r[0].test(b.n))},b.s));S.soft.forEach(b=>add(SO,geo(b.g,V,N,F),SOFT,{n:b.n},b.s));S.patches.forEach(p=>add(PA,geo(p.g,V,N,F),p.z==='o'?PO:PE,{m:p.m},S.muscles[p.m].s));
+(async()=>{S=await(await fetch('atlas.json')).json();const[v,n,f,bk,fib]=await Promise.all([get('v.bin'),get('n.bin'),get('f.bin',1),get('b.bin'),get('fibres.bin')]),V=new Int16Array(v),N=new Int8Array(n),F=new Uint32Array(f);
+ S.muscles.forEach((m,i)=>add(M,MS.decorate(geo(m.g,V,N,F),m.g[0],N,fib,i),MU[0],{m,i},m.s));const BK=new Uint8Array(bk),b0=S.bones[0].g[0];S.bones.forEach(b=>add(BO,shade(geo(b.g,V,N,F),BK,b.g[0]-b0,b.g[1]),BONE,{n:b.n,rule:BR.find(r=>r[0].test(b.n))},b.s));S.soft.forEach(b=>add(SO,geo(b.g,V,N,F),SOFT,{n:b.n},b.s));S.patches.forEach(p=>add(PA,geo(p.g,V,N,F),p.z==='o'?PO:PE,{m:p.m},S.muscles[p.m].s));
  $('load').hidden=true;setTool('cut');for(const n of['Rectus femoris','Vastus lateralis','Vastus medialis']){const o=M.find(x=>x.userData.m.n===n&&x.userData.side==='right');act(o,'cut')}fit();loop()})().catch(fail);
 window.atlas={M:()=>M,BO:()=>BO,act,snap,pick,cam,ctl,setTool,paint:()=>paint(),status};
 }

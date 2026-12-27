@@ -1,0 +1,40 @@
+# run.ps1 - play the muscle lab. Windows PowerShell 5.1 or pwsh.
+#   .\run.ps1            the shooting range
+#   .\run.ps1 -Editor    open the project in the Godot editor
+# The first run downloads Godot 4.7 into build\ (about 80 MB) and checks it. Nothing is installed.
+# Set MUSCLELAB_GODOT to a Godot 4.7 .exe to use that one instead.
+param([switch]$Editor, [Parameter(ValueFromRemainingArguments = $true)][string[]]$GameArgs = @())
+$ErrorActionPreference = "Stop"
+$ProgressPreference = "SilentlyContinue"
+$here = $PSScriptRoot
+$tag = "4.7-stable"
+$sha = "02a5312236f4e0209c78bcb2f52135b1963e6b8888c873c9cee81459e60bcd71"
+$engine = $env:MUSCLELAB_GODOT
+if (-not $engine) {
+    $dir = Join-Path $here "build\godot"
+    $engine = Join-Path $dir "Godot_v${tag}_win64.exe"
+    if (-not (Test-Path -LiteralPath $engine)) {
+        New-Item -ItemType Directory -Force $dir | Out-Null
+        Set-Content -LiteralPath (Join-Path $here "build\.gdignore") -Value ""
+        $zip = Join-Path $dir "godot.zip"
+        Write-Host "Downloading Godot $tag (about 80 MB, first run only)..." -ForegroundColor Cyan
+        [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+        Invoke-WebRequest -UseBasicParsing "https://github.com/godotengine/godot-builds/releases/download/$tag/Godot_v${tag}_win64.exe.zip" -OutFile $zip
+        if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $sha) { Remove-Item -LiteralPath $zip; throw "The Godot download does not match its checksum. Run this again." }
+        Expand-Archive -LiteralPath $zip -DestinationPath $dir -Force
+        Remove-Item -LiteralPath $zip
+    }
+}
+foreach ($dll in "MSVCP140.dll", "MSVCP140_ATOMIC_WAIT.dll", "VCRUNTIME140_1.dll") {
+    if (-not (Test-Path -LiteralPath (Join-Path $env:SystemRoot "System32\$dll"))) { throw "Windows is missing $dll, which the physics needs. Install the Microsoft Visual C++ Redistributable (x64) and run this again." }
+}
+if ($Editor) { Start-Process -FilePath $engine -ArgumentList @("--path", "`"$here`"", "--editor"); return }
+$list = Join-Path $here ".godot\extension_list.cfg"
+$newest = (Get-ChildItem -Recurse -File -LiteralPath (Join-Path $here "scripts"), (Join-Path $here "bin") | Sort-Object LastWriteTime | Select-Object -Last 1).LastWriteTime
+if (-not (Test-Path -LiteralPath $list) -or (Get-Item -LiteralPath $list).LastWriteTime -lt $newest) {
+    Write-Host "Preparing the project..." -ForegroundColor Cyan
+    Start-Process -FilePath $engine -ArgumentList @("--path", "`"$here`"", "--headless", "--import") -Wait
+    if (Test-Path -LiteralPath $list) { (Get-Item -LiteralPath $list).LastWriteTime = Get-Date }
+}
+$a = @("--path", "`"$here`""); if ($GameArgs.Count) { $a += "--"; $a += $GameArgs }
+Start-Process -FilePath $engine -ArgumentList $a

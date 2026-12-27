@@ -1,0 +1,14 @@
+[configuration]
+
+entry_symbol = "demon_init"
+compatibility_minimum = "4.7"
+
+[libraries]
+
+windows.x86_64 = "res://bin/demon.windows.dll"
+linux.x86_64 = "res://bin/libdemon.linux.so"
+
+[dependencies]
+
+windows.x86_64 = { "res://bin/mujoco.dll": "" }
+linux.x86_64 = { "res://bin/libmujoco.so.4.2.0": "" }

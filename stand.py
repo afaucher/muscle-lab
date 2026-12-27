@@ -69,7 +69,7 @@ class Stand:
         d=s.d; q=s.balanced(q)
         s.qr=q; s.com0=d.subtree_com[0].copy(); s.feet0={}
         for b in ("calcn_r","calcn_l"): s.feet0[b]=(d.xpos[s.bid(b)].copy(),d.xmat[s.bid(b)].reshape(3,3).copy())
-        P=np.array([d.geom_xpos[g]+sg*d.geom_xmat[g].reshape(3,3)[:,2]*(s.m.geom_size[g][1] if s.m.geom_type[g]==3 else 0) for g in s.foot for sg in(-1,1)]); s.heel,s.toe=P[:,1].max()+.015,P[:,1].min()-.015; s.support=np.array([P[:,0].mean(),d.subtree_com[0][1],0]); s.torso0=d.xmat[s.bid("torso")].reshape(3,3).copy(); s.y=None
+        P=np.array([d.geom_xpos[g]+sg*d.geom_xmat[g].reshape(3,3)[:,2]*(s.m.geom_size[g][1] if s.m.geom_type[g]==3 else 0) for g in s.foot for sg in(-1,1)]); s.heel,s.toe=P[:,1].max()+.015,P[:,1].min()-.015; s.poly=(np.array([P[:,0].min()-.01,s.toe]),np.array([P[:,0].max()+.01,s.heel])); s.kcp=getattr(s,'kcp',1.2); s.edge=getattr(s,'edge',.03); s.support=np.array([P[:,0].mean(),d.subtree_com[0][1],0]); s.torso0=d.xmat[s.bid("torso")].reshape(3,3).copy(); s.y=None
         return q
     def tick(s,qt=None,active=True,comxy=None,push=None):
         m,d=s.m,s.d; mujoco.mj_forward(m,d); qt=s.qr if qt is None else qt; qi=d.qpos[s.ind]; vi=d.qvel[s.ind]; _,G=s.full(qi); n=len(s.ind)
@@ -83,7 +83,9 @@ class Stand:
                 pass
                 task(Jp,-20*v[:3]+np.clip(100*(p0-d.xpos[i]),-20,20),300); task(Jr,-20*v[3:]+np.clip(100*err(d.xmat[i].reshape(3,3),R0),-20,20),30)
             Jc=np.zeros((3,m.nv)); mujoco.mj_jacSubtreeCom(m,d,Jc,0); com=d.subtree_com[0]; vc=Jc@d.qvel; tgt=np.r_[(s.support[:2] if comxy is None else comxy),s.com0[2]]
-            s.comerr=com-tgt; task(Jc,np.clip(np.array([30,30,30])*(tgt-com)-np.array([10,10,10])*vc,-6,6),60)
+            s.comerr=com-tgt; h=max(.4,com[2]); w2=9.81/h; cp=com[:2]+vc[:2]/np.sqrt(w2)      # where the body is headed ("capture point")
+            cop=cp+s.kcp*(cp-tgt[:2]); lo,hi=s.poly; cop=np.clip(cop,lo+s.edge,hi-s.edge)            # press there, but only under the feet
+            axy=w2*(com[:2]-cop); task(Jc,np.r_[axy,np.clip(40*(tgt[2]-com[2])-12*vc[2],-5,8)],60)
             i=s.bid("torso"); Jr=np.zeros((3,m.nv)); mujoco.mj_jacBody(m,d,None,Jr,i); task(Jr,40*err(d.xmat[i].reshape(3,3),s.torso0)-12*(Jr@d.qvel),8)
             i=s.bid("pelvis"); 
             free=np.ones(n); free[s.root]=0; D=np.sqrt(1.)*np.diag(free); rows.append(D); rhs.append(free*(60*(qt-qi)-13*vi)); rows.append(np.eye(n)*.03); rhs.append(np.zeros(n))
@@ -92,12 +94,14 @@ class Stand:
             mom=np.zeros((m.nu,m.nv)); mujoco.mju_sparse2dense(mom,d.actuator_moment,d.moment_rownnz,d.moment_rowadr,d.moment_colind); R=(mom@G).T; Dr=(G**2).T@m.dof_damping
             need=Mr@qdd+.05*Dr*free*60*(qt-qi)+G.T@(x.qfrc_bias-x.qfrc_passive)-R@f0
             C=[]
-            for ic in range(d.ncon):
-                c=d.contact[ic]
-                fg=c.geom1 if c.geom1 in s.foot else c.geom2
-                if fg not in s.foot: continue
-                Jp=np.zeros((3,m.nv)); mujoco.mj_jac(m,d,Jp,None,c.pos,m.geom_bodyid[fg]); JG=Jp@G
-                for e in ((s.mu*.7,0),(-s.mu*.7,0),(0,s.mu*.7),(0,-s.mu*.7)): C.append(JG.T@np.array([e[0],e[1],1.])*100)
+            for g_ in s.foot:                                     # foot points on, or a hair above, the floor
+                if m.geom_type[g_]!=3: continue
+                ax=d.geom_xmat[g_].reshape(3,3)[:,2]*m.geom_size[g_][1]
+                for sg in (-1,1):
+                    p=d.geom_xpos[g_]+sg*ax; p=np.array([p[0],p[1],p[2]-m.geom_size[g_][0]])
+                    if p[2]>.03: continue
+                    Jp=np.zeros((3,m.nv)); mujoco.mj_jac(m,d,Jp,None,p,m.geom_bodyid[g_]); JG=Jp@G
+                    for e in ((s.mu*.7,0),(-s.mu*.7,0),(0,s.mu*.7),(0,-s.mu*.7)): C.append(JG.T@np.array([e[0],e[1],1.])*100)
             A=np.c_[R*g,np.array(C).T] if C else R*g; nc=A.shape[1]-m.nu; w=1/np.sqrt(np.diag(Mr)*20+.4*Dr+1e-3); w[s.root]=.6
             seiz=A[:,:m.nu][:,s.seized].sum(1); A=A.copy(); A[:,:m.nu][:,s.seized]=0; b=(need-seiz)*w; A=A*w[:,None]
             a=s.solve(A,b,np.r_[d.act,np.zeros(nc)],np.r_[np.where(s.disabled|s.seized,0.,1.),np.full(nc,30.)],nc); s.resid=(A@a-b)/w; s.floor=100*a[m.nu:].sum(); a=a[:m.nu]; a[s.seized]=1; s.a=a
