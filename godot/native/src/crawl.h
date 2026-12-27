@@ -18,11 +18,12 @@ struct UpGait {                                                            // fr
 	double t[4] = {0.5799, 0.3418, 0.6534, 1.051};                                         // seconds to each pose
 	double a[4][10] = {{21.8, 51.39, 16.06, 176, 68.53, -14.67, -42.65, 30.2, -15.11, 20.48}, {145, 88.56, 44.11, 6.024, 95.99, 6.697, 53.2, 138.6, 36.69, 4.939}, {96.29, 125.7, 4.495, 32.92, 24.31, -33.76, 111.8, 148.6, 31.97, 40.23}, {49.76, 147.1, -30.59, -16.24, 61.43, -35.75, 147.3, -44.36, 11.34, 0}}; // arm: plane, raise, turn, elbow, palm; back bend; hip, knee, ankle, spread
 	double k = 4.399, rise = 2.367, lean = 0.1466, kLeg = 2.03;                        // firmness; seconds to stand up; extra forward lean while rising (rad); firmness of the legs
-	static const int N = 48; double *data() { return t; }
+	double sideAbd[2] = {0, 0}, sideBend[2] = {0, 0}, fwdHip[2] = {0, 0}, fwdAnkle[2] = {0, 0}, noStep = 0;   // corrections on the way up, in degrees per metre and per metre a second that its weight is off to the side of its feet, or ahead of them; no steps in this share of the rise
+	static const int N = 57; double *data() { return t; }
 };
 struct Crawler {
 	enum Phase { OFF, ROLL, CRAWL, GRAB, SHOOT, UP, RISE, SWEEP }; Phase then = CRAWL; bool armsBack() const; void sweep(Phase next);   // SWEEP: an arm lying along its side is brought forward round the outside, since straight forward is through the floor
-	 UpGait up; double knee0 = 0; bool stood = false; bool getUp();  // UP, RISE: getting to its feet; stood: it made it, and the ordinary balance can take over
+	 UpGait up; double knee0 = 0; bool stood = false; Eigen::Vector2d comSpeed() const; bool getUp(); // UP, RISE: getting to its feet; stood: it made it, and the ordinary balance can take over
 	 Eigen::VectorXd gunArm; int gunSide = 0;   // SHOOT: prop itself up and point the gun; gunArm is set from outside every tick
 	bool shoot(int side); Phase what = OFF; RollGait r; int rollSide = 0, rolls = 0; double chestDown() const; Eigen::Vector2d head() const; double headingError() const; bool steer = true; int only = -1; double oneHold = 0, oneBend = 1, oneLean = 0;   // only: the arm that still works, if just one does
 	using Vec = Eigen::VectorXd; MuscleBody &b; CrawlGait g; double phase = 0, t = 0, flipped = 0; Eigen::Vector2d goal{0, 0}; double within = .8; Vec from;

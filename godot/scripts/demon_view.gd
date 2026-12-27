@@ -14,7 +14,7 @@ var eyes: DemonEyes
 var face: DemonFace
 var voice := AudioStreamPlayer3D.new(); var throat := 1.0; static var sounds := {}
 const VOICES := {scream = 4, growl = 4, pain = 3, bite = 1, crack = 1}
-## Recorded voices, if there are any in voices/: moan, rasp and hiss, each at a few speeds. They stay on this PC (see .gitignore).
+## Recorded voices, if there are any in voices/: moan, rasp and hiss, each at a few speeds. Recorded by a friend.
 static var recorded := {}
 static func _record() -> void:
 	if recorded.size(): return
