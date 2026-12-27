@@ -16,7 +16,7 @@ static func map(solids: Array, area: Rect2, clear := 0.4) -> void:
 	for x in range(r.position.x, r.end.x):
 		for y in range(r.position.y, r.end.y):
 			for s in solids:
-				var q: Vector3 = s.x.affine_inverse() * Vector3(x * CELL, s.x.origin.y, y * CELL); var out := Vector2(maxf(0.0, absf(q.x) - s.hs.x), maxf(0.0, absf(q.z) - s.hs.z))
+				var q: Vector3 = s.x.affine_inverse() * Vector3(x * CELL, s.x.origin.y, y * CELL); var out: Vector3 = (q.abs() - s.hs).max(Vector3.ZERO)      # all three ways: a barrel on its side is not a wall
 				if out.length() < clear: room.set_point_solid(Vector2i(x, y)); break
 
 static func open(a: Vector3, b: Vector3) -> bool: return _open(Vector2(a.x, a.z), Vector2(b.x, b.z))

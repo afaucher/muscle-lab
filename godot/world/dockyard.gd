@@ -32,10 +32,11 @@ const DRUMS := [[], [Vector3(-0.2, 0, -8.0), Vector3(-0.75, 0, -8.35), Vector3(5
 const BARRIERS := [[], [[Vector3(3.0, 0, -11.9), 1.2], [Vector3(-2.6, 0, -11.4), 0.1]], [[Vector3(-1.4, 0, -3.3), 0.08], [Vector3(4.6, 0, -10.4), 0.2]], [[Vector3(-1.6, 0, -4.9), -0.12], [Vector3(1.0, 0, -9.6), 0.1]]]
 
 var env: Environment
+var more := []      # the passages that hang on this hall, for bullets
 var solids: Array[Dictionary] = []
 var _tubes := []   # {light, base, group}
 var _glow := {}    # emissive materials, by group
-var _red := []; var _ground: ShaderMaterial; var _beacon: SpotLight3D; var _lamp_dir: PackedVector4Array; var _probe: ReflectionProbe; var _smoke: MultiMeshInstance3D; var _rain: MultiMeshInstance3D; var _second: Array[Light3D] = []; var _t := 0.0
+var _red := []; var _ground: ShaderMaterial; var _beacon: SpotLight3D; var _lamp_dir: PackedVector4Array; var _probe: ReflectionProbe; var _smoke: MultiMeshInstance3D; var _steam: MultiMeshInstance3D; var _rain: MultiMeshInstance3D; var _second: Array[Light3D] = []; var _t := 0.0
 
 func _ready() -> void:
 	var k := DockKit.new(); k.rng.seed = 20 + variant * 7
@@ -44,6 +45,7 @@ func _ready() -> void:
 	for m in ["concrete", "ground", "metal", "wood"]: var s := ShaderMaterial.new(); s.shader = load("res://world/%s.gdshader" % m); s.set_shader_parameter("tex", DockKit.noise()); mats[m] = s
 	for g in _glow: mats[g] = _glow[g]
 	k.build(self, mats, 2); _ground = mats.ground; _ground.set_shader_parameter("lamp_dir", _lamp_dir); _ground.set_shader_parameter("col_x", Vector2(COL_X[0], COL_X[1])); _ground.set_shader_parameter("col_z", PackedFloat32Array(COL_Z)); (get_node("Ground") as MeshInstance3D).layers = 8; _air(); _environment(); _lights(); _set_quality()
+	for l in find_children("*", "Light3D", true, false): l.light_cull_mask &= ~16      # the passages have their own lamps
 
 func _process(dt: float) -> void:
 	_t += dt
@@ -80,14 +82,13 @@ func _shell(k: DockKit) -> void:
 	_slab(k, Vector3(p.x - t, 0, p.z), Vector3(p.x, e.y, e.z), 2.0)   # left wall
 	# right wall with two door openings
 	var z := e.z
-	for d in [-7.6, -13.4]: _slab(k, Vector3(e.x, 0, d + 0.57), Vector3(e.x + t, e.y, z), 2.0); _slab(k, Vector3(e.x, 2.19, d - 0.57), Vector3(e.x + t, e.y, d + 0.57), 3.0); DockProps.door(k, DockKit.at(Vector3(e.x + 0.1, 0, d), -PI * 0.5), 1.25 if d > -10.0 else 1.75); z = d - 0.57
+	for d in [-7.6, -13.4]: _slab(k, Vector3(e.x, 0, d + 0.57), Vector3(e.x + t, e.y, z), 2.0); _slab(k, Vector3(e.x, 2.19, d - 0.57), Vector3(e.x + t, e.y, d + 0.57), 3.0); z = d - 0.57; if d > -10.0: DockProps.door(k, DockKit.at(Vector3(e.x + 0.1, 0, d), -PI * 0.5), 1.25)
 	_slab(k, Vector3(e.x, 0, p.z), Vector3(e.x + t, e.y, z), 2.0); _slab(k, Vector3(e.x + 1.8, 0, -9.5), Vector3(e.x + 2.0, e.y, -6.0), 2.0)   # and a passage behind
 	# far wall with a wide half open shutter and light behind it
 	_slab(k, Vector3(p.x, 0, p.z - t), Vector3(-1.6, e.y, p.z), 2.0); _slab(k, Vector3(2.4, 0, p.z - t), Vector3(e.x, e.y, p.z), 2.0); _slab(k, Vector3(-1.6, 3.2, p.z - t), Vector3(2.4, e.y, p.z), 3.0)
 	DockProps.shutter(k, DockKit.at(Vector3(0.4, 0, p.z - 0.1)), 4.0, 3.2, 1.9); solid(DockKit.at(Vector3(0.4, 2.55, p.z - 0.1)), Vector3(4.0, 1.3, 0.08), "metal")
 	k.box("concrete", DockKit.at(Vector3(0.4, 2.0, p.z - 5.0)), Vector3(14, 6, 0.2), 0.0, Color.WHITE, 0.0)
-	_slab(k, Vector3(p.x, 0, e.z), Vector3(-0.57, e.y, e.z + t), 2.0); _slab(k, Vector3(0.57, 0, e.z), Vector3(e.x, e.y, e.z + t), 2.0); _slab(k, Vector3(-0.57, 2.19, e.z), Vector3(0.57, e.y, e.z + t), 3.0); DockProps.door(k, DockKit.at(Vector3(0, 0, e.z + 0.1), PI), 0.0); solid(DockKit.at(Vector3(0, 1.1, e.z + 0.1)), Vector3(1.14, 2.2, 0.2), "metal")
-	k.box("metal", DockKit.at(Vector3(e.x + 1.5, 1.2, -13.4)), Vector3(0.05, 2.6, 2.4), 0.0, Color(0.004, 0.004, 0.004, 0.0))   # it is dark in the passage to the next hall
+	_slab(k, Vector3(p.x, 0, e.z), Vector3(-0.57, e.y, e.z + t), 2.0); _slab(k, Vector3(0.57, 0, e.z), Vector3(e.x, e.y, e.z + t), 2.0); _slab(k, Vector3(-0.57, 2.19, e.z), Vector3(0.57, e.y, e.z + t), 3.0); for q in [Vector3(0, 1.1, e.z + 0.2), Vector3(e.x + 0.2, 1.1, EXIT.z)]: solid(DockKit.at(q, 0.0 if q.x < 1.0 else PI * 0.5), Vector3(1.14, 2.2, 0.2), "metal"); solids[-1].door = true   # where the passages join on: shut to demons and loose things
 	# the walled-off corner
 	var b := BLOCK; var f := b.end.z; var s0 := -6.75; var s1 := -4.15
 	_slab(k, Vector3(b.position.x, 0, f - 0.3), Vector3(s0, e.y, f), 2.0); _slab(k, Vector3(s1, 0, f - 0.3), Vector3(b.end.x, e.y, f), 2.0); _slab(k, Vector3(s0, 2.75, f - 0.3), Vector3(s1, e.y, f), 3.0)
@@ -182,7 +183,7 @@ func _environment() -> void:
 	env.volumetric_fog_density = 0.010; env.volumetric_fog_albedo = Color(0.75, 0.85, 0.9); env.volumetric_fog_length = 26.0; env.volumetric_fog_anisotropy = 0.35; env.volumetric_fog_ambient_inject = 0.3
 	env.ssr_max_steps = 48; env.ssr_fade_in = 0.1; env.ssr_fade_out = 2.0; env.ssr_depth_tolerance = 0.25
 	var we := WorldEnvironment.new(); we.environment = env; add_child(we)
-	_probe = ReflectionProbe.new(); _probe.position = Vector3(0, 2.1, -4.0); _probe.size = Vector3(14.4, 4.3, 36.0); _probe.origin_offset = Vector3(0, -0.4, 3.6); _probe.box_projection = true; _probe.interior = true; _probe.ambient_mode = ReflectionProbe.AMBIENT_DISABLED; _probe.cull_mask = 10; _probe.reflection_mask = 0xFFFFF & ~8; _probe.update_mode = ReflectionProbe.UPDATE_ONCE; _probe.max_distance = 40.0; add_child(_probe)
+	_probe = ReflectionProbe.new(); _probe.position = Vector3(0, 2.1, -6.8); _probe.size = Vector3(14.4, 4.3, 30.4); _probe.origin_offset = Vector3(0, -0.4, 6.4); _probe.box_projection = true; _probe.interior = true; _probe.ambient_mode = ReflectionProbe.AMBIENT_DISABLED; _probe.cull_mask = 10; _probe.reflection_mask = 0xFFFFF & ~8; _probe.update_mode = ReflectionProbe.UPDATE_ONCE; _probe.max_distance = 40.0; add_child(_probe)
 
 func _spot(at: Vector3, to: Vector3, col: Color, energy: float, angle: float, reach: float, shadow := false, fall := 1.0) -> SpotLight3D:
 	var l := SpotLight3D.new(); add_child(l); l.look_at_from_position(at, to, Vector3.UP if absf((to - at).normalized().y) < 0.99 else Vector3.RIGHT); l.light_color = col; l.light_energy = energy; l.spot_angle = angle; l.spot_range = reach; l.spot_attenuation = fall; l.spot_angle_attenuation = 0.8; l.shadow_enabled = shadow; l.shadow_bias = 0.03; return l
@@ -213,7 +214,9 @@ func _air() -> void:
 	var r := RandomNumberGenerator.new(); r.seed = 4; var q := QuadMesh.new(); var sm := ShaderMaterial.new(); sm.shader = load("res://world/smoke.gdshader"); sm.set_shader_parameter("tex", DockKit.noise()); q.material = sm
 	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.use_custom_data = true; mm.mesh = q
 	# middle, size, tint and thickness, plume
-	var puffs := [[Vector3(3.3, 1.75, -7.4), Vector2(4.0, 3.6), Color(0.27, 0.295, 0.31, 1.1), 1.0], [Vector3(4.7, 1.5, -5.9), Vector2(2.8, 3.0), Color(0.27, 0.295, 0.31, 0.95), 1.0], [Vector3(-0.2, 1.6, -15.0), Vector2(3.0, 3.4), Color(0.16, 0.19, 0.21, 0.6), 1.0]]
+	var puffs := []
+	# steam from the leaking pipe by the column, from a drain, and far off
+	_steam = Steam.make([[Vector3(4.55, 0.12, -5.7), 3.1, 1.15, 0.95], [[Vector3(2.7, 0.0, -7.9), 3.3, 1.35, 0.9], [Vector3(-0.9, 0.0, -9.6), 3.0, 1.2, 0.85], [Vector3(5.2, 0.0, -9.9), 3.2, 1.3, 0.9], [Vector3(1.7, 0.0, -6.2), 3.2, 1.3, 0.95]][variant], [Vector3(-0.2, 0.0, -15.0), 3.2, 1.3, 0.7]], TUBES[3][0], TINT[variant][1].lerp(Color.WHITE, 0.3), 3); add_child(_steam)
 	for i in 11: puffs.append([Vector3(r.randf_range(-6, 6.5), r.randf_range(0.4, 1.0), -5.0 - i * 1.35), Vector2(r.randf_range(5, 8), r.randf_range(1.6, 2.6)), Color(0.095, 0.108, 0.114, 0.34), 0.0])
 	for i in 4: puffs.append([Vector3(r.randf_range(-5, 5), r.randf_range(2.6, 3.2), -6.0 - i * 3.5), Vector2(7, 1.8), Color(0.10, 0.113, 0.12, 0.28), 0.0])
 	puffs.sort_custom(func(a, b): return a[0].z < b[0].z); mm.instance_count = puffs.size()
@@ -227,7 +230,7 @@ func _air() -> void:
 func _set_quality() -> void:
 	var hi := quality == "high"; env.volumetric_fog_enabled = hi; env.ssr_enabled = hi; env.ssao_enabled = hi; env.fog_density = 0.72 if hi else 0.9
 	for l in _second: l.shadow_enabled = hi
-	_smoke.multimesh.visible_instance_count = -1 if hi else 9; _rain.multimesh.visible_instance_count = -1 if hi else 160
+	_smoke.multimesh.visible_instance_count = -1 if hi else 9; _steam.multimesh.visible_instance_count = -1 if hi else 6; _rain.multimesh.visible_instance_count = -1 if hi else 160
 
 # ---- for the game
 
@@ -236,7 +239,8 @@ func ray(from: Vector3, dir: Vector3, far: float) -> Dictionary:
 	dir = dir.normalized(); var best := far; var out := {}
 	if dir.y < -1e-5 and from.y > 0.0: best = minf(best, -from.y / dir.y); if best < far: out = {normal = Vector3.UP, material = "stone"}
 	if dir.y > 1e-5 and from.y < HALL.end.y: var t := (HALL.end.y - from.y) / dir.y; if t < best: best = t; out = {normal = Vector3.DOWN, material = "stone"}
-	for s in solids:
+	for s in solids + more:
+		if s.has("door"): continue
 		var o: Vector3 = s.inv * from; var d: Vector3 = s.inv.basis * dir; var h: Vector3 = s.hs; var t := -1.0; var n := Vector3.ZERO; var a := -INF; var b := INF
 		if s.round:   # a drum
 			var qa := d.x * d.x + d.z * d.z; var qb := o.x * d.x + o.z * d.z; var qc := o.x * o.x + o.z * o.z - h.x * h.x

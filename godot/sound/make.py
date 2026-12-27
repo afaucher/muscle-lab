@@ -67,3 +67,14 @@ for i in range(2):
     x[:int(.03*R)]+=2*r.normal(0,1,int(.03*R)); save(f"glass{i}",x,.55)
 for i in range(3): n=int(.22*R); t=np.arange(n)/R; save(f"flesh{i}",low(r.normal(0,1,n),700+180*i)*np.exp(-t*30)*2+.8*np.sin(2*np.pi*(85+10*i)*t)*np.exp(-t*34)+.25*r.normal(0,1,n)*np.exp(-t*120)*(np.sin(2*np.pi*38*t)>0),.7)
 save("thud",low(r.normal(0,1,int(.3*R)),220)*np.exp(-np.arange(int(.3*R))/R*18),.8)
+# ---- doors, footsteps, steam
+def groan(secs,f,seed):   # a dry hinge: stick and slip
+    r=np.random.default_rng(seed); n=int(secs*R); t=np.arange(n)/R; g=f*(1+.25*smooth(r,n,R/5)); ph=np.cumsum(g)/R; x=((ph%1)<.18).astype(float)*(1+.4*smooth(r,n,R/40)); y=0
+    for q,b in ((420,60),(980,90),(1730,140),(2650,220)): y=y+res(x,q*np.ones(n),b)
+    return y/np.abs(y).max()*np.sin(np.pi*np.minimum(1,t/secs))**.6
+r=np.random.default_rng(31)
+a=groan(1.05,46,3)*.5; k=ping((210,540,1230,2100),.35,22,1.); a[:len(k)]+=k*.7; save("door_open",room(a),.7)
+k=ping((95,190,410,860,1500),.7,9,1.2)+2.2*low(r.normal(0,1,int(.7*R)),260)*np.exp(-np.arange(int(.7*R))/R*16); b=np.concatenate([groan(.35,70,4)*.35,k]); save("door_shut",room(b),.85)
+for i in range(4): n=int(.2*R); t=np.arange(n)/R; save(f"step{i}",1.6*low(r.normal(0,1,n),420+90*i)*np.exp(-t*48)+.35*low(r.normal(0,1,n),3500)*np.exp(-t*70)+.12*r.normal(0,1,n)*np.exp(-((t-.05)/.02)**2),.5)
+n=int(3*R); x=r.normal(0,1,n); x=x-low(x,1800); x*=.75+.25*smooth(r,n,R/9); f=int(.4*R); x[:f]=x[:f]*np.linspace(0,1,f)+x[-f:]*np.linspace(1,0,f); w=x[:-f]; w=w/np.abs(w).max()*.4
+o=wave.open("sound/hiss.wav","wb"); o.setnchannels(1); o.setsampwidth(2); o.setframerate(R); o.writeframes((w*32767).astype("<i2").tobytes()); o.close()

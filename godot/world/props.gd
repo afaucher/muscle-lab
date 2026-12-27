@@ -52,11 +52,13 @@ static func shutter(k: DockKit, x: Transform3D, w: float, h: float, up := 0.0, c
 	k.box("metal", x * Transform3D(Basis.IDENTITY, Vector3(0, h + 0.17, 0.12)), Vector3(w + 0.24, 0.38, 0.36), 0.02, Color(0.18, 0.22, 0.24, 0.45))
 
 ## A steel door in its frame, hinged at -X, open by an angle.
-static func door(k: DockKit, x: Transform3D, open := 0.0) -> void:
+static func door(k: DockKit, x: Transform3D, open := 0.0) -> void: door_frame(k, x); door_leaf(k, x * Transform3D(Basis(Vector3.UP, -open), Vector3(-0.49, 0, 0.06)))
+static func door_frame(k: DockKit, x: Transform3D) -> void:
 	var c := Color(0.13, 0.19, 0.20, 0.22)
 	for s in [-1.0, 1.0]: k.box("metal", x * Transform3D(Basis.IDENTITY, Vector3(s * 0.53, 1.06, 0)), Vector3(0.08, 2.12, 0.2), 0.008, c)
 	k.box("metal", x * Transform3D(Basis.IDENTITY, Vector3(0, 2.15, 0)), Vector3(1.14, 0.08, 0.2), 0.008, c)
-	var d := x * Transform3D(Basis(Vector3.UP, -open), Vector3(-0.49, 0, 0.06)); k.box("metal", d * Transform3D(Basis.IDENTITY, Vector3(0.49, 1.06, 0)), Vector3(0.97, 2.08, 0.045), 0.006, c)
+static func door_leaf(k: DockKit, d: Transform3D) -> void:   # hangs from its hinge
+	var c := Color(0.13, 0.19, 0.20, 0.22); k.box("metal", d * Transform3D(Basis.IDENTITY, Vector3(0.49, 1.06, 0)), Vector3(0.97, 2.08, 0.045), 0.006, c)
 	for y in [0.55, 1.5]: k.box("metal", d * Transform3D(Basis.IDENTITY, Vector3(0.49, y, 0.022)), Vector3(0.7, 0.72, 0.012), 0.005, Color(0.11, 0.165, 0.175, 0.26))
 	k.tube("metal", d, DockKit.bend([Vector3(0.88, 1.02, 0.02), Vector3(0.88, 1.02, 0.07), Vector3(0.76, 1.02, 0.07)], 0.02), 0.009, 6, Color(0.5, 0.5, 0.5, 0.3), 1.0)
 

@@ -23,16 +23,32 @@ func _hall() -> void: fx = Impact.new(); add_child(fx); loose = Loose.new(); loo
 
 ## Bring in a hall. All four sit in the same place, one at a time: the dark passage between them hides the change.
 var ground: StaticBody3D
-func _go_to(n: int) -> void:
+func _go_to(n: int) -> void: _hang(n); _fill(); way_in.slam(); way_out.slam()
+
+## The passages: one behind you, one ahead. They change places when you have gone through.
+var way_in: Passage; var way_out: Passage
+const AT_ENTRY := Transform3D(Basis.IDENTITY, Vector3(0, 0, 8.4 + Passage.LONG)); static var AT_EXIT := Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(Dockyard.EXIT.x + 0.4, 0, Dockyard.EXIT.z))
+func _hang(n: int) -> void:
 	hall = n % 4; if dock and dock.get_parent(): remove_child(dock)
 	if halls[hall] == null: halls[hall] = Dockyard.new(); halls[hall].variant = hall
-	dock = halls[hall]; add_child(dock); fx.clear(); loose.empty(); Crowd.map(_solids(), Rect2(-7.0, -14.0, 14.0, 19.5), 0.5)
+	dock = halls[hall]; add_child(dock); dock.env.fog_light_color = Dockyard.TINT[hall][2]
+	if way_in == null: way_in = Passage.new(); add_child(way_in); way_out = Passage.new(); add_child(way_out)
+	way_in.place(AT_ENTRY); way_out.place(AT_EXIT); _hard()
+func _hard() -> void: dock.more = way_in.hard() + way_out.hard()
+
+func _fill() -> void:
+	fx.clear(); loose.empty(); _find_ways()
 	if ground: ground.queue_free()
 	ground = StaticBody3D.new(); add_child(ground); var plane := CollisionShape3D.new(); plane.shape = WorldBoundaryShape3D.new(); ground.add_child(plane)
 	for s in dock.solids: var q := CollisionShape3D.new(); var b := BoxShape3D.new(); b.size = s.hs * 2.0; q.shape = b; q.transform = s.x; ground.add_child(q)
-	loose.furnish(dock.covers, hall + lap * 4, func(p: Vector3, room: float) -> bool: return dock.solids.all(func(s): var q: Vector3 = (s.inv * Vector3(p.x, s.x.origin.y, p.z)).abs() - s.hs; return maxf(q.x, q.z) > room or s.x.origin.y - s.hs.y > 1.0))
-	_lay_out(); left_here = 6 + 2 * n + 4 * lap; out_here = 0; clear_at = 0.0; next_at = clock + 1.2; hud_name()
-
+	_furnish()
+var _mine := {}; var _ways := {}      # where there is room to walk, worked out once for each hall
+func _find_ways() -> void:
+	if not _ways.has(hall): Crowd.map(_solids(), Rect2(-7.0, -14.6, 14.0, 20.1), 0.34); _mine[hall] = Crowd.room; Crowd.map(_solids(), Rect2(-7.0, -14.6, 14.0, 20.1), 0.5); _ways[hall] = Crowd.room      # you can squeeze through where they can't
+	Crowd.room = _ways[hall]
+func _furnish() -> void:
+	loose.furnish(dock.covers, hall + lap * 4, func(p: Vector3, room: float) -> bool: return dock.solids.all(func(s): var q: Vector3 = (s.inv * Vector3(p.x, s.x.origin.y, p.z)).abs() - s.hs; return maxf(q.x, maxf(q.y, q.z)) > room or s.x.origin.y - s.hs.y > 1.0))
+	_lay_out(); left_here = 8 + 2 * hall + 4 * lap; out_here = 0; clear_at = 0.0; next_at = 1e9 if trip != "" else clock + 1.2; hud_name()
 func hud_name() -> void: if hud: hud.stage = "%s%s" % [Dockyard.NAMES[hall], "   Lap %d" % (lap + 1) if lap > 0 else ""]
 func _solids() -> Array: return dock.solids.filter(func(s): return s.x.origin.y - s.hs.y < 1.9 and s.x.origin.y + s.hs.y > 0.05)
 
@@ -82,13 +98,14 @@ func _sounds() -> void:
 func _ready() -> void:
 	super(); cam.fov = 58; walk_cam = true; coming = true; flash.visible = false; _aim_cam()
 	gun = FirstPerson.new(); cam.add_child(gun); gun.hold(0, true); pool.append(demon); demons.clear(); _park(demon); demon = null
-	var a := OS.get_cmdline_user_args(); watching = a.size() > 0 and a[0] in ["stage", "shots", "routes", "off", "ring", "look", "damage", "hitch"]
+	var a := OS.get_cmdline_user_args(); watching = a.size() > 0 and a[0] in ["stage", "shots", "routes", "off", "ring", "look", "damage", "hitch", "walk"]
 	if not watching: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED; _warm_up()
 	else:
 		set_process(false)
 		match a[0]:
 			"stage": _watch(a)
 			"hitch": _hitch()
+			"walk": _walk_pics(a[1])
 			"shots": _shots()
 			"off": _offs(a[1])
 			"routes": _routes(float(a[1]))
@@ -102,6 +119,8 @@ func _warm_up() -> void:
 	while pool.size() < most + 2:
 		var d := DemonView.new(); add_child(d); if not d.setup(): d.queue_free(); break
 		pool.append(d); _hooks(d); _park(d); await get_tree().process_frame
+	for h in [1, 2, 3]: _hang(h); _find_ways(); await get_tree().process_frame
+	_hang(0); _find_ways()
 	_aim_cam(); var p := pool[0]; p.restore(); p.position = Vector3(0, 0, 0.6); p.visible = true; p._record()
 	for i in 3: p.body.set_pose({}, 0.0); p.body.advance(2); p.body.sync(); p.refresh(1.0)
 	for i in range(0, p.parts.size(), 9): p._open(i)
@@ -227,7 +246,7 @@ func _direct() -> void:
 		if clock - idle_since[d] > 5.0: _kill(d, "helpless")                   # it lies there, and the next one comes
 	var alive := demons.filter(func(d): return not d.dead).size(); var want := (2.1 + 0.4 * hall + 0.6 * lap + 0.12 * mini(hud.combo, 8)) * (0.45 if clock < calm_until else 1.0)
 	if left_here > 0 and clock > next_at and alive < most and danger < want: left_here -= 1; _enter(_who()); next_at = clock + (0.35 if randf() < 0.45 else randf_range(0.8, 1.9)) / (1.0 + 0.2 * lap)    # often two at once, from different sides
-	if left_here <= 0 and danger <= 0.05 and moving.is_empty() and not over:
+	if left_here <= 0 and danger <= 0.05 and moving.is_empty() and trip == "" and not over:
 		if clear_at == 0.0: clear_at = clock + 1.6; _say("%s clear" % Dockyard.NAMES[hall]); hud.score += 3000 + 1000 * lap
 		elif clock > clear_at: _set_off()
 
@@ -282,24 +301,44 @@ func _brained(d: DemonView) -> void: _kill(d, "brain")
 
 # ---- on to the next hall
 
-var slide := 0.0; var moving := []; var leg := 0; var fade := 0.0; var arriving := false
+var slide := 0.0; var moving := []; var leg := 0; var fade := 0.0; var trip := ""; var pace := Vector3.ZERO; var _foot := 0
+## One walk without a cut: to the door that has just opened, down the passage, and out into the next hall. The halls change over while both doors are shut.
 func _set_off() -> void:
-	moving = Crowd.path(Vector3(eye.x, 0, eye.z), Dockyard.EXIT + Vector3(-0.8, 0, 0)); moving.append(Dockyard.EXIT + Vector3(-0.8, 0, 0)); moving.append(Dockyard.EXIT + Vector3(1.0, 0, 0)); arriving = false; _say("Go on"); if left[tool] < ROUNDS[tool]: _reload()
+	var door := Vector3(Dockyard.EXIT.x - 0.9, 0, Dockyard.EXIT.z); Crowd.room = _mine[hall]; moving = Crowd.path(Vector3(eye.x, 0, eye.z), door); Crowd.room = _ways[hall]; moving.append(door); for z in [-0.8, -2.6, -Passage.LONG + 1.35]: moving.append(AT_EXIT * Vector3(0, 0, z))
+	trip = "leaving"; way_out.swing(0, true); fx.sound("door_open", AT_EXIT.origin + Vector3.UP, 4.0); _say("Go on"); if left[tool] < ROUNDS[tool]: _reload()
+
+func _on_the_way(dt: float) -> void:
+	match trip:
+		"leaving":
+			if (AT_EXIT.affine_inverse() * eye).z < -1.45: trip = "between"; way_out.swing(0, false); fx.sound("door_shut", AT_EXIT.origin + Vector3.UP, 2.0)
+		"between":
+			dock.env.fog_light_color = dock.env.fog_light_color.lerp(Dockyard.TINT[(hall + 1) % 4][2], 1.0 - exp(-dt * 7.0))
+			if way_out.shut(0):   # nobody can see out: the next hall takes this one's place
+				for d in demons.duplicate(): _leave(d)
+				if hall == 3: lap += 1
+				var here := AT_EXIT.affine_inverse() * eye; var on := AT_EXIT.affine_inverse().basis * pace; var w := way_in; way_in = way_out; way_out = w; way_out.slam(); _hang(hall + 1)
+				eye = AT_ENTRY * here; pace = AT_ENTRY.basis * on; face_yaw = wrapf(face_yaw + PI * 0.5, -PI, PI); cam.reset_physics_interpolation(); moving = [AT_ENTRY * Vector3(0, 0, -Passage.LONG + 1.35)]; trip = "behind the door"; leg = 0
+		"behind the door":   # a few frames to furnish the place
+			leg += 1
+			if leg == 2: _fill()
+			elif leg == 4: way_in.swing(1, true); fx.sound("door_open", Vector3(0, 1, 8.2), 4.0); trip = "waiting"
+		"waiting":
+			if way_in._open[1] > 0.55: trip = "arriving"; moving = [AT_ENTRY * Vector3(0, 0, -Passage.LONG + 0.4), Vector3(0, 0, 6.6), Vector3(STAND.x, 0, STAND.z)]
+		"arriving":
+			if eye.z < 6.3: trip = ""; way_in.swing(1, false); fx.sound("door_shut", Vector3(0, 1, 8.2), 1.0); next_at = clock + 0.4
+	if trip != "" or not way_in.shut(1): _hard()
 
 const SIDE := 1.35      # how far you can step to either side
 func _walk_on(dt: float) -> void:
 	if moving.is_empty() and not over and not watching:
 		var go_ := float(Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT)) - float(Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT)); if held_by: go_ *= 0.35
 		slide = move_toward(slide, go_ * 2.4, dt * 14.0); var x := clampf(eye.x + slide * dt, STAND.x - SIDE, STAND.x + SIDE); bob += absf(x - eye.x) * 3.0; eye.x = x
-	if moving.is_empty(): fade = maxf(0.0, fade - dt * 2.0); return
-	var to: Vector3 = moving[0]; var gap := Vector3(to.x - eye.x, 0, to.z - eye.z); var l := gap.length(); var go := 3.1 * dt; bob += dt * 8.0
-	if since_mouse > 0.35 and l > 0.1: var want := atan2(-gap.x, -gap.z); face_yaw = wrapf(face_yaw + clampf(angle_difference(face_yaw, want), -2.4 * dt, 2.4 * dt), -PI, PI); face_pitch = move_toward(face_pitch, -0.03, dt * 0.5)     # it looks where it is going unless you do
-	eye += gap.normalized() * minf(go, l); if l < 0.25 or l < go: moving.pop_front()
-	fade = clampf(fade + dt * (3.0 if not arriving and moving.size() == 1 and eye.x > 5.9 else -1.6), 0.0, 1.0)
-	if moving.is_empty() and not arriving:   # in the dark: the next hall
-		fade = 1.0; for d in demons.duplicate(): _leave(d)
-		if hall == 3: lap += 1
-		_go_to((hall + 1) % 4); eye = Vector3(0, STAND.y, 7.7); face_yaw = wrapf(face_yaw + PI * 0.5, -PI, PI); arriving = true; moving = [Vector3(STAND.x, 0, STAND.z)]; next_at = clock + 2.4
+	_on_the_way(dt); fade = maxf(0.0, fade - dt * 1.5)
+	if moving.is_empty(): pace = pace.move_toward(Vector3.ZERO, dt * 9.0); return
+	var to: Vector3 = moving[0]; var gap := Vector3(to.x - eye.x, 0, to.z - eye.z); var l := gap.length(); var want := gap / maxf(l, 0.001) * (3.4 if moving.size() > 1 else clampf(l * 2.6, 0.35, 3.4)); pace = pace.lerp(want, 1.0 - exp(-dt * 7.0))      # leans into the corners and slows down to stop
+	if since_mouse > 0.35 and l > 0.1 and pace.length() > 0.3: var on := gap if moving.size() < 2 else gap.lerp(Vector3(moving[1].x - eye.x, 0, moving[1].z - eye.z), clampf(1.0 - l / 3.2, 0.0, 1.0)); var turn := atan2(-on.x, -on.z); face_yaw = wrapf(face_yaw + angle_difference(face_yaw, turn) * (1.0 - exp(-dt * 3.2)), -PI, PI); face_pitch = move_toward(face_pitch, -0.03, dt * 0.5)     # it looks where it is going unless you do
+	eye += pace * dt; bob += pace.length() * dt * 2.35; if l < (0.35 if moving.size() > 1 else 0.05): moving.pop_front()
+	var f := floori(bob / PI); if f != _foot: _foot = f; fx.sound("step%d" % (randi() % 4), Vector3(eye.x, 0.1, eye.z), -9.0)
 
 # ---- shooting
 
@@ -411,7 +450,7 @@ func _hurt(much: float, from: Vector3) -> void:
 func _again() -> void:
 	queue.append(func():
 		for d in demons.duplicate(): _leave(d)
-		over = false; life = 1.0; hud.health = 1.0; hud.score = 0; hud.combo = 0; lap = 0; left = ROUNDS.duplicate(); spare = [-1, 0, 0, 0]; owned = [true, false, false, false]; tool = 0; gun.hold(0); eye = STAND; face_yaw = 0.0; face_pitch = -0.04; moving = []; fade = 0.0; _go_to(0); _count_rounds())
+		over = false; life = 1.0; hud.health = 1.0; hud.score = 0; hud.combo = 0; lap = 0; left = ROUNDS.duplicate(); spare = [-1, 0, 0, 0]; owned = [true, false, false, false]; tool = 0; gun.hold(0); eye = STAND; face_yaw = 0.0; face_pitch = -0.04; moving = []; trip = ""; pace = Vector3.ZERO; fade = 0.0; _go_to(0); _count_rounds())
 
 # ---- each frame
 
@@ -540,11 +579,19 @@ func _offs(out: String) -> void:
 
 ## -- ring <seconds> : clear hall after hall by magic, to test the way round
 func _round(a: PackedStringArray) -> void:
-	var secs := float(a[1]); var was := -1; var t := 0.0
+	for h in [1, 2, 3, 0]: _hang(h); var u0 := Time.get_ticks_usec(); _find_ways(); print("ways %d: %.0f ms" % [h, (Time.get_ticks_usec() - u0) / 1000.0])
+	if OS.has_environment("MAPS"):
+		for z in range(-73, -30): print("%6.1f " % (z * 0.2), "".join(range(-10, 36).map(func(x): return "#" if _mine[0].is_in_bounds(x, z) and _mine[0].is_point_solid(Vector2i(x, z)) else "." if _mine[0].is_in_bounds(x, z) else "?")))
+	var secs := float(a[1]); var was := -1; var t := 0.0; var near := 9.0; var state := ""; var slow := 0.0
 	while t < secs:
-		t += 0.05; clock += 0.05; since_mouse = 9.0; left_here = 0; next_at = 1e9; _direct(); _walk_on(0.05); _aim_cam(); fx.step(0.05); loose.step(0.05)
-		if hall != was: was = hall; print("%.1f hall %d lap %d eye %s face_yaw %.2f loose %d finds %s" % [t, hall, lap, eye, face_yaw, loose.things.size(), loose.finds.map(func(f): return f.what)])
-		if int(t * 20) % 40 == 0: print("   %.1f eye %.1f,%.1f face_yaw %.2f fade %.1f legs %d" % [t, eye.x, eye.z, face_yaw, fade, moving.size()])
+		t += 0.02; clock += 0.02; since_mouse = 9.0; left_here = 0; next_at = 1e9; var p0 := eye; var us := Time.get_ticks_usec(); _direct(); _walk_on(0.02); var ms := (Time.get_ticks_usec() - us) / 1000.0; slow = maxf(slow, ms); way_in._process(0.02); way_out._process(0.02); _aim_cam(); fx.step(0.02); loose.step(0.02)
+		for s in dock.solids:
+			if trip != "leaving" or s.has("door") or s.x.origin.y - s.hs.y >= 1.7: continue
+			var q: Vector3 = (s.inv * eye).abs() - s.hs; var far_ := Vector2(maxf(q.x, 0), maxf(q.z, 0)).length()
+			if far_ < 0.02 and near > 0.02: print("      through %s size %s at eye %.2f,%.2f heading for %s" % [s.x.origin, s.hs * 2.0, eye.x, eye.z, moving])
+			near = minf(near, far_)
+		if trip != state: print("   %5.1f %-16s eye %.1f,%.1f yaw %.2f  last step %.2f m  slowest %.0f ms  nearest to a wall or pillar %.2f m" % [t, trip, eye.x, eye.z, face_yaw, p0.distance_to(eye), slow, near]); state = trip; slow = 0.0; near = 9.0
+		if hall != was: was = hall; print("%.1f hall %d lap %d  loose %d finds %s" % [t, hall, lap, loose.things.size(), loose.finds.map(func(f): return f.what)])
 	get_tree().quit()
 
 ## -- look <folder> : stills of the halls, each with a hole or two and something blowing up
@@ -581,4 +628,15 @@ func _hitch() -> void:
 			for i in 12: tick.call(2)
 		var lying := 0.0; for i in 20: lying += tick.call(2) / 20.0
 		print("two ticks of physics, on the floor: %.1f ms" % lying); var t2: float = us.call(); _leave(d); print("leave %.1f" % (us.call() - t2)); t2 = us.call(); _enter("bare", Vector3(0, 0, 0)); print("enter again %.1f" % (us.call() - t2)); _leave(demons[0])
+	get_tree().quit()
+
+## -- walk <folder> : pictures along the way from one hall to the next
+func _walk_pics(out: String) -> void:
+	RenderingServer.render_loop_enabled = false; var t := 0.0; var pics := [0.4, 5.6, 6.7, 7.3, 8.0, 8.6]; var n := 0; await get_tree().process_frame; hud.settle()
+	while n < pics.size():
+		t += 0.02; clock += 0.02; since_mouse = 9.0; left_here = 0; next_at = 1e9; _direct(); _walk_on(0.02); way_in._process(0.02); way_out._process(0.02); fx.step(0.02); loose.step(0.02)
+		if t > pics[n]:
+			RenderingServer.render_loop_enabled = true
+			for i in 4: _aim_cam(); gun.aim(cam.global_position + cam.global_basis * Vector3(0, 0, -12.0)); dark.color.a = 0.0; await get_tree().process_frame
+			await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(out + "/walk%d.png" % n); print("%s at %.1f: %s eye %s" % [n, t, trip, eye]); n += 1; RenderingServer.render_loop_enabled = false
 	get_tree().quit()
