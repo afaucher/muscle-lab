@@ -8,10 +8,10 @@ var tool := 0; var scale_t := 1.0; var frozen := false; var layer := 1; var queu
 var flash := OmniLight3D.new(); var spurts := []; var ui := {}; var fell_note := false; var snd := {}
 ## hole = radius torn in the muscle (metres), kick = push along the shot (newton-seconds), rate = shots a second (0 = one per click)
 const TOOLS := [
-	{n = "Pistol", d = "One clean hole", hole = 0.021, kick = 5.0, rate = 0.0, pellets = 1, spread = 0.0, blast = 0.0},
-	{n = "Exploding rounds", d = "Bursts inside the flesh and takes the deep muscles too", hole = 0.024, kick = 13.0, rate = 0.0, pellets = 1, spread = 0.0, blast = 0.062},
-	{n = "Machine gun", d = "Hold to fire. The aim climbs", hole = 0.014, kick = 2.6, rate = 11.0, pellets = 1, spread = 0.007, blast = 0.0},
-	{n = "Shotgun", d = "Nine pellets that spread with distance", hole = 0.013, kick = 2.4, rate = 0.0, pellets = 9, spread = 0.03, blast = 0.0},
+	{n = "Pistol", d = "One clean hole", hole = 0.021, kick = 8.0, stun = Vector2(0.7, 0.12), rate = 0.0, pellets = 1, spread = 0.0, blast = 0.0},
+	{n = "Exploding rounds", d = "Bursts inside the flesh and takes the deep muscles too", hole = 0.024, kick = 30.0, stun = Vector2(0.95, 0.45), rate = 0.0, pellets = 1, spread = 0.0, blast = 0.062},
+	{n = "Machine gun", d = "Hold to fire. The aim climbs", hole = 0.014, kick = 4.5, stun = Vector2(0.5, 0.08), rate = 11.0, pellets = 1, spread = 0.007, blast = 0.0},
+	{n = "Shotgun", d = "Nine pellets that spread with distance", hole = 0.013, kick = 4.5, stun = Vector2(0.8, 0.3), rate = 0.0, pellets = 9, spread = 0.03, blast = 0.0},
 	{n = "Seize", d = "The muscle cramps and won't let go", hole = 0.0, kick = 1.0, rate = 0.0, pellets = 1, spread = 0.0, blast = 0.0},
 	{n = "Shove", d = "Pushes without hurting. Hold Shift to shove hard", hole = 0.0, kick = 11.0, rate = 0.0, pellets = 1, spread = 0.0, blast = 0.0}]
 const SEIZE := 4
@@ -138,6 +138,7 @@ func _apply(h: Dictionary, d: Vector3, kind: int, hard: bool) -> void:
 	if kind != SHOVE: demon.eyes.hurt(clampf(w.kick * 0.12, 0.25, 1.0)); demon.eyes.fear = minf(1.0, demon.eyes.fear + 0.08)
 	if p >= 0: demon.body.kick(p, d * clampf(w.kick * 0.3, 0.4, 2.0))
 	if kind == SHOVE: return
+	if w.has("stun"): demon.body.stun(h.bone, w.stun.x, w.stun.y); demon.body.reel(h.point, d, w.kick)
 	if kind == SEIZE: if p >= 0: demon.cramp(p); _note(demon.title(p) + " seized"); return
 	if w.blast > 0.0: _explode(h, d, w); return
 	if p < 0: demon.chip(h.rest, w.hole * 0.8); _burst(h, d, true, w.hole / HOLE); _note("Hit bone"); return
@@ -328,6 +329,27 @@ func _test(a: PackedStringArray) -> void:
 				if t > 2.0 and not hurt: hurt = true; for i in demon.parts.size(): if demon.title(i).contains("astus") or demon.title(i).contains("ectus femoris"): for q in 5: demon.body.wound(i, demon.centre(i), 0.0, HOLE)
 				if t > [2.7, 3.1, 4.0, 5.0, 6.0, 7.5, 9.0, 11.0, 12.0, 12.5, 13.0, 13.5][n]:
 					demon.refresh(1.0); var c: Vector3 = demon.to_global(demon.body.crawl_state().head); c.y = 0.25; cam.fov = 40; cam.look_at_from_position(c + Vector3(2.0, 1.3, 1.9), c); await _snap(out + "/crawl%d.png" % n); n += 1
+		"impact":   # each weapon against a demon walking at you: does it notice?
+			var spots := {chest = "torso", hip = "sacrum", thigh = "femur_r", shin = "tibia_r", head = "head", arm = "humerus_r"}
+			for kind in 4:
+				for spot in spots:
+					var fell := 0; var back := 0.0; var n := 3; var bent := 0.0
+					for t in n:
+						_reset(); coming = true; tool = kind; shots.clear(); var start := 0.0; var hit := false; var z0 := 0.0; var tz := 0.0
+						while demon.body.status().time < 6.5 + 0.13 * t and not (hit and demon.body.is_limp()):
+							demon.body.sync(); demon.refresh(0.01); _pose(demon, demon.body.status().time); _drive(demon, 0.01); var now: float = demon.body.status().time
+							if now > 4.0 + 0.13 * t and not hit:
+								hit = true; z0 = demon.position.z + demon.body.position().z; var o: Vector3 = _eye(); var idx := -1
+								var list: Array = demon.body.bones()
+								for b in list.size(): if str(list[b].get("n", list[b]) if list[b] is Dictionary else list[b]) == spots[spot]: idx = b
+								var m: Vector3 = demon.to_global(demon.body.bone_middle(idx)); var d: Vector3 = (m - o).normalized()
+								for p in int(TOOLS[kind].pellets):
+									var spread: float = TOOLS[kind].spread; var dd: Vector3 = (d + Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * spread).normalized(); var h := demon.shoot(o, dd)
+									if not h.is_empty(): _apply(h, dd, kind, false)
+							demon.body.advance(1)
+						demon.body.sync(); if demon.body.is_limp(): fell += 1
+						else: back += demon.position.z + demon.body.position().z - z0
+					print("%-18s %-6s falls %d of %d, moves on %.2f m in 2.5 s" % [TOOLS[kind].n, spot, fell, n, back / maxi(1, n - fell)])
 		"near":
 			_run(1.0); var n := 0
 			for z in [0.0, 1.4, 2.4, 3.4]: demon.position.z = z; demon.refresh(1.0); dist = 4.3; await _snap(out + "/near%d.png" % n); n += 1

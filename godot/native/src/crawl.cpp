@@ -86,6 +86,6 @@ void Crawler::follow(const VectorXd &qt, double effort) {
 		for (int r = 0; r < m.d->moment_rownnz[i]; r++) { int j = m.d->moment_colind[ad + r], q = m.col[j]; double v = m.d->actuator_moment[ad + r] * m.gv[j]; if (q < 0 || !v || m.isRoot[q]) continue; int p = 0; while (p < c.k && c.idx[p] != q) p++; if (p == c.k) { if (c.k == 64) continue; c.idx[c.k] = q; c.v[c.k++] = 0; } c.v[p] += v; }
 		for (int p = 0; p < c.k; p++) { need[c.idx[p]] -= c.v[p] * f0[i]; if (m.seized[i] > 0) need[c.idx[p]] -= c.v[p] * f; c.v[p] *= m.seized[i] > 0 ? 0 : f * w[c.idx[p]]; }
 	}
-	VectorXd prev = Map<VectorXd>(m.d->act, m.nu), ub(m.nu), out; for (int i = 0; i < m.nu; i++) ub[i] = m.seized[i] > 0 ? 0 : m.health[i];
+	VectorXd prev = Map<VectorXd>(m.d->act, m.nu), ub(m.nu), out; for (int i = 0; i < m.nu; i++) ub[i] = m.seized[i] > 0 ? 0 : m.health[i] * (1 - m.stun[i]);
 	m.solve(need.cwiseProduct(w), prev, ub, m.nu, out); m.a = out; for (int i = 0; i < m.nu; i++) { if (m.seized[i] > 0) m.a[i] = 1; double tau = m.a[i] > m.d->act[i] ? .015 : .05; m.d->ctrl[i] = min(1., max(0., m.d->act[i] + (m.a[i] - m.d->act[i]) * max(tau / m.dt, 1.))); }
 }

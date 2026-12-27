@@ -10,10 +10,10 @@
 #include <vector>
 struct Gait {                                                            // how it walks; damage changes these. [0] right leg, [1] left leg. All doubles, in this order: add new ones at the END, with a line in gaitInfo
 	double width = 0.157, swing[2] = {0.478, 0.476}, both = 0.124;               // metres between feet; seconds a foot is in the air; seconds on both feet
-	double maxStep = 0.422, crouch = 0.018, lean = -0.041, lift[2] = {.05, .05}, turn = 0.243; // longest step; metres lower than standing; forward trunk lean (rad); foot lift; most it turns per step (rad)
+	double maxStep = 0.422, crouch = 0.018, lean = -0.041, lift[2] = {.035, .035}, turn = 0.243; // longest step; metres lower than standing; forward trunk lean (rad); foot lift; most it turns per step (rad)
 	double legHold = 0.032;                                                 // how strongly the legs keep to their target pose while stepping
 	double speed = 0.485;                                                  // metres a second it tries for
-	double swingPull = 68.663, swingStiff = 473.194, balance = 52.656, upright = 12.064; // how much each aim counts: foot path, its stiffness, weight over the feet, trunk
+	double swingPull = 40, swingStiff = 473.194, balance = 52.656, upright = 12.064; // how much each aim counts: foot path, its stiffness, weight over the feet, trunk
 	double aimRate = 0.408, aimLock = 0.095, unload = 0.025, landing = 0.51;    // how fast the landing spot may change (per tick), when it is fixed (s before landing), how long the foot goes straight up first (s), earliest landing (share of swing)
 	double ahead[2] = {1.15, 1.15}, outward[2] = {1.25, 1.25};                       // where the foot lands compared with where theory says: along, across
 	double copEdge = .008, heightHold = 35.858, hipDrop = 0, footPush = 90;  // keep the pressure this far inside the foot; hold height; let the trunk tip over the standing leg (rad); most the foot is accelerated (m/s2)
@@ -26,7 +26,8 @@ struct Gait {                                                            // how 
 	double whole = 0, strict = 1.5;                                      // above .5: choose movement and muscles together, so missing muscles are planned around (costs about twice the time)
 	double reach[2] = {1, 1};                                            // each leg's share of the step: 0 brings that foot level with the other and no further
 	double noHeel[2] = {0, 0};                                           // keep the pressure off this much of the heel (m): with it in front of the knee, the knee cannot fold
-	static const int N = 51; double *data() { return &width; } const double *data() const { return &width; }
+	double level = 3;                                                     // how much keeping its height counts, against the pull of the swinging foot: low, and it pops up at each step
+	static const int N = 52; double *data() { return &width; } const double *data() const { return &width; }
 };
 inline Gait saving() { Gait g; g.swing[0] = g.swing[1] = .32; g.balance = 150; g.upright = 3; g.pelvisHold = 4; g.crouch = .04; return g; }  // the first step after a shove: quick, and balance matters more than posture
 struct GaitInfo { const char *name; double lo, hi, step; }; extern const GaitInfo gaitInfo[Gait::N];
@@ -39,6 +40,8 @@ struct MuscleBody {
 	std::vector<int> dep;                                               // coupling that drives a joint, or -1
 	std::vector<int> foot; int bTorso = 0, bHead = 0, bCal[2] = {0, 0}, bTal[2] = {0, 0}, rootOf[6];
 	std::vector<char> isRoot;
+	V3 reel = V3::Zero(); void hit(const V3 &at, const V3 &dir, double Ns); // a reflex, not a decision: the trunk is thrown the way the shot turns it, and the stride breaks while it lasts
+	Vec stun;                                                           // per muscle: 0..1 of its strength knocked out for a moment by a hit
 	Vec health, seized, a;                                              // per muscle: 1 = whole, 0 = torn; locked fully on; wanted activation
 	Vec qr, y; V3 com0, support; M3 torso0; V3 feetP[2]; M3 feetR[2]; double lo[2], hi[2];
 	V3 comerr = V3::Zero(); double floorN = 0, worst = 0; int iters = 0; bool active = true;
@@ -67,6 +70,7 @@ struct MuscleBody {
 	double riseHold = .2; Vec stance; double stanceRate = .01;
 	double turnFrom = .3, turnBig = .08, turnStop = 1;   // turning right round: smaller turns per step (rad), and no striding while it is more than this far off
 	int gather = 0, gatherSteps = 2; // steps on the spot to bring its feet together, after getting up
+	double riseMost = 8, riseDamp = 1.9;
 	double pitch = 0, tall = 0;                                          // standing: trunk leans forward by this (rad); height of the weight if not 0 (m). For getting up out of a squat
 	Vec squat(double knee, double &pitchOut, double &height);            // a balanced squat with this much knee bend (rad)
 	void adopt();                                                        // take over from wherever the body is now: feet stay where they are and it stands on them

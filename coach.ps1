@@ -35,6 +35,7 @@ $skills = [ordered]@{
 }
 function Rate($name) {   # share of tries that succeed, from the result file; 0 if there is none yet
     $f = Join-Path $here $skills[$name].file; if (-not (Test-Path -LiteralPath $f)) { return 0.0 }
+    $n = Select-String -LiteralPath $f -Pattern '^n (\d+)' | Select-Object -First 1; if ($n -and [int]$n.Matches[0].Groups[1].Value -lt 51) { return 0.0 }   # from the first trainer, which marked its own homework
     $hit = Select-String -LiteralPath $f -Pattern '^arrived (\d+) of (\d+)' | Select-Object -Last 1
     if (-not $hit) { return 0.0 }; $of = [double]$hit.Matches[0].Groups[2].Value; if ($of -lt 1) { return 0.0 }
     return [double]$hit.Matches[0].Groups[1].Value / $of
