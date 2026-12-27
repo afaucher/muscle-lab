@@ -137,6 +137,17 @@ question = "can attack"
 script = ExtResource("6")
 what = "attack"
 
+[node name="Hurt and wary" type="Node" parent="What now"]
+script = ExtResource("4")
+
+[node name="If wants cover" type="Node" parent="What now/Hurt and wary"]
+script = ExtResource("5")
+question = "wants cover"
+
+[node name="Get behind cover" type="Node" parent="What now/Hurt and wary"]
+script = ExtResource("6")
+what = "get behind cover"
+
 [node name="Move" type="Node" parent="What now"]
 script = ExtResource("4")
 

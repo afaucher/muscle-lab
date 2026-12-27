@@ -43,6 +43,14 @@ func _line_up() -> void:   # side by side, then in rows of five
 	for i in n: var row := i / 5; var in_row := mini(5, n - row * 5); demons[i].position = Vector3((i % 5 - (in_row - 1) * 0.5) * 1.35, 0, -1.5 * row)
 	dist = maxf(dist, 3.1 + 0.75 * (mini(n, 5) - 1)) if n > 1 else 3.1
 
+const BLOCKS := [[Vector3(-1.75, 0.6, -1.5), Vector3(1.0, 1.2, 0.55)], [Vector3(1.85, 0.6, -1.9), Vector3(1.0, 1.2, 0.55)]]   # broken stone to hide behind: middle, size
+
+## Where a shot meets stone before it meets anything else, or null.
+func _stone(o: Vector3, d: Vector3, far: float) -> Variant:
+	var near = null
+	for b in BLOCKS: var p = AABB(b[0] - b[1] * 0.5, b[1]).intersects_segment(o, o + d * far); if p != null and (near == null or o.distance_to(p) < o.distance_to(near)): near = p
+	return near
+
 func _hall() -> void:
 	var env := Environment.new(); env.background_mode = Environment.BG_COLOR; env.background_color = Color(0.006, 0.007, 0.009); env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.ambient_light_color = Color(0.5, 0.6, 0.75); env.ambient_light_energy = 0.12
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX; env.tonemap_exposure = 1.15; env.ssao_enabled = true; env.ssao_radius = 0.35; env.ssao_intensity = 2.0; env.glow_enabled = true; env.glow_intensity = 0.35; env.glow_hdr_threshold = 1.4; env.fog_enabled = true; env.fog_light_color = Color(0.03, 0.035, 0.045); env.fog_density = 0.045
@@ -50,6 +58,7 @@ func _hall() -> void:
 	var we := WorldEnvironment.new(); we.environment = env; add_child(we)
 	var fl := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(40, 40); fl.mesh = pm; var fm := ShaderMaterial.new(); fm.shader = load("res://shaders/floor.gdshader"); fl.material_override = fm; add_child(fl)
 	var stone := StandardMaterial3D.new(); stone.albedo_color = Color(0.09, 0.085, 0.085); stone.roughness = 0.9
+	for b in BLOCKS: var m := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = b[1]; m.mesh = bm; m.material_override = stone; m.position = b[0]; add_child(m)
 	for i in 12:
 		var a := TAU * (i + 0.5) / 12.0; var c := MeshInstance3D.new(); var cm := CylinderMesh.new(); cm.top_radius = 0.38; cm.bottom_radius = 0.45; cm.height = 7.0; c.mesh = cm; c.material_override = stone; c.position = Vector3(sin(a) * 6.2, 3.5, cos(a) * 6.2); add_child(c)
 	for s in [[Vector3(-2.2, 3.6, 2.6), Color(1.0, 0.86, 0.68), 16.0, 28.0], [Vector3(2.4, 3.0, -2.6), Color(0.45, 0.65, 1.0), 13.0, 34.0], [Vector3(-2.6, 1.2, -2.0), Color(1.0, 0.32, 0.12), 5.0, 40.0], [Vector3(2.8, 1.6, 2.4), Color(0.7, 0.8, 1.0), 2.2, 40.0]]:
@@ -116,6 +125,8 @@ func aim(at: Vector2) -> void:
 
 func _aimed(o: Vector3, d: Vector3, kind: int, hard: bool) -> void:
 	var best := {}; for v in demons: var h := v.shoot(o, d); if not h.is_empty() and (best.is_empty() or h.distance < best.distance): best = h; demon = v
+	var stop = _stone(o, d, best.distance if not best.is_empty() else 30.0)
+	if stop != null: _burst({point = demon.to_local(stop), normal = -d}, d, true, 1.0); return
 	_hit(best, d, kind, hard)
 
 func _hit(h: Dictionary, d: Vector3, kind: int, hard: bool) -> void:
@@ -171,7 +182,7 @@ func _eye() -> Vector3: return Vector3(0, 1.55, 4.3)
 
 func _drive(d: DemonView, dt: float) -> void:
 	if not coming or dt <= 0.0 or d.body.status().time < 1.0: return
-	d.mind.target = _eye() - Vector3(0, 0.16, 0); d.mind.feet = Vector3(_eye().x, 0, _eye().z); d.mind.think()
+	d.mind.covers = BLOCKS.map(func(b): return Vector3(b[0].x, 0, b[0].z) + (Vector3(b[0].x, 0, b[0].z) - Vector3(_eye().x, 0, _eye().z)).normalized() * 0.75); d.mind.target = _eye() - Vector3(0, 0.16, 0); d.mind.feet = Vector3(_eye().x, 0, _eye().z); d.mind.think()
 
 func _hooks(d: DemonView) -> void:
 	d.fighter.struck.connect(func(a: String, v: float, _at: Vector3): _note("%s hit you at %.1f m/s" % [a.capitalize(), v]); sting = clampf(v / 5.0, 0.3, 1.0); shake = 2.0; _play("thump"))

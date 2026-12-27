@@ -2,7 +2,7 @@ class_name Check
 extends ConditionLeaf
 ## One yes-or-no question about the demon.
 
-@export_enum("dead", "falling", "down", "weapon arm useless", "can attack", "can move", "can aim", "at your feet", "can crawl", "can shoot lying", "gun on the floor") var question := "down"
+@export_enum("dead", "falling", "down", "weapon arm useless", "can attack", "can move", "can aim", "at your feet", "can crawl", "can shoot lying", "gun on the floor", "wants cover") var question := "down"
 
 func tick(actor: Node, board: Blackboard) -> int: return SUCCESS if _yes(actor, board) else FAILURE
 
@@ -26,5 +26,8 @@ func _yes(d: DemonView, board: Blackboard) -> bool:
 		"gun on the floor":
 			if f.weapon != "bare" or f.lost_kind != "gun" or not is_instance_valid(f.lost) or m.spare_hand() < 0: return false
 			return d.body.crawl_state().doing in ["crawling", "grabbing"] and m.to_floor(f.lost.global_position) < 1.8
+		"wants cover":
+			var c = m.nearest_cover(); if c == null or d.body.walking().lame or d.body.walking().limp != "" or board.get_value("strong_leg", 0.0) < 0.3 or d.body.status().time < m.hide_after: return false
+			return d.lost_flesh() > m.nature.hide and f.distance(c) < 3.5
 		"can move": return board.get_value("far", 0.0) > m.stand_off() + (0.05 if d.body.walking().phase != "stand" else 0.2) and board.get_value("strong_leg", 0.0) > m.nature.walk_on and not d.body.walking().lame and (d.body.walking().limp != "" or (minf(can.step_r, can.step_l) > 0.05 and board.get_value("weak_leg", 0.0) > m.nature.bad_leg))
 	return false

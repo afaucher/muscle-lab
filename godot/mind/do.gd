@@ -2,7 +2,7 @@ class_name Do
 extends ActionLeaf
 ## One thing to do. Each reports what really happened: a blow that misses or a walk that ends in a fall has FAILED, and the tree chooses again.
 
-@export_enum("stay down", "brace", "get up", "crawl", "grab at ankle", "lie and glare", "switch hands", "let go of weapon", "attack", "aim and fire", "walk up", "scream", "drop to the floor", "shoot from there", "pick it up") var what := "walk up"
+@export_enum("stay down", "brace", "get up", "crawl", "grab at ankle", "lie and glare", "switch hands", "let go of weapon", "attack", "aim and fire", "walk up", "scream", "drop to the floor", "shoot from there", "pick it up", "get behind cover") var what := "walk up"
 var began := 0.0; var landed := 0; var last_far := 99.0; var last_gain := 0.0; var lashed := false
 
 func before_run(actor: Node, board: Blackboard) -> void:
@@ -66,7 +66,7 @@ func tick(actor: Node, board: Blackboard) -> int:
 			if f.doing != "": return RUNNING
 			if landed > 0: return SUCCESS
 			if t - began > 0.4: return FAILURE                      # swung and missed
-			if d.settled < 0.2: f.halt(); began = t; return RUNNING     # stop walking first
+			if d.settled < 0.2 and d.body.walking().limp == "": f.halt(); began = t; return RUNNING     # stop walking first
 			var a := m.choose_attack(board.get_value("far")); if a.is_empty(): return FAILURE
 			f.start(a.name, a.side, m.aim_point(), m.nature.pace); began = t; return RUNNING
 		"aim and fire":
@@ -84,6 +84,14 @@ func tick(actor: Node, board: Blackboard) -> int:
 			f.go(m.target, near); return RUNNING
 		"drop to the floor":                                        # it can stand but not walk: go down and crawl
 			d.body.limp(true); return SUCCESS
+		"get behind cover":
+			if d.body.is_limp(): return FAILURE
+			var c: Vector3 = m.nearest_cover(); var far := f.distance(c)
+			if far > 0.4 and not lashed: f.go(c, 0.35); if t - began > 14.0: m.hide_after = t + 20.0; return FAILURE
+			if far > 0.4 and not lashed: return RUNNING
+			if not lashed: lashed = true; last_gain = t; f.halt()
+			if t - last_gain > 4.0: m.hide_after = t + 25.0; return SUCCESS   # breath back: out again
+			return RUNNING
 		"scream":
 			if t - began > 2.5: return SUCCESS
 			d.eyes.fear = 1.0; if t - began < 0.05: m.screamed.emit()

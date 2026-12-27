@@ -61,6 +61,28 @@ Attacks are data: `godot/data/attacks.json` lists each one as arm poses with tim
 
 Credits and licences for everything borrowed: [`THIRD_PARTY.md`](THIRD_PARTY.md).
 
+## How a demon decides
+
+`godot/mind/mind.tscn` is a [Beehave](https://github.com/bitbrain/beehave) tree: open it in the Godot editor to rearrange it. The first branch that fits wins.
+
+| Branch | What it does |
+|---|---|
+| Dead | Stays down |
+| Falling | Throws an arm out |
+| On the ground | Grabs your ankle, shoots from there, fetches a dropped gun, crawls at you |
+| Weapon arm useless | Switches hands, or lets go |
+| Shoot / Attack | Whatever this body can still do from here, weighted by its nature |
+| Hurt and wary | Gets behind a block of stone for a few seconds |
+| Move | Walks or limps |
+| Go down and crawl | When it can stand but not walk |
+| Scream | Nothing else left |
+
+- `sense.gd` asks the body what it can still do. The tree never looks at single muscles.
+- `check.gd` holds the questions, `do.gd` the actions. An action reports what really happened: a blow that misses or a walk that ends in a fall has failed, and the tree chooses again.
+- Natures (reckless, steady, cautious) are a few numbers at the top of `scripts/mind.gd`.
+- Attacks are data in `godot/data/attacks.json`. Limps are in `godot/data/gaits/`; the game also picks up better ones that `train.cmd` leaves in `gaits/`.
+- Getting up again is in the tree but always fails: the body can't do it yet.
+
 ## Prior art
 
 | Project | Use | Licence |
