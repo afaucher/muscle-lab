@@ -29,6 +29,8 @@ foreach ($dll in "MSVCP140.dll", "MSVCP140_ATOMIC_WAIT.dll", "VCRUNTIME140_1.dll
     if (-not (Test-Path -LiteralPath (Join-Path $env:SystemRoot "System32\$dll"))) { throw "Windows is missing $dll, which the physics needs. Install the Microsoft Visual C++ Redistributable (x64) and run this again." }
 }
 if ($Editor) { Start-Process -FilePath $engine -ArgumentList @("--path", "`"$here`"", "--editor"); return }
+# an update that arrived while the game was open waits beside the file it replaces
+Get-ChildItem -LiteralPath (Join-Path $here "bin") -Filter "*.new" -File | ForEach-Object { Move-Item -Force -LiteralPath $_.FullName -Destination ($_.FullName -replace "\.new$", "") }
 $list = Join-Path $here ".godot\extension_list.cfg"
 $newest = (Get-ChildItem -Recurse -File -LiteralPath (Join-Path $here "scripts"), (Join-Path $here "mind"), (Join-Path $here "addons"), (Join-Path $here "bin") | Sort-Object LastWriteTime | Select-Object -Last 1).LastWriteTime
 if (-not (Test-Path -LiteralPath $list) -or (Get-Item -LiteralPath $list).LastWriteTime -lt $newest) {
