@@ -1,0 +1,121 @@
+[gd_scene load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://addons/beehave/nodes/beehave_tree.gd" id="1"]
+[ext_resource type="Script" path="res://addons/beehave/nodes/composites/selector_reactive.gd" id="2"]
+[ext_resource type="Script" path="res://mind/sense.gd" id="3"]
+[ext_resource type="Script" path="res://addons/beehave/nodes/composites/sequence_reactive.gd" id="4"]
+[ext_resource type="Script" path="res://mind/check.gd" id="5"]
+[ext_resource type="Script" path="res://mind/do.gd" id="6"]
+[ext_resource type="Script" path="res://addons/beehave/nodes/composites/selector.gd" id="7"]
+
+[node name="Mind" type="Node"]
+script = ExtResource("1")
+
+[node name="What now" type="Node" parent="."]
+script = ExtResource("2")
+
+[node name="Sense the body" type="Node" parent="What now"]
+script = ExtResource("3")
+
+[node name="Dead" type="Node" parent="What now"]
+script = ExtResource("4")
+
+[node name="If dead" type="Node" parent="What now/Dead"]
+script = ExtResource("5")
+question = "dead"
+
+[node name="Stay down" type="Node" parent="What now/Dead"]
+script = ExtResource("6")
+what = "stay down"
+
+[node name="Falling" type="Node" parent="What now"]
+script = ExtResource("4")
+
+[node name="If falling" type="Node" parent="What now/Falling"]
+script = ExtResource("5")
+question = "falling"
+
+[node name="Brace" type="Node" parent="What now/Falling"]
+script = ExtResource("6")
+what = "brace"
+
+[node name="On the ground" type="Node" parent="What now"]
+script = ExtResource("4")
+
+[node name="If down" type="Node" parent="What now/On the ground"]
+script = ExtResource("5")
+question = "down"
+
+[node name="Try in turn" type="Node" parent="What now/On the ground"]
+script = ExtResource("7")
+
+[node name="Get up" type="Node" parent="What now/On the ground/Try in turn"]
+script = ExtResource("6")
+what = "get up"
+
+[node name="Crawl" type="Node" parent="What now/On the ground/Try in turn"]
+script = ExtResource("6")
+what = "crawl"
+
+[node name="Grab at ankle" type="Node" parent="What now/On the ground/Try in turn"]
+script = ExtResource("6")
+what = "grab at ankle"
+
+[node name="Lie and glare" type="Node" parent="What now/On the ground/Try in turn"]
+script = ExtResource("6")
+what = "lie and glare"
+
+[node name="Weapon arm useless" type="Node" parent="What now"]
+script = ExtResource("4")
+
+[node name="If weapon arm useless" type="Node" parent="What now/Weapon arm useless"]
+script = ExtResource("5")
+question = "weapon arm useless"
+
+[node name="Try in turn" type="Node" parent="What now/Weapon arm useless"]
+script = ExtResource("7")
+
+[node name="Switch hands" type="Node" parent="What now/Weapon arm useless/Try in turn"]
+script = ExtResource("6")
+what = "switch hands"
+
+[node name="Let go of weapon" type="Node" parent="What now/Weapon arm useless/Try in turn"]
+script = ExtResource("6")
+what = "let go of weapon"
+
+[node name="Shoot" type="Node" parent="What now"]
+script = ExtResource("4")
+
+[node name="If can aim" type="Node" parent="What now/Shoot"]
+script = ExtResource("5")
+question = "can aim"
+
+[node name="Aim and fire" type="Node" parent="What now/Shoot"]
+script = ExtResource("6")
+what = "aim and fire"
+
+[node name="Attack" type="Node" parent="What now"]
+script = ExtResource("4")
+
+[node name="If can attack" type="Node" parent="What now/Attack"]
+script = ExtResource("5")
+question = "can attack"
+
+[node name="Attack" type="Node" parent="What now/Attack"]
+script = ExtResource("6")
+what = "attack"
+
+[node name="Move" type="Node" parent="What now"]
+script = ExtResource("4")
+
+[node name="If can move" type="Node" parent="What now/Move"]
+script = ExtResource("5")
+question = "can move"
+
+[node name="Walk up" type="Node" parent="What now/Move"]
+script = ExtResource("6")
+what = "walk up"
+
+[node name="Scream" type="Node" parent="What now"]
+script = ExtResource("6")
+what = "scream"

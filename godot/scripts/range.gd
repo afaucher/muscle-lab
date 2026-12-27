@@ -157,7 +157,7 @@ func _process(dt: float) -> void:
 	for d in demons: d.launch(_pose)
 	sting = maxf(0.0, sting - dt * 1.8); ui.sting.color.a = sting * 0.45; _count(dt); _show()
 
-## A stand-in for the behaviour tree: walk up to the camera and hit it with whatever the body can still manage.
+## W: let their minds loose on you. Each has a Beehave tree (mind/mind.tscn) and a nature.
 var coming := false; var carry := "bare"; var sting := 0.0; var walk_cam := false; var aim_for := {}
 func _come(on: bool) -> void:
 	coming = on; walk_cam = on
@@ -167,24 +167,8 @@ func _come(on: bool) -> void:
 func _eye() -> Vector3: return Vector3(0, 1.55, 4.3)
 
 func _drive(d: DemonView, dt: float) -> void:
-	if d.body.is_limp() and d.fighter.weapon != "bare": d.fighter.let_go()
-	if not coming or d.body.is_limp() or dt <= 0.0 or d.body.status().time < 1.0: return
-	var f := d.fighter; var you := _eye() - Vector3(0, 0.16, 0); var far := f.distance(you)
-	if f.weapon == "gun":
-		var off := f.aim(you, f.can_do().reach_r > 0.3 and f.can_do().reach_l > 0.3); aim_for[d] = aim_for.get(d, 0.0) + dt
-		if aim_for[d] > 1.6 and (off < 3.0 or aim_for[d] > 3.2): f.shoot(); aim_for[d] = 0.7
-		return
-	if f.doing != "": return
-	d.settled = d.settled + dt if d.body.walking().phase == "stand" else 0.0
-	var list := ["club"] if f.weapon == "club" else ["swipe", "overhead", "jab", "backhand", "swipe"]; list.shuffle()
-	for a in list:
-		for z in ([0, 1] if randf() < 0.5 else [1, 0]):
-			if f.able(a, z) and far < f.reach(a) + 0.12:
-					f.halt()
-					if d.settled > 0.25: f.start(a, z, you - (you - d.to_global(d.body.position() + Vector3(0, you.y, 0))).normalized() * 0.12)
-					return
-	var near := 1.1 if f.weapon == "club" else 0.58
-	if far > near + 0.04: f.go(you, near)
+	if not coming or dt <= 0.0 or d.body.status().time < 1.0: return
+	d.mind.target = _eye() - Vector3(0, 0.16, 0); d.mind.think()
 
 func _hooks(d: DemonView) -> void:
 	d.fighter.struck.connect(func(a: String, v: float, _at: Vector3): _note("%s hit you at %.1f m/s" % [a.capitalize(), v]); sting = clampf(v / 5.0, 0.3, 1.0); shake = 2.0; _play("thump"))
@@ -216,7 +200,7 @@ func _show() -> void:
 		var seized: bool = sz[i] > 0.0; if hp[i] < 1.0 or seized: L.append([hp[i] - demon.parts[i].vol * 1e-5, demon.title(i) + ("  seized" if seized and hp[i] >= 1.0 else ("  gone" if hp[i] <= 0.0 else "  %d%%" % roundi(hp[i] * 100.0)))])
 	L.sort_custom(func(a, b): return a[0] < b[0]); ui.hurt.text = "\n".join(L.slice(0, 14).map(func(a): return a[1])) + ("\nand %d more" % (L.size() - 14) if L.size() > 14 else "")
 	ui.can.show_for(demon.body.abilities(), st.standing); ui.say.text = "Standing" if st.standing else "Down"; if st.standing and st.sway > 0.05: ui.say.text = "Losing its balance"
-	ui.sub.text = ("Average muscle effort %.0f%%" % (st.effort * 100.0) if st.standing else "Fell %.1f seconds in. Press R to stand it up again, or T to fire the same shots." % st.fell_at) + ("\n" + log_lines[0] if log_lines.size() else "") + "\nPhysics %.1f ms per 10 ms each, %d frames per second, %d demon%s" % [st.ms_per_tick, Engine.get_frames_per_second(), demons.size(), "" if demons.size() == 1 else "s"] + ("   Slow motion" if scale_t < 1.0 else "") + ("   Frozen" if frozen else "") + ("   Peeled to layer %d" % layer if layer > 1 else "")
+	ui.sub.text = ("Average muscle effort %.0f%%" % (st.effort * 100.0) if st.standing else "Fell %.1f seconds in. Press R to stand it up again, or T to fire the same shots." % st.fell_at) + ("\n" + log_lines[0] if log_lines.size() else "") + ("\nIts nature is %s. Doing: %s" % [demon.mind.nature_name, demon.mind.now] if coming and demon.mind.now != "" else "") + "\nPhysics %.1f ms per 10 ms each, %d frames per second, %d demon%s" % [st.ms_per_tick, Engine.get_frames_per_second(), demons.size(), "" if demons.size() == 1 else "s"] + ("   Slow motion" if scale_t < 1.0 else "") + ("   Frozen" if frozen else "") + ("   Peeled to layer %d" % layer if layer > 1 else "")
 	if count_log.size() or counting >= 0.0: ui.sub.text += "\nCounting how many demons this PC can run\n" + "\n".join(count_log.slice(-6)) if counting >= 0.0 else "\n" + "\n".join(count_log.slice(-4))
 	ui.tools.text = "   ".join(range(TOOLS.size()).map(func(i): return ("[ %d %s ]" if i == tool else "  %d %s  ") % [i + 1, TOOLS[i].n])) + "      " + TOOLS[tool].d
 
@@ -301,10 +285,16 @@ func _test(a: PackedStringArray) -> void:
 					print("%-30s arms %2d: %d of 8 arrive, %.1f s" % [g, up, ok, total / maxi(1, ok)])
 		"run":   # a complete approach, filmed at 25 frames a second
 			carry = a[3] if a.size() > 3 else "bare"; demon.fighter.hold(carry); _come(true); seed(4); var n := 0; var secs := float(a[4]) if a.size() > 4 else 11.0
+			var hurt: String = a[5] if a.size() > 5 else ""; var said := ""
 			while demon.body.status().time < secs:
+				if hurt != "" and demon.body.status().time > 2.0:
+					demon.body.sync(); var rx := RegEx.create_from_string(hurt); hurt = ""
+					for i in demon.parts.size(): if rx.search(demon.title(i)): for q in 5: demon.body.wound(i, demon.centre(i), 0.0, HOLE)
+					pass
+				if demon.mind.now != said: said = demon.mind.now; print("%.1f s   -> %s" % [demon.body.status().time, said])
 				for i in 4: demon.body.sync(); demon.fighter.watch(); _drive(demon, 0.01); _between(); _pose(demon, demon.body.status().time); demon.body.advance(1)
 				demon.body.sync(); demon.refresh(1.0); demon.eyes.look = cam.global_position; demon.eyes.alive = not demon.body.is_limp(); demon.eyes.step(0.04); sting = maxf(0.0, sting - 0.07); shake = maxf(0.0, shake - 0.3); ui.sting.color.a = sting * 0.45; _aim_cam(); _show()
-				if n % 25 == 0: print("%.1f s  %.2f m away  %s  steps %d  %s" % [demon.body.status().time, demon.fighter.distance(_eye()), demon.body.walking().phase, demon.body.walking().steps, log_lines[0] if log_lines.size() else ""])
+				if n % 50 == 0: print("%.1f s  %.2f m away  %s  steps %d  %s" % [demon.body.status().time, demon.fighter.distance(_eye()), demon.body.walking().phase, demon.body.walking().steps, log_lines[0] if log_lines.size() else ""], "  [", demon.mind.now, "]  right arm reach %.2f grip %.2f swing %.2f, left %.2f %.2f %.2f, legs %.2f %.2f" % ["reach_r", "grip_r", "swing_r", "reach_l", "grip_l", "swing_l", "leg_r", "leg_l"].map(func(k): return demon.body.abilities()[k]))
 				if out != "-": await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_jpg(out + "/f%04d.jpg" % n, 0.9)
 				n += 1
 		"weapons":

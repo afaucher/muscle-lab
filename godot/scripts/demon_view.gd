@@ -12,6 +12,8 @@ var head := Node3D.new()
 var head_bone := -1
 var eyes: DemonEyes
 var fighter: Fighter
+var mind: Mind
+var dead := false
 var state: ImageTexture
 var chips := []
 var layer := 1
@@ -46,7 +48,7 @@ func setup() -> bool:
 	for i in bl.size(): skel.add_bone(bl[i].n); if bl[i].n == "head": head_bone = i
 	state = ImageTexture.create_from_image(Image.create_from_data(parts.size(), 2, false, Image.FORMAT_RGBAF, body.state_bytes(false))); var mm := ShaderMaterial.new(); mm.shader = shared.merged; mm.set_shader_parameter("state", state); var bm := ShaderMaterial.new(); bm.shader = shared.bone
 	for q in [[outer, shared.outer, mm], [inner, shared.inner, mm], [bone, shared.bones, bm]]: q[0].mesh = q[1]; q[0].material_override = q[2]; _hang(q[0])
-	inner.visible = false; inner.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _eyes(); fighter = Fighter.new(self); add_child(fighter); refresh(1.0); ready_ok = true; return true
+	inner.visible = false; inner.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _eyes(); fighter = Fighter.new(self); add_child(fighter); mind = Mind.new(self, Mind.NATURES.keys()[randi() % 3]); add_child(mind); refresh(1.0); ready_ok = true; return true
 
 func _hang(o: MeshInstance3D) -> void: o.skin = shared.skin; skel.add_child(o); o.skeleton = o.get_path_to(skel); o.custom_aabb = AABB(Vector3(-12, -0.3, -12), Vector3(24, 2.8, 24))
 
@@ -88,13 +90,24 @@ func launch(pose: Callable) -> void: if due > 0: pose.call(self, body.status().t
 
 func shoot(from: Vector3, dir: Vector3) -> Dictionary: return body.raycast(to_local(from), (global_basis.inverse() * dir).normalized())
 
-func tear(hit: Dictionary, radius: float) -> float:
-	var i: int = hit.part; _open(i); wounded[i] = true; return body.wound(i, hit.rest, hit.s, radius)
+## Share of its muscle, by volume, that is torn through.
+func lost_flesh() -> float:
+	var hp := body.health(); var all := 0.0; var gone := 0.0
+	for i in parts.size(): if parts[i].k == "muscle": all += parts[i].vol; gone += parts[i].vol * (1.0 - hp[i])
+	return gone / maxf(all, 1.0)
 
-func cramp(i: int) -> void: body.seize(i, true); wounded[i] = true
+## Reflex, not a decision: a hit on the arm that is busy spoils what it was doing. The tree hears about it as a failed action.
+func flinch(i: int) -> void:
+	var c := centre(i); if absf(c.x) < 0.17 or body.is_limp() or fighter.doing == "": return
+	if parts[i].side == ("right" if fighter.side == 0 else "left"): fighter.spoil()
+
+func tear(hit: Dictionary, radius: float) -> float:
+	var i: int = hit.part; _open(i); wounded[i] = true; flinch(i); return body.wound(i, hit.rest, hit.s, radius)
+
+func cramp(i: int) -> void: flinch(i); body.seize(i, true); wounded[i] = true
 
 func restore() -> void:
-	fighter.hold("bare"); fighter.doing = ""; body.reset(); acc = 0.0; wounded.clear(); chips.clear(); chip(Vector3.ZERO, 0.0); chips.clear(); inner.visible = layer > 1
+	dead = false; mind.forget(); fighter.hold("bare"); fighter.doing = ""; body.reset(); acc = 0.0; wounded.clear(); chips.clear(); chip(Vector3.ZERO, 0.0); chips.clear(); inner.visible = layer > 1
 	for i in own: body.set_instance(i, RID()); own[i].queue_free()
 	own.clear()
 

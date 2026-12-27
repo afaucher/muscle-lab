@@ -8,5 +8,6 @@
 | Physics engine | `godot/bin/mujoco.dll` | **MuJoCo** 4.2.0, Apache 2.0, unmodified. Notices in `godot/bin/licences/`. |
 | Godot bindings | inside `godot/bin/demon.windows.dll` | **godot-cpp**, MIT. |
 | Linear algebra | inside `godot/bin/demon.windows.dll` | **Eigen**, MPL 2.0, unmodified: https://eigen.tuxfamily.org |
+| Behaviour tree | `godot/addons/beehave/` | **Beehave** 2.9.3 by bitbrain and contributors, MIT (licence in that folder). Two lines changed so it stays quiet when no debugger is attached: https://github.com/bitbrain/beehave |
 
 Published muscle strengths compared in `strengths.csv` come from Saul et al. 2015, Rajagopal et al. 2016, Ward et al. 2009 and Murray et al. 2000.

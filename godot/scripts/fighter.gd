@@ -12,13 +12,14 @@ static var attacks := {}
 
 var demon: DemonView
 var weapon := "bare"
+var side := 0           # the arm it is using
 var doing := ""          # the attack in progress
-var _told := false; var _prop: Node3D; var _aim_time := 0.0; var _steady := 0.0
+var _told := false; var _prop: Node3D; var _from: Transform3D; var _pass := 0.0; var _aim_time := 0.0; var _steady := 0.0
 
 func _init(d: DemonView) -> void:
 	demon = d; if attacks.is_empty(): attacks = JSON.parse_string(FileAccess.get_file_as_string("res://data/attacks.json"))
 
-func can_do() -> Dictionary: return demon.body.abilities()
+func can_do() -> Dictionary: return demon.mind.can if demon.mind and demon.mind.can.size() else demon.body.abilities()
 
 ## Is this attack possible now, with what the body has left? side 0 = right, 1 = left.
 func able(attack: String, side: int) -> bool:
@@ -29,16 +30,19 @@ func able(attack: String, side: int) -> bool:
 
 func reach(attack: String) -> float: return attacks[attack].range
 
-func start(attack: String, side: int, at: Vector3, pace := 1.0) -> bool:
+func start(attack: String, which: int, at: Vector3, pace := 1.0) -> bool:
 	if demon.body.is_limp() or doing != "": return false
-	doing = attack; _told = false; demon.eyes.attack(); demon.body.strike(attacks[attack], side, demon.to_local(at), pace); return true
+	side = which; doing = attack; _told = false; demon.eyes.attack(); demon.body.strike(attacks[attack], which, demon.to_local(at), pace); return true
+
+## Knocked out of an attack.
+func spoil() -> void: if doing != "": var d := doing; doing = ""; demon.body.rest_arms(); if not _told: missed.emit(d, 9.0)
 
 func go(at: Vector3, stop_within := 0.6, speed := 0.0) -> void: var p := demon.to_local(at); p.y = 0.0; demon.body.walk_to(p, speed, stop_within)
 func halt() -> void: demon.body.halt()
 func distance(at: Vector3) -> float: var p := demon.to_local(at) - demon.body.position(); p.y = 0.0; return p.length()
 
 func hold(what: String, side := 0) -> void:
-	if _prop: _prop.queue_free(); _prop = null
+	_from = Transform3D(); _pass = 0.0; if _prop: _from = _prop.transform; _pass = 1.0 if weapon == what else 0.0; _prop.queue_free(); _prop = null
 	demon.body.drop_weapon(); weapon = what
 	if what != "bare": demon.body.hold_weapon(WEAPONS.find(what), side); _prop = _make(what); demon.add_child(_prop)
 
@@ -55,7 +59,9 @@ func lower() -> void: demon.body.rest_arms()
 
 ## Once a frame, after the physics has been collected.
 func watch() -> void:
-	if _prop: var side: int = demon.body.arm_state().weapon_side; _prop.transform = demon.body.hand_pose(side)
+	if _prop:
+		var w: int = demon.body.arm_state().weapon_side; _pass = maxf(0.0, _pass - 0.05); _prop.transform = demon.body.hand_pose(w).interpolate_with(_from, smoothstep(0.0, 1.0, _pass))
+		if can_do()["grip" + ("_r" if w == 0 else "_l")] < 0.12: let_go()   # the hand simply can't hold it
 	if doing == "": return
 	var s := demon.body.arm_state()
 	if s.hit and not _told: _told = true; struck.emit(doing, s.hit_speed, demon.to_global(s.hit_at))

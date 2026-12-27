@@ -1,0 +1,64 @@
+class_name Do
+extends ActionLeaf
+## One thing to do. Each reports what really happened: a blow that misses or a walk that ends in a fall has FAILED, and the tree chooses again.
+
+@export_enum("stay down", "brace", "get up", "crawl", "grab at ankle", "lie and glare", "switch hands", "let go of weapon", "attack", "aim and fire", "walk up", "scream") var what := "walk up"
+var began := 0.0; var landed := 0; var last_far := 99.0; var last_gain := 0.0; var shots := 0
+
+func before_run(actor: Node, board: Blackboard) -> void:
+	var d: DemonView = actor; began = d.body.status().time; landed = 0; last_far = board.get_value("far", 99.0); last_gain = began; d.mind.now = what
+	if what == "attack" and not d.fighter.struck.is_connected(_hit): d.fighter.struck.connect(_hit)
+func after_run(actor: Node, _b: Blackboard) -> void:
+	if what == "walk up" and not actor.body.is_limp(): actor.fighter.halt()
+	if what == "aim and fire" and not actor.body.is_limp(): actor.fighter.lower()
+func interrupt(actor: Node, board: Blackboard) -> void: after_run(actor, board); super(actor, board)
+func _hit(_a: String, _v: float, _at: Vector3) -> void: landed += 1
+
+func tick(actor: Node, board: Blackboard) -> int:
+	var d: DemonView = actor; var f := d.fighter; var m := d.mind; var t: float = d.body.status().time
+	match what:
+		"stay down":
+			if not d.body.is_limp(): d.body.limp(true)
+			return RUNNING
+		"brace": m.brace(); return RUNNING if d.body.status().falling else SUCCESS
+		"get up": return FAILURE                                 # the body can't do this yet
+		"crawl":
+			if not d.body.has_method("crawl_to"): return FAILURE   # nor this
+			d.body.call("crawl_to", d.to_local(m.target)); return RUNNING
+		"grab at ankle": return FAILURE
+		"lie and glare":
+			if f.weapon != "bare": f.let_go()
+			return RUNNING
+		"switch hands":
+			var other: int = 1 - d.body.arm_state().weapon_side; var z := "_r" if other == 0 else "_l"; var can: Dictionary = board.get_value("can")
+			if can["reach" + z] < 0.35 or can["grip" + z] < 0.3: return FAILURE
+			if f.doing != "": return RUNNING
+			if t - began < 0.35: return RUNNING                     # a moment to notice, and bring the hands together
+			f.hold(f.weapon, other); return SUCCESS
+		"let go of weapon": f.let_go(); return SUCCESS
+		"attack":
+			if d.body.is_limp(): return FAILURE
+			if f.doing != "": return RUNNING
+			if landed > 0: return SUCCESS
+			if t - began > 0.4: return FAILURE                      # swung and missed
+			if d.settled < 0.2: f.halt(); began = t; return RUNNING     # stop walking first
+			var a := m.choose_attack(board.get_value("far")); if a.is_empty(): return FAILURE
+			f.start(a.name, a.side, m.aim_point(), m.nature.pace); began = t; return RUNNING
+		"aim and fire":
+			if d.body.is_limp(): return FAILURE
+			var can: Dictionary = board.get_value("can"); var off := f.aim(m.target, can.reach_r > 0.3 and can.reach_l > 0.3); var held := t - began
+			if held > 1.4 and off < m.nature.care: f.shoot(); began = t - 0.5; return RUNNING
+			if held > 3.0: f.shoot(); began = t - 0.5              # tired of waiting for a steady aim
+			return RUNNING
+		"walk up":
+			if d.body.is_limp(): return FAILURE
+			var far: float = board.get_value("far"); var near := m.stand_off()
+			if far < near + 0.05: return SUCCESS
+			if far < last_far - 0.1: last_far = far; last_gain = t
+			if t - last_gain > 4.0: return FAILURE                  # getting nowhere
+			f.go(m.target, near); return RUNNING
+		"scream":
+			if t - began > 2.5: return SUCCESS
+			d.eyes.fear = 1.0; if t - began < 0.05: m.screamed.emit()
+			return RUNNING
+	return FAILURE

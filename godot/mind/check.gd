@@ -1,0 +1,21 @@
+class_name Check
+extends ConditionLeaf
+## One yes-or-no question about the demon.
+
+@export_enum("dead", "falling", "down", "weapon arm useless", "can attack", "can move", "can aim") var question := "down"
+
+func tick(actor: Node, board: Blackboard) -> int: return SUCCESS if _yes(actor, board) else FAILURE
+
+func _yes(d: DemonView, board: Blackboard) -> bool:
+	var can: Dictionary = board.get_value("can", {}); var f := d.fighter; var m := d.mind
+	match question:
+		"dead": return d.dead
+		"falling": return not d.body.is_limp() and d.body.status().falling
+		"down": return d.body.is_limp()
+		"weapon arm useless":
+			if f.weapon == "bare": return false
+			var z := "_r" if d.body.arm_state().weapon_side == 0 else "_l"; return can["reach" + z] < 0.25 or can["grip" + z] < 0.3 or (f.weapon == "club" and not f.able("club", d.body.arm_state().weapon_side))
+		"can attack": return f.doing != "" or (f.weapon != "gun" and m.choose_attack(board.get_value("far", 99.0)).size() > 0)
+		"can aim": return f.weapon == "gun" and board.get_value("far", 99.0) < 14.0
+		"can move": return board.get_value("far", 0.0) > m.stand_off() + (0.05 if d.body.walking().phase != "stand" else 0.2) and board.get_value("strong_leg", 0.0) > m.nature.walk_on and minf(can.step_r, can.step_l) > 0.05 and board.get_value("weak_leg", 0.0) > m.nature.bad_leg
+	return false

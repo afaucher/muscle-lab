@@ -1,0 +1,41 @@
+class_name Mind
+extends Node
+## One demon's behaviour: a Beehave tree (mind/mind.tscn) plus its nature. The tree never looks at muscles, only at what the body can still do.
+
+signal screamed
+
+## How it is, as numbers. walk_on: strength its better leg needs before it will walk. bad_leg: how weak the other leg may be. care: how steady (degrees) before it fires.
+const NATURES := {
+	reckless = {walk_on = 0.3, bad_leg = 0.02, care = 6.0, pace = 1.12, likes = {overhead = 2.0, swipe = 1.5, club = 2.0}},
+	steady = {walk_on = 0.4, bad_leg = 0.15, care = 3.0, pace = 1.0, likes = {swipe = 1.4, jab = 1.2}},
+	cautious = {walk_on = 0.55, bad_leg = 0.35, care = 1.8, pace = 0.95, likes = {jab = 2.0, backhand = 1.3}}}
+
+var demon: DemonView; var target := Vector3.ZERO; var nature: Dictionary = NATURES.steady; var nature_name := "steady"
+var tree: BeehaveTree; var now := ""; var can := {};   # what it believes it can do
+var trail := []; var _pick := {}; var _until := 0.0
+
+func _init(d: DemonView, kind := "steady") -> void:
+	demon = d; nature_name = kind; nature = NATURES[kind]; tree = load("res://mind/mind.tscn").instantiate(); tree.process_thread = BeehaveTree.ProcessThread.MANUAL; tree.actor = d; add_child(tree)
+
+func think() -> void:   # only while the body's physics is idle
+	if demon.body.walking().phase == "stand": demon.settled += 0.016
+	else: demon.settled = 0.0
+	var was := now; tree.tick(); if now != was: trail.push_front(now); if trail.size() > 6: trail.pop_back()
+
+func aim_point() -> Vector3: var from := demon.to_global(demon.body.position()); from.y = target.y; return target - (target - from).normalized() * 0.12
+func stand_off() -> float: return 0.93 if demon.fighter.weapon == "club" else 0.58
+
+## The best blow this body can still manage from here: what it is able to do, weighted by its nature. Kept for a moment so it doesn't flicker.
+func choose_attack(far: float) -> Dictionary:
+	var t: float = demon.body.status().time; if t < _until and _pick.size(): return _pick
+	var best := {}; var top := 0.0
+	for a in Fighter.attacks:
+		if a == "grab" or a == "brace" or far > demon.fighter.reach(a) + 0.1: continue
+		if demon.fighter.weapon == "club" and a != "club": continue
+		for side in 2:
+			if not demon.fighter.able(a, side): continue
+			var z := "_r" if side == 0 else "_l"; var s: float = nature.likes.get(a, 1.0) * (0.3 + 0.7 * minf(can["swing" + z], can["reach" + z])) * randf_range(0.5, 1.0); if s > top: top = s; best = {name = a, side = side}
+	_pick = best; _until = t + 0.6; return best
+
+func brace() -> void: if demon.fighter.doing == "" and demon.fighter.weapon == "bare": var side := 0 if demon.body.abilities().reach_r >= demon.body.abilities().reach_l else 1; demon.body.strike(Fighter.attacks.brace, side, Vector3.ZERO, 1.0)
+func forget() -> void: now = ""; trail.clear(); _pick = {}; can = {}; tree.blackboard.erase_value("can"); tree.interrupt()
