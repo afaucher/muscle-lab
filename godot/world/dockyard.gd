@@ -32,6 +32,7 @@ const DRUMS := [[], [Vector3(-0.2, 0, -8.0), Vector3(-0.75, 0, -8.35), Vector3(5
 const BARRIERS := [[], [[Vector3(3.0, 0, -11.9), 1.2], [Vector3(-2.6, 0, -11.4), 0.1]], [[Vector3(-1.4, 0, -3.3), 0.08], [Vector3(4.6, 0, -10.4), 0.2]], [[Vector3(-1.6, 0, -4.9), -0.12], [Vector3(1.0, 0, -9.6), 0.1]]]
 
 var env: Environment
+var shared_world := false      # the game keeps all four halls and shows one: then the air belongs to it
 var more := []      # the passages that hang on this hall, for bullets
 var solids: Array[Dictionary] = []
 var _tubes := []   # {light, base, group}
@@ -182,7 +183,7 @@ func _environment() -> void:
 	env.fog_enabled = true; env.fog_light_color = TINT[variant][2]; env.fog_mode = Environment.FOG_MODE_DEPTH; env.fog_depth_begin = 5.0; env.fog_depth_end = 40.0; env.fog_depth_curve = 1.4; env.fog_density = 0.85
 	env.volumetric_fog_density = 0.010; env.volumetric_fog_albedo = Color(0.75, 0.85, 0.9); env.volumetric_fog_length = 26.0; env.volumetric_fog_anisotropy = 0.35; env.volumetric_fog_ambient_inject = 0.3
 	env.ssr_max_steps = 48; env.ssr_fade_in = 0.1; env.ssr_fade_out = 2.0; env.ssr_depth_tolerance = 0.25
-	var we := WorldEnvironment.new(); we.environment = env; add_child(we)
+	if not shared_world: var we := WorldEnvironment.new(); we.environment = env; add_child(we)
 	_probe = ReflectionProbe.new(); _probe.position = Vector3(0, 2.1, -6.8); _probe.size = Vector3(14.4, 4.3, 30.4); _probe.origin_offset = Vector3(0, -0.4, 6.4); _probe.box_projection = true; _probe.interior = true; _probe.ambient_mode = ReflectionProbe.AMBIENT_DISABLED; _probe.cull_mask = 10; _probe.reflection_mask = 0xFFFFF & ~8; _probe.update_mode = ReflectionProbe.UPDATE_ONCE; _probe.max_distance = 40.0; add_child(_probe)
 
 func _spot(at: Vector3, to: Vector3, col: Color, energy: float, angle: float, reach: float, shadow := false, fall := 1.0) -> SpotLight3D:

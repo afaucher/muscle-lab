@@ -26,12 +26,13 @@ var ground: StaticBody3D
 func _go_to(n: int) -> void: _hang(n); _fill(); way_in.slam(); way_out.slam()
 
 ## The passages: one behind you, one ahead. They change places when you have gone through.
-var way_in: Passage; var way_out: Passage
+var air: WorldEnvironment; var way_in: Passage; var way_out: Passage
 const AT_ENTRY := Transform3D(Basis.IDENTITY, Vector3(0, 0, 8.4 + Passage.LONG)); static var AT_EXIT := Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(Dockyard.EXIT.x + 0.4, 0, Dockyard.EXIT.z))
 func _hang(n: int) -> void:
-	hall = n % 4; if dock and dock.get_parent(): remove_child(dock)
-	if halls[hall] == null: halls[hall] = Dockyard.new(); halls[hall].variant = hall
-	dock = halls[hall]; add_child(dock); dock.env.fog_light_color = Dockyard.TINT[hall][2]
+	hall = n % 4; if dock: dock.visible = false; dock.process_mode = Node.PROCESS_MODE_DISABLED
+	if air == null: air = WorldEnvironment.new(); add_child(air)
+	if halls[hall] == null: halls[hall] = Dockyard.new(); halls[hall].variant = hall; halls[hall].shared_world = true; add_child(halls[hall])
+	dock = halls[hall]; dock.visible = true; dock.process_mode = Node.PROCESS_MODE_INHERIT; air.environment = dock.env; dock.env.fog_light_color = Dockyard.TINT[hall][2]
 	if way_in == null: way_in = Passage.new(); add_child(way_in); way_out = Passage.new(); add_child(way_out)
 	way_in.place(AT_ENTRY); way_out.place(AT_EXIT); _hard()
 func _hard() -> void: dock.more = way_in.hard() + way_out.hard()
@@ -115,7 +116,7 @@ func _ready() -> void:
 ## Everything that would otherwise be made at the worst moment is made now, behind a black screen: the bodies, the shaders for torn and missing parts, every kind of spark and mark, every sound.
 var warming := false
 func _warm_up() -> void:
-	warming = true; dark.color.a = 1.0; fade = 1.0; set_process(false); fx.load_sounds(); DemonView.ready_cuts(); _say("Loading"); await get_tree().process_frame; await get_tree().process_frame
+	warming = true; RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true); dark.color.a = 1.0; fade = 1.0; set_process(false); fx.load_sounds(); DemonView.ready_cuts(); _say("Loading"); await get_tree().process_frame; await get_tree().process_frame
 	while pool.size() < most + 2:
 		var d := DemonView.new(); add_child(d); if not d.setup(): d.queue_free(); break
 		pool.append(d); _hooks(d); _park(d); await get_tree().process_frame
@@ -129,14 +130,22 @@ func _warm_up() -> void:
 	for n in fx._pools: for i in fx._pools[n].size(): fx.throw(n, Vector3(0.2 * i - 0.6, 1.2, 0.5), Vector3.UP)
 	for k in Impact.KIND: fx.mark(k, Vector3(0.1 * Impact.KIND[k] - 0.3, 0, 1.0), Vector3.UP, 0.3)
 	fx.tracer(Vector3(-1, 1, 1), Vector3(1, 1.2, 0)); fx.light(Vector3(0, 1, 1), Color.WHITE, 0.5, 0.3)
-	for k in 4: gun.hold(k, true); await get_tree().process_frame; await get_tree().process_frame
-	gun.hold(0, true); p.restore(); _park(p); fx.clear(); await get_tree().process_frame; warming = false; hud_name(); next_at = clock + 1.0; set_process(true)
+	var o2 := cam.global_position; var others := []
+	for w in ["club", "gun"]: var g: DemonView = pool[1 + others.size()]; g.restore(); g.fighter.hold(w); g.position = Vector3(-1.2 + 2.4 * others.size(), 0, 0.2); g.visible = true; g.body.sync(); g.refresh(1.0); others.append(g)
+	for kind in ["bottle", "can", "box", "carton", "fuel", "gas", "paint", "jar", "drum"]: var b9 := loose.add(kind, Vector3(randf_range(-1, 1), 0.4, 1.4)); loose.shoot({body = b9, position = b9.global_position, normal = Vector3.BACK, distance = 3.0}, Vector3.FORWARD, TOOLS[1])
+	loose._shatter(loose.add("bottle", Vector3(0, 1, 1.4)), Vector3(0, 1.1, 1.4), Vector3.FORWARD)
+	for x in [-1.0, 0.0, 1.0]: tool = 0; left[0] = 6; _aimed(o2, Vector3(x * 0.3, -0.25, -1).normalized(), 1, false)
+	_fall_off(); left[0] = 6
+	for k in 4:
+		gun.hold(k, true)
+		for i in 3: gun.fire(); await get_tree().process_frame
+	for g in others: g.restore(); _park(g)
+	gun.hold(0, true); p.restore(); _park(p); life = 1.0; hud.health = 1.0; hud.score = 0; hud.combo = 0; shake = 0.0; _fill(); left = ROUNDS.duplicate(); _count_rounds(); await get_tree().process_frame; warming = false; hud_name(); next_at = clock + 1.0; set_process(true)
 
 func _park(d: DemonView) -> void: d.visible = false; d.position = Vector3(0, 0, -60); d.rest()
 
 ## Leaving: give back what is not in the scene any more, or Godot complains about every piece of it.
 func _exit_tree() -> void:
-	for h in halls: if h and is_instance_valid(h) and h.get_parent() == null: h.free()
 	halls = [null, null, null, null]
 
 # ---- slow frames, written down so the cause can be found: coach/frames.jsonl
@@ -153,7 +162,7 @@ func _frame() -> void:
 		if _slow: _slow.store_line(JSON.stringify(_slow_line(ms, made))); _slow.flush()
 	_built = made; _parts.clear()
 func _slow_line(ms: float, made: int) -> Dictionary:
-	var q := {t = snappedf(clock, 0.1), ms = snappedf(ms, 0.1), bodies = demons.size(), standing = demons.filter(func(d): return not d.dead).size(), shaders_made = made - _built, loose = snappedf(Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0, 0.1)}
+	var q := {t = snappedf(clock, 0.1), ms = snappedf(ms, 0.1), bodies = demons.size(), standing = demons.filter(func(d): return not d.dead).size(), shaders_made = made - _built, draw_cpu = snappedf(RenderingServer.viewport_get_measured_render_time_cpu(get_viewport().get_viewport_rid()) + RenderingServer.get_frame_setup_time_cpu(), 0.1), draw_gpu = snappedf(RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid()), 0.1), loose = snappedf(Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0, 0.1)}
 	for n in _parts: q[n] = snappedf(_parts[n], 0.1)
 	return q
 
@@ -632,7 +641,7 @@ func _hitch() -> void:
 
 ## -- walk <folder> : pictures along the way from one hall to the next
 func _walk_pics(out: String) -> void:
-	RenderingServer.render_loop_enabled = false; var t := 0.0; var pics := [0.4, 5.6, 6.7, 7.3, 8.0, 8.6]; var n := 0; await get_tree().process_frame; hud.settle()
+	RenderingServer.render_loop_enabled = false; var t := 0.0; var pics := [0.4, 8.6, 10.4, 11.6]; var n := 0; await get_tree().process_frame; hud.settle()
 	while n < pics.size():
 		t += 0.02; clock += 0.02; since_mouse = 9.0; left_here = 0; next_at = 1e9; _direct(); _walk_on(0.02); way_in._process(0.02); way_out._process(0.02); fx.step(0.02); loose.step(0.02)
 		if t > pics[n]:

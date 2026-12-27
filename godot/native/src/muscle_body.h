@@ -33,13 +33,13 @@ struct Gait {                                                            // how 
 };
 struct GaitInfo { const char *name; double lo, hi, step; };
 struct RunGait {                                                          // how it runs: springs off one leg, flies, lands on the other. All doubles, add new ones at the END, with a line in strideInfo
-	double stance = 0.26, flight = 0.1, speed = 2.4, build = 1.8;             // seconds on a foot; seconds in the air; metres a second; how fast it gets there (m/s2)
-	double width = .16, brake = .14, ahead = 1, side = 1;                    // metres between the feet; how far a foot is put out against being too fast (m per m/s); landing spot compared with theory, along and across
-	double lift = 0.13, crouch = .08, lean = .12, copFrom = -.02, copTo = .05; // height of the foot as it is brought through; metres lower than standing; lean; where on the foot it presses, from landing to push-off
-	double balance = 200, height = 200, upright = 14, pelvisHold = 15, legHold = .03; // how much each counts
-	double swingPull = 60, swingStiff = 600, footPush = 200, spring = 90, economy = .02, strict = 3, turn = .22, peak = .45, fold = 1.55, foldHold = 4, landKnee = .3, footTurn = 5, heelDown = 4, quick = 1.0;   // quick: how far it reckons with muscles pulling less the faster they shorten
+	double stance = 0.2664, flight = 0.1099, speed = 2.379, build = 1.753;             // seconds on a foot; seconds in the air; metres a second; how fast it gets there (m/s2)
+	double width = 0.1348, brake = 0.22, ahead = 0.8379, side = 0.9233;                    // metres between the feet; how far a foot is put out against being too fast (m per m/s); landing spot compared with theory, along and across
+	double lift = 0.18, crouch = 0.05, lean = 0.22, copFrom = -0.02098, copTo = 0.06119; // height of the foot as it is brought through; metres lower than standing; lean; where on the foot it presses, from landing to push-off
+	double balance = 196.7, height = 213.3, upright = 5.831, pelvisHold = 12.74, legHold = 0.003; // how much each counts
+	double swingPull = 66.3, swingStiff = 594.1, footPush = 218.1, spring = 55.49, economy = 0.0233, strict = 3.433, turn = 0.1565, peak = 0.4302, fold = 1.39, foldHold = 0.3781, landKnee = 0.2494, footTurn = 5.204, heelDown = 4.008, quick = 0.9457, footFlat = 8, untwist = 20, unroll = 0, untwistRate = 10, armHold = 0.1;   // quick: how far it reckons with muscles pulling less the faster they shorten
 	 // foot path; vertical stiffness; muscle use; turn per stride (rad); when in its flight the foot is highest
-	static const int N = 32; double *data() { return &stance; } const double *data() const { return &stance; }
+	static const int N = 37; double *data() { return &stance; } const double *data() const { return &stance; }
 }; extern const GaitInfo strideInfo[RunGait::N];
 inline Gait saving() { Gait g; g.swing[0] = g.swing[1] = .32; g.balance = 150; g.upright = 3; g.pelvisHold = 4; g.crouch = .04; return g; }  // the first step after a shove: quick, and balance matters more than posture
 extern const GaitInfo gaitInfo[Gait::N];
