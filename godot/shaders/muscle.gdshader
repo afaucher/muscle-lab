@@ -34,6 +34,9 @@ instance uniform vec4 wound_3 = vec4(0.0);
 instance uniform float wound_age : hint_range(0.0, 1.0) = 0.0;    // 0 = fresh and running, 1 = dark and clotted
 instance uniform vec4 drive = vec4(0.0);      // mesh space: xyz = how far the loose flesh lags, w = how much it swells, metres
 instance uniform vec3 tear = vec3(0.0, -1.0, 0.0);   // cut right through: x = where along the fibres, y = half the gap (below 0 = whole), z = how far the ends pull back
+// the jaw (see jaw.gdshaderinc). COLOR.b = share of its movement, 1 - COLOR.a = lips; both put there by DemonFace.fit()
+instance uniform vec4 jaw = vec4(0.0); instance uniform vec4 head_x = vec4(1.0, 0.0, 0.0, 0.0); instance uniform vec4 head_y = vec4(0.0, 1.0, 0.0, 0.0); instance uniform vec4 head_z = vec4(0.0, 0.0, 1.0, 0.0);
+#include "res://shaders/jaw.gdshaderinc"
 #ifdef MERGED
 uniform sampler2D state : filter_nearest, repeat_disable;   // one column per part; row 0 = drive, row 1 = effort, seized, drawn elsewhere
 varying flat vec2 v_state;
@@ -96,6 +99,7 @@ void vertex() {
 #else
 	vec4 push = drive;
 #endif
+	if (COLOR.b > 0.0 || COLOR.a < 1.0) { jaw_move(VERTEX, NORMAL, TANGENT, CUSTOM1.xyz, COLOR.b, 1.0 - COLOR.a, jaw, head_x, head_y, head_z); }
 	vec3 rest_t = unit(CUSTOM0.xyz, vec3(0.0, 1.0, 0.0));
 	vec3 n = unit(NORMAL, vec3(0.0, 1.0, 0.0));
 	vec3 t = rest_t;

@@ -3,7 +3,6 @@ class_name Menace
 ## Everything is a target the muscles have to reach, so damage shows up as a target it can no longer hit.
 
 static var trial := {}
-static var ARMS_UP := 42.0
 static func ease5(x: float) -> float: x = clampf(x, 0.0, 1.0); return x * x * x * (10.0 - 15.0 * x + 6.0 * x * x)
 
 static func pose(t: float, beat := 0.0, busy := false, walking := 0.0) -> Dictionary:
@@ -22,8 +21,48 @@ static func pose(t: float, beat := 0.0, busy := false, walking := 0.0) -> Dictio
 		q["elv_angle_" + z2] = q["elv_angle_" + z2] - 45.0 * w + 55.0 * h; q["elbow_flexion_" + z2] = q["elbow_flexion_" + z2] + 15.0 * w - 50.0 * h; q["axial_rotation"] += s * (-9.0 * w + 11.0 * h)
 	for n in trial: q[n + "_r"] = trial[n]; q[n + "_l"] = trial[n]
 	q["lower"] = 0.16 * (k - 10.0) / 45.0
-	if walking > 0.0:   # shambling: legs left to the walk itself, arms half up and swinging loose
+	if walking > 0.0:   # legs are left to the walk itself
 		for z in ["r", "l"]:
-			for k2 in [["knee_angle_", 10.0], ["hip_flexion_", 6.0], ["ankle_angle_", 5.0], ["shoulder_elv_", ARMS_UP], ["elbow_flexion_", 25.0 + ARMS_UP], ["elv_angle_", 62.0]]: q[k2[0] + z] = lerpf(q[k2[0] + z], k2[1], walking)
+			for k2 in [["knee_angle_", 10.0], ["hip_flexion_", 6.0], ["ankle_angle_", 5.0]]: q[k2[0] + z] = lerpf(q[k2[0] + z], k2[1], walking)
 		for k3 in ["axial_rotation", "lat_bending", "flex_extension", "lower"]: q[k3] *= 1.0 - walking
 	return q
+
+static var styles := {}
+## How this demon carries itself on the way to you: arms, sway and way of walking, from data/styles.json. It shifts to another style now and then,
+## swings its arms with its steps, and reaches for you once it gets close.
+class Gait extends RefCounted:
+	var now := ""; var was := ""; var mix := 1.0; var change_at := 0.0; var cur := {}; var from := {}; var seed_ := randf() * 100.0; var step_was := 0; var beat := 0.0; var beat_to := 0.0; var jerk := {}; var jerk_at := 0.0; var since := 0.0; var grab := 0.0; var hurry := false; var fast := false   # fast: comes at you in a hurry
+	const KEYS := ["elv", "raise", "turn", "elbow", "palm", "swing"]
+
+	func _pick(weapon: String) -> String:
+		var fit := []
+		for n in Menace.styles: if Menace.styles[n].get("weapon", "bare") == weapon and n != now and Menace.styles[n].get("fast", false) == hurry: fit.append(n)
+		return fit.pick_random() if fit.size() else now
+
+	## Adds arms and trunk to a pose. Returns the walk settings when the style has just changed, else {}.
+	func add(q: Dictionary, t: float, dt: float, d: DemonView, far: float, share: float) -> Dictionary:
+		if Menace.styles.is_empty(): Menace.styles = JSON.parse_string(FileAccess.get_file_as_string("res://data/styles.json"))
+		var weapon := d.fighter.weapon; var changed := {}; var fits: bool = now != "" and Menace.styles[now].get("weapon", "bare") == weapon
+		var clear: bool = fast and weapon == "bare" and d.mind.clear_run(); if clear != hurry and (t - since > 1.5 or not clear): hurry = clear; fits = false
+		if not fits or t > change_at:
+			from = cur.duplicate(true); was = now; now = _pick(weapon); mix = 0.0; since = t; change_at = t + randf_range(9.0, 18.0); changed = Menace.styles[now].walk.duplicate(); changed["_"] = 0
+		var s: Dictionary = Menace.styles[now]; mix = minf(1.0, mix + dt / 2.2); var m := smoothstep(0.0, 1.0, mix)
+		var w := d.body.walking(); if d.fighter.grip_side < 0: grab = 0.0
+		if w.steps != step_was: step_was = w.steps; beat_to = 1.0 if w.foot == 0 else -1.0
+		beat = move_toward(beat, beat_to, dt * 3.4)                         # -1..1 with the steps: the arm swings against its leg
+		if t > jerk_at: jerk_at = t + randf_range(1.2, 4.5); jerk = {z = ["r", "l"].pick_random(), at = t, size = randf_range(8.0, 24.0)}
+		var near := clampf((1.9 - far) / 0.9, 0.0, 1.0) if weapon == "bare" else 0.0; var tw := t + seed_; var wander: float = s.wander
+		for z in ["r", "l"]:
+			var a: Dictionary = s.arms[z]; if not cur.has(z): cur[z] = {}
+			for k in KEYS: var v: float = a[k]; cur[z][k] = lerpf(from[z][k], v, m) if from.has(z) and from[z].has(k) else v
+			var c: Dictionary = cur[z]; var side := 1.0 if z == "r" else -1.0; var ph := 0.0 if z == "r" else 2.3
+			var up: float = c.raise + wander * sin(tw * 1.1 + ph) + wander * 0.6 * sin(tw * 2.7 + ph * 2.0); var pl: float = c.elv + wander * sin(tw * 0.9 + ph * 1.7); var el: float = c.elbow + wander * 1.2 * sin(tw * 1.6 + ph)
+			up += c.swing * side * beat; el += 0.5 * c.swing * (1.0 + side * beat)
+			if jerk.get("z", "") == z: var j := t - float(jerk.at); if j < 0.5: el += float(jerk.size) * sin(j / 0.5 * PI); up += 0.4 * float(jerk.size) * sin(j / 0.5 * PI)
+			var reach := near * (1.0 if (z == "r") == (int(seed_) % 2 == 0) else 0.55)   # one hand comes for you first
+			if d.fighter.grip_side == (0 if z == "r" else 1): grab = move_toward(grab, 1.0, dt * 4.0); reach = maxf(reach, grab)
+			up = lerpf(up, 80.0, reach); el = lerpf(el, 32.0, reach); pl = lerpf(pl, 78.0, reach)
+			for k2 in [["shoulder_elv_", up], ["elv_angle_", pl], ["elbow_flexion_", el], ["shoulder_rot_", c.turn], ["pro_sup_", c.palm]]: q[k2[0] + z] = lerpf(q[k2[0] + z], k2[1], share)
+		q["axial_rotation"] += share * float(s.twist) * beat * 0.8; q["lat_bending"] += share * (float(s.get("side", 0.0)) * m + 2.0 * sin(tw * 0.7))
+		var bite := d.fighter.lunge(); if bite > 0.0: q["flex_extension"] = lerpf(q["flex_extension"], -34.0, bite)
+		return changed

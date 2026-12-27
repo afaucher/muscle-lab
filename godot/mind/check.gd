@@ -18,9 +18,9 @@ func _yes(d: DemonView, board: Blackboard) -> bool:
 			if f.weapon == "bare": return false
 			var z := "_r" if d.body.arm_state().weapon_side == 0 else "_l"; return can["reach" + z] < 0.25 or can["grip" + z] < 0.3 or (f.weapon == "club" and not f.able("club", d.body.arm_state().weapon_side))
 		"can attack": return f.doing != "" or (f.weapon != "gun" and m.choose_attack(board.get_value("far", 99.0)).size() > 0)
-		"can aim": return f.weapon == "gun" and board.get_value("far", 99.0) < 14.0
-		"at your feet": return not m.legs_good() and d.body.crawl_state().doing in ["crawling", "grabbing"] and board.get_value("far", 99.0) < (1.05 if d.body.crawl_state().doing == "grabbing" else 0.72)
-		"can crawl": return not d.body.is_limp() and m.can_drag() and board.get_value("far", 0.0) > m.stand_off() + 0.2 and f.weapon != "gun"
+		"can aim": return f.weapon == "gun" and board.get_value("far", 99.0) < m.walk_to_shoot
+		"at your feet": return (not m.legs_good() or m.falls > 0) and d.body.crawl_state().doing in ["crawling", "grabbing"] and board.get_value("far", 99.0) < (1.05 if d.body.crawl_state().doing == "grabbing" else 0.72)
+		"can crawl": return not d.body.is_limp() and not m.legs_good() and m.can_drag() and board.get_value("far", 0.0) > m.stand_off() + 0.2 and f.weapon != "gun"
 		"can shoot lying":
 			if f.weapon != "gun" or d.body.status().time < m.no_shot_until: return false
 			var c: Dictionary = d.body.crawl_state(); var z := "_r" if d.body.arm_state().weapon_side == 0 else "_l"

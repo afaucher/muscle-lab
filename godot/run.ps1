@@ -1,5 +1,5 @@
 # run.ps1 - play the muscle lab. Windows PowerShell 5.1 or pwsh.
-#   .\run.ps1            the shooting range
+#   .\run.ps1            the game. F1 inside it opens the test range
 #   .\run.ps1 -Editor    open the project in the Godot editor
 # The first run downloads Godot 4.7 into build\ (about 80 MB) and checks it. Nothing is installed.
 # Set MUSCLELAB_GODOT to a Godot 4.7 .exe to use that one instead.

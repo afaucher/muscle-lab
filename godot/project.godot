@@ -4,7 +4,7 @@ config_version=5
 
 config/name="Muscle Lab"
 config/description="A demon moved only by its muscles. Shoot it and see what it can still do."
-run/main_scene="res://range.tscn"
+run/main_scene="res://stage.tscn"
 config/features=PackedStringArray("4.7", "Forward Plus")
 
 [display]

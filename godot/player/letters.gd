@@ -22,6 +22,8 @@ const STROKES := {
 static var _made := {}
 
 static func _glyph(c: String) -> Array:
+	if not STROKES.has(c):
+		c = c.to_upper() if STROKES.has(c.to_upper()) else "-"
 	if not _made.has(c):
 		var lines: Array[PackedVector2Array] = []
 		var g: Array = STROKES[c]

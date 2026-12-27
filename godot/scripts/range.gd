@@ -8,10 +8,10 @@ var tool := 0; var scale_t := 1.0; var frozen := false; var layer := 1; var queu
 var flash := OmniLight3D.new(); var spurts := []; var ui := {}; var fell_note := false; var snd := {}
 ## hole = radius torn in the muscle (metres), kick = push along the shot (newton-seconds), rate = shots a second (0 = one per click)
 const TOOLS := [
-	{n = "Pistol", d = "One clean hole", hole = 0.021, kick = 8.0, stun = Vector2(0.7, 0.12), rate = 0.0, pellets = 1, spread = 0.0, blast = 0.0},
-	{n = "Exploding rounds", d = "Bursts inside the flesh and takes the deep muscles too", hole = 0.024, kick = 30.0, stun = Vector2(0.95, 0.45), rate = 0.0, pellets = 1, spread = 0.0, blast = 0.062},
-	{n = "Machine gun", d = "Hold to fire. The aim climbs", hole = 0.014, kick = 4.5, stun = Vector2(0.5, 0.08), rate = 11.0, pellets = 1, spread = 0.007, blast = 0.0},
-	{n = "Shotgun", d = "Nine pellets that spread with distance", hole = 0.013, kick = 4.5, stun = Vector2(0.8, 0.3), rate = 0.0, pellets = 9, spread = 0.03, blast = 0.0},
+	{n = "Pistol", bone = 0.6, skull = 1.0, d = "One clean hole", hole = 0.021, kick = 8.0, stun = Vector2(0.7, 0.12), rate = 0.0, pellets = 1, spread = 0.0, blast = 0.0},
+	{n = "Exploding rounds", bone = 1.3, skull = 1.6, d = "Bursts inside the flesh and takes the deep muscles too", hole = 0.024, kick = 30.0, stun = Vector2(0.95, 0.45), rate = 0.0, pellets = 1, spread = 0.0, blast = 0.062},
+	{n = "Machine gun", bone = 0.35, skull = 0.8, d = "Hold to fire. The aim climbs", hole = 0.014, kick = 4.5, stun = Vector2(0.5, 0.08), rate = 11.0, pellets = 1, spread = 0.007, blast = 0.0},
+	{n = "Shotgun", bone = 0.3, skull = 0.75, d = "Nine pellets that spread with distance", hole = 0.013, kick = 4.5, stun = Vector2(0.8, 0.3), rate = 0.0, pellets = 9, spread = 0.03, blast = 0.0},
 	{n = "Seize", d = "The muscle cramps and won't let go", hole = 0.0, kick = 1.0, rate = 0.0, pellets = 1, spread = 0.0, blast = 0.0},
 	{n = "Shove", d = "Pushes without hurting. Hold Shift to shove hard", hole = 0.0, kick = 11.0, rate = 0.0, pellets = 1, spread = 0.0, blast = 0.0}]
 const SEIZE := 4
@@ -125,9 +125,21 @@ func aim(at: Vector2) -> void:
 
 func _aimed(o: Vector3, d: Vector3, kind: int, hard: bool) -> void:
 	var best := {}; for v in demons: var h := v.shoot(o, d); if not h.is_empty() and (best.is_empty() or h.distance < best.distance): best = h; demon = v
+	if _off_hand(o, d, best.distance if not best.is_empty() else 30.0, kind): return
 	var stop = _stone(o, d, best.distance if not best.is_empty() else 30.0)
 	if stop != null: _burst({point = demon.to_local(stop), normal = -d}, d, true, 1.0); return
 	_hit(best, d, kind, hard)
+
+## Did it hit a weapon before it hit anyone?
+func _off_hand(o: Vector3, d: Vector3, far: float, kind: int) -> bool:
+	for v in demons:
+		var at: float = v.fighter.weapon_on(o, d)
+		if at > 0.0 and at < far: demon = v; v.fighter.knocked(d, TOOLS[kind].kick); _spray(o + d * at, -d, d, Color(1.0, 0.75, 0.35), 1.0, 40, 4.0); _note("Shot the weapon away"); return true
+	return false
+
+## Tell the bodies what they can bump into. Needs each demon standing where it will stay: the shapes are kept in its own space.
+func _bump(d: DemonView) -> void: d.body.set_solids(_solids().map(func(s): return {x = Transform3D(d.global_transform.affine_inverse() * s.x), half = s.hs, round = s.round}))
+func _solids() -> Array: return BLOCKS.map(func(b): return {x = Transform3D(Basis.IDENTITY, b[0]), hs = b[1] * 0.5, round = false})
 
 func _hit(h: Dictionary, d: Vector3, kind: int, hard: bool) -> void:
 	if h.is_empty(): return
@@ -140,9 +152,21 @@ func _apply(h: Dictionary, d: Vector3, kind: int, hard: bool) -> void:
 	if kind == SHOVE: return
 	if w.has("stun"): demon.body.stun(h.bone, w.stun.x, w.stun.y); demon.body.reel(h.point, d, w.kick)
 	if kind == SEIZE: if p >= 0: demon.cramp(p); _note(demon.title(p) + " seized"); return
+	if h.bone == demon.head_bone: demon.face.hurt(0.6)
+	if demon.fighter.disarmed_by(h.bone, d, w.kick): _note("Shot out of its hand"); demon.say("pain")
+	if demon.face.shot(h, d, w.hole * w.skull): _note("Head shot, %d%% of the brain left" % roundi((1.0 - demon.face.gone_share) * 100.0)); if w.blast <= 0.0: return
+	_bone(h, d, w)
 	if w.blast > 0.0: _explode(h, d, w); return
 	if p < 0: demon.chip(h.rest, w.hole * 0.8); _burst(h, d, true, w.hole / HOLE); _note("Hit bone"); return
 	var left := demon.tear(h, w.hole); _burst(h, d, false, w.hole / HOLE); _note(demon.title(p) + (" torn through" if left <= 0.0 else ", %d%% left" % roundi(left * 100.0)))
+
+## Bullets go through flesh into the bone behind it, with some of their force left.
+func _bone(h: Dictionary, d: Vector3, w: Dictionary) -> void:
+	var b := h; var left := 1.0
+	if h.part >= 0:
+		b = demon.body.raycast_bone(h.point - d * 0.01, d); left = 0.7 if w.pellets == 1 else 0.5
+		if b.is_empty() or b.distance > (0.09 if w.pellets == 1 else 0.055): return
+	if demon.hit_bone(b, d, w.bone * left): _burst(b, d, true, 2.0); _note("Broke the %s" % demon.body.bones()[b.bone].n.replace("_r", ", right side").replace("_l", ", left side")); _play("thump")
 
 func _explode(h: Dictionary, d: Vector3, w: Dictionary) -> void:
 	var at: Vector3 = h.point + d * 0.025; var gone := 0
@@ -152,15 +176,21 @@ func _explode(h: Dictionary, d: Vector3, w: Dictionary) -> void:
 
 func _note(s: String) -> void: log_lines.push_front(s); if log_lines.size() > 3: log_lines.pop_back()
 
-func _burst(h: Dictionary, d: Vector3, chips: bool, size := 1.0) -> void:
+func _burst(h: Dictionary, d: Vector3, chips: bool, size := 1.0) -> void: _spray(demon.to_global(h.point), h.normal, d, Color(0.75, 0.66, 0.55) if chips else Color(0.22, 0.004, 0.006), size, 26 if chips else 110)
+
+func _spray(at: Vector3, normal: Vector3, d: Vector3, col: Color, size: float, many: int, glow := 0.0) -> void:
 	if spurts.size() > 40: var old = spurts.pop_front(); old[0].queue_free()
-	var g := GPUParticles3D.new(); var m := ParticleProcessMaterial.new(); m.direction = (h.normal * 0.8 - d * 0.6).normalized(); m.spread = 32; m.initial_velocity_min = 0.6; m.initial_velocity_max = 2.4 + size; m.gravity = Vector3(0, -9.8, 0); m.scale_min = 0.3; m.scale_max = 1.3; m.damping_min = 0.2; m.damping_max = 1.2; g.process_material = m
-	var q := SphereMesh.new(); q.radius = 0.0042; q.height = 0.0084; q.radial_segments = 8; q.rings = 4; var s := StandardMaterial3D.new(); s.albedo_color = Color(0.75, 0.66, 0.55) if chips else Color(0.22, 0.004, 0.006); s.roughness = 0.12; q.material = s; g.draw_pass_1 = q
-	g.amount = maxi(6, int((26 if chips else 110) * size)); g.lifetime = 0.9; g.one_shot = true; g.explosiveness = 0.94; g.position = demon.to_global(h.point); g.collision_base_size = 0.004; add_child(g); g.emitting = true; spurts.append([g, 1.6])
+	var g := GPUParticles3D.new(); var m := ParticleProcessMaterial.new(); m.direction = (normal * 0.8 - d * 0.6).normalized(); m.spread = 32; m.initial_velocity_min = 0.6; m.initial_velocity_max = 2.4 + size; m.gravity = Vector3(0, -9.8, 0); m.scale_min = 0.3; m.scale_max = 1.3; m.damping_min = 0.2; m.damping_max = 1.2; g.process_material = m
+	var q := SphereMesh.new(); q.radius = 0.0042; q.height = 0.0084; q.radial_segments = 8; q.rings = 4; var s := StandardMaterial3D.new(); s.albedo_color = col; s.roughness = 0.12; if glow > 0.0: s.emission_enabled = true; s.emission = col; s.emission_energy_multiplier = glow
+	q.material = s; g.draw_pass_1 = q
+	g.amount = maxi(6, int(many * size)); g.lifetime = 0.9; g.one_shot = true; g.explosiveness = 0.94; g.position = at; g.collision_base_size = 0.004; add_child(g); g.emitting = true; spurts.append([g, 1.6])
 
 func _pose(d: DemonView, t: float) -> void:
 	var w := d.body.walking(); d.gait_mix = move_toward(d.gait_mix, 1.0 if w.going or w.phase != "stand" or d.body.arm_state().aiming or coming else 0.0, 0.03)
-	var q := Menace.pose(t, d.beat, coming or carry != "bare", smoothstep(0.0, 1.0, d.gait_mix)); var low: float = q.lower; q.erase("lower"); d.body.set_pose(q, low)
+	var q := Menace.pose(t, d.beat, coming or carry != "bare", smoothstep(0.0, 1.0, d.gait_mix)); 
+	if d.gait_mix > 0.0:
+		var walk := d.manner.add(q, t, 0.01, d, d.fighter.distance(_eye()), smoothstep(0.0, 1.0, d.gait_mix)); if walk.size(): d.body.set_walk(walk)
+	var low: float = q.lower; q.erase("lower"); d.body.set_pose(q, low)
 
 func _process(dt: float) -> void:
 	var s := 0.0 if frozen else scale_t; shake = maxf(0.0, shake - dt * 7.0); climb = maxf(0.0, climb - dt * (0.0 if trigger else 6.0)); cool -= dt
@@ -187,9 +217,12 @@ func _drive(d: DemonView, dt: float) -> void:
 	d.mind.others = demons; d.mind.covers = BLOCKS.map(func(b): return Vector3(b[0].x, 0, b[0].z) + (Vector3(b[0].x, 0, b[0].z) - Vector3(_eye().x, 0, _eye().z)).normalized() * 0.75); d.mind.target = _eye() - Vector3(0, 0.16, 0); d.mind.feet = Vector3(_eye().x, 0, _eye().z); d.mind.think()
 
 func _hooks(d: DemonView) -> void:
+	d.face.brain_gone.connect(_brained.bind(d))
 	d.fighter.struck.connect(func(a: String, v: float, _at: Vector3): _note("%s hit you at %.1f m/s" % [a.capitalize(), v]); sting = clampf(v / 5.0, 0.3, 1.0); shake = 2.0; _play("thump"))
 	d.fighter.missed.connect(func(a: String, by: float): _note("%s missed by %d cm" % [a.capitalize(), roundi(by * 100.0)]); if OS.is_debug_build() and OS.get_cmdline_user_args().size(): print("   ", d.body.arm_state(), " facing ", d.body.facing(), " at ", d.body.position()))
 	d.fighter.fired.connect(func(from: Vector3, dir: Vector3, _e: float): var to: Vector3 = _eye() - from; var by: float = (to - dir * to.dot(dir)).length(); _note("Shot %s" % ("hit you" if by < 0.22 else "missed you by %d cm" % roundi(by * 100.0))); if by < 0.22: sting = 0.8; _tracer(from, from + dir * 12.0); _play("shot"))
+
+func _brained(d: DemonView) -> void: d.dead = true; d.face.dead(); d.body.sync(); d.body.limp(true)
 
 func _tracer(a: Vector3, b: Vector3) -> void:
 	var m := MeshInstance3D.new(); var c := CylinderMesh.new(); c.top_radius = 0.004; c.bottom_radius = 0.004; c.height = a.distance_to(b); m.mesh = c; var q := StandardMaterial3D.new(); q.emission_enabled = true; q.emission = Color(1, 0.7, 0.3); q.emission_energy_multiplier = 6.0; m.material_override = q; add_child(m); m.global_transform = Transform3D(Basis(Quaternion(Vector3.UP, (b - a).normalized())), (a + b) * 0.5); var l := OmniLight3D.new(); l.light_color = Color(1, 0.75, 0.4); l.light_energy = 4.0; l.omni_range = 4.0; add_child(l); l.global_position = a; get_tree().create_timer(0.06).timeout.connect(func(): m.queue_free(); l.queue_free())
@@ -207,7 +240,8 @@ func _count(dt: float) -> void:
 
 func _between() -> void:
 	for c in queue: c.call()
-	queue.clear(); var t: float = demon.body.status().time
+	queue.clear(); if demon == null: return
+	var t: float = demon.body.status().time
 	while replay.size() > 0 and replay[0].t <= t + 0.001: var r = replay.pop_front(); demon = r.who; shots.append(r); _apply(r.h, r.d, r.k, r.x); flash.light_energy = 3.0; _play(["shot", "boom", "tick", "blast", "thump", "thump"][r.k])
 
 func _show() -> void:
@@ -291,7 +325,7 @@ func _test(a: PackedStringArray) -> void:
 				for up in [6.0, 28.0, 50.0]:
 					var ok := 0; var total := 0.0
 					for k in 8:
-						demon.restore(); seed(k); demon.beat = k * 0.77; demon.gait_mix = 0.0; Menace.ARMS_UP = up
+						demon.restore(); seed(k); demon.beat = k * 0.77; demon.gait_mix = 0.0; pass
 						if g != "default" and not demon.body.load_gait(g): push_error("Could not read the gait " + g)
 						else: demon.body.default_gait()
 						_run(1.0 + 0.13 * k); demon.fighter.go(Vector3(randf_range(-0.8, 0.8), 0, 4.3), 0.58); var t0: float = demon.body.status().time

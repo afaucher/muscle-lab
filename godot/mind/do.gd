@@ -3,7 +3,7 @@ extends ActionLeaf
 ## One thing to do. Each reports what really happened: a blow that misses or a walk that ends in a fall has FAILED, and the tree chooses again.
 
 @export_enum("stay down", "brace", "get up", "crawl", "grab at ankle", "lie and glare", "switch hands", "let go of weapon", "attack", "aim and fire", "walk up", "scream", "drop to the floor", "shoot from there", "pick it up", "get behind cover") var what := "walk up"
-var began := 0.0; var landed := 0; var last_far := 99.0; var last_gain := 0.0; var lashed := false; var turning := false
+var began := 0.0; var landed := 0; var last_far := 99.0; var last_gain := 0.0; var lashed := false; var turning := false; var lately := -1
 
 func before_run(actor: Node, board: Blackboard) -> void:
 	var d: DemonView = actor; began = d.body.status().time; landed = 0; lashed = false; turning = false; last_far = board.get_value("far", 99.0); last_gain = began; d.mind.now = what
@@ -24,12 +24,14 @@ func tick(actor: Node, board: Blackboard) -> int:
 		"brace": m.brace(); return RUNNING if d.body.status().falling else SUCCESS
 		"get up":
 			if not d.body.is_limp(): return RUNNING                      # on its feet: stand still a moment
-			if not m.legs_good() or m.falls >= 6: return FAILURE         # not with this body, or it has tried enough
+			if not m.legs_good() or m.falls >= 8: return FAILURE         # not with this body, or it has tried enough
+			if m.falls > 0 and board.get_value("far", 99.0) < 2.2: return FAILURE     # this close it is quicker to come at you along the floor
+			if t < m.up_after: return FAILURE                            # that didn't work: crawl for a bit first
 			var s: Dictionary = d.body.crawl_state()
 			if s.doing == "off" or s.doing == "crawling": d.body.crawl_to(d.to_local(m.feet))     # onto its front first, and a pull or two to straighten out
 			if s.doing != "crawling" or s.chest_down < 0.8: began = t
 			if s.doing == "shooting": return FAILURE
-			if s.doing == "crawling" and s.chest_down > 0.8 and t - began > 1.5: m.falls += 1; began = t; d.body.get_up()
+			if s.doing == "crawling" and s.chest_down > 0.8 and t - began > 1.5: m.falls += 1; began = t; d.body.get_up(); if m.falls % 2 == 0: m.up_after = t + 14.0
 			return RUNNING
 		"crawl":
 			var near := board.get_value("far", 99.0) as float
@@ -43,13 +45,14 @@ func tick(actor: Node, board: Blackboard) -> int:
 				if s.doing != "crawling" or not m.can_drag(): return FAILURE
 				d.body.crawl_to(d.to_local(m.feet)); lashed = d.body.lash(side); d.eyes.attack(); return RUNNING
 			if t - began < 0.05 or s.doing == "grabbing": return RUNNING
-			lashed = false; if s.grabbed: f.struck.emit("grab", 1.0, m.feet); return SUCCESS
+			lashed = false; if s.grabbed: f.struck.emit("grab", 1.0, m.feet); d.face.bite(); d.say("bite"); return SUCCESS
 			return FAILURE
 		"lie and glare":
 			return RUNNING if t - began < 1.5 else SUCCESS           # then see whether anything has changed
 		"shoot from there":
 			if not d.body.prone_aim(d.to_local(m.target)): return FAILURE
 			var held := t - began; var off: float = d.body.arm_state().aim_error
+			m.threat = clampf(held / 1.6, 0.05, 1.0) if off < 12.0 else 0.0
 			if held > 1.6 and off < m.nature.care + 2.0: f.shoot(); began = t - 1.0; last_gain = t; return RUNNING
 			if t - last_gain > 5.0: m.no_shot_until = t + 5.0; return FAILURE   # can't bring it to bear from here: get closer, or round
 			return RUNNING
@@ -71,7 +74,11 @@ func tick(actor: Node, board: Blackboard) -> int:
 		"let go of weapon": f.let_go(); return SUCCESS
 		"attack":
 			if d.body.is_limp(): return FAILURE
-			if f.doing != "": return RUNNING
+			if f.doing == "bite": m.threat = 0.9; return RUNNING
+			if f.doing != "":
+				var blow: Dictionary = Fighter.attacks[f.doing]; var when: float = blow.keys[maxi(0, int(blow.strike))][0]; m.threat = clampf(0.35 + 0.65 * d.body.arm_state().time * m.nature.pace / when, 0.0, 1.0) if d.body.arm_state().time * m.nature.pace < when + 0.05 else 0.0
+				return RUNNING
+			m.threat = 0.2
 			if landed > 0: return SUCCESS
 			if t - began > 0.4: return FAILURE                      # swung and missed
 			if turning:                                             # squaring up to you first
@@ -82,7 +89,9 @@ func tick(actor: Node, board: Blackboard) -> int:
 			if absf(d.body.off_heading(d.to_local(m.target))) > 0.35:                    # square up to you first
 				d.body.turn_to(d.to_local(m.target)); turning = true; began = t; return RUNNING
 			var a := m.choose_attack(board.get_value("far")); if a.is_empty(): return FAILURE
-			f.start(a.name, a.side, m.aim_point(), m.nature.pace); began = t; return RUNNING
+			if a.name == "bite": f.bite(); began = t; return RUNNING
+			f.start(a.name, a.side, m.aim_point(), m.nature.pace); if f.weapon == "bare": f.seize(1 - a.side, m.hold_point(1 - a.side))
+			began = t; return RUNNING
 		"aim and fire":
 			if d.body.is_limp(): return FAILURE
 			if turning:                                             # squaring up to you first
@@ -92,6 +101,7 @@ func tick(actor: Node, board: Blackboard) -> int:
 			if absf(d.body.off_heading(d.to_local(m.target))) > 0.6 and d.body.walking().phase == "stand":
 				f.lower(); d.body.turn_to(d.to_local(m.target)); turning = true; began = t; return RUNNING
 			var can: Dictionary = board.get_value("can"); var off := f.aim(m.target, can.reach_r > 0.3 and can.reach_l > 0.3); var held := t - began
+			m.threat = clampf(held / (1.4 if off < m.nature.care else 3.0), 0.05, 1.0)
 			if held > 1.4 and off < m.nature.care: f.shoot(); began = t - 0.5; return RUNNING
 			if held > 3.0: f.shoot(); began = t - 0.5              # tired of waiting for a steady aim
 			return RUNNING
@@ -99,9 +109,9 @@ func tick(actor: Node, board: Blackboard) -> int:
 			if d.body.is_limp(): return FAILURE
 			var spot := Crowd.turn(d, m.others, m.target, m.stand_off()); var near: float = spot.near; var far: float = f.distance(spot.at)
 			if far < near + 0.05: return SUCCESS
-			if far < last_far - 0.1: last_far = far; last_gain = t
-			if t - last_gain > 4.0: return FAILURE                  # getting nowhere
-			var by := Crowd.way(d, m.others, spot.at); f.go(by, near); return RUNNING
+			var next := m.via(spot.at); var by := Crowd.way(d, m.others, next); f.go(by, near if next == spot.at else 0.15)
+			if d.body.walking().steps != lately: lately = d.body.walking().steps; last_gain = t
+			return RUNNING if t - last_gain < 5.0 else FAILURE     # getting nowhere
 		"drop to the floor":                                        # it can stand but not walk: go down and crawl
 			d.body.limp(true); return SUCCESS
 		"get behind cover":
@@ -114,6 +124,6 @@ func tick(actor: Node, board: Blackboard) -> int:
 			return RUNNING
 		"scream":
 			if t - began > 2.5: return SUCCESS
-			d.eyes.fear = 1.0; if t - began < 0.05: m.screamed.emit()
+			d.eyes.fear = 1.0; if t - began < 0.05: m.screamed.emit(); d.say("scream")
 			return RUNNING
 	return FAILURE

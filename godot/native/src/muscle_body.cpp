@@ -174,7 +174,7 @@ void MuscleBody::drive() {
 	for (int k = 0; k < sub; k++) {
 		mju_zero(d->qfrc_applied, nv);
 		for (size_t p = 0; p < pushes.size();) { Push &q = pushes[p]; double t[3] = {0, 0, 0}, at[3]; mju_mulMatVec3(at, d->xmat + 9 * q.body, q.at.data()); mju_addTo3(at, d->xpos + 3 * q.body); mj_applyFT(m, d, q.f.data(), t, at, q.body, d->qfrc_applied); if ((q.left -= m->opt.timestep) <= 1e-9) pushes.erase(pushes.begin() + p); else p++; }
-		mj_step(m, d);
+		touch.push(m, d); mj_step(m, d);
 	}
 }
 // least effort: min |Aa-b|^2 + e|a|^2 + s|a-prev|^2, 0<=a<=ub, by Newton's method on the small (joint-sized) dual problem
@@ -221,7 +221,7 @@ void MuscleBody::land() { int k = sw; if (gather > 0) gather--; plant[k] = true;
 bool MuscleBody::shouldStep(const V3 &com, const V3 &vc, double w) {
 	V2 xi = com.head<2>() + vc.head<2>() / w; vector<V2> p; corners(0, p, rescue.stepEdge); corners(1, p, rescue.stepEdge); auto h = hull(p); double out; clip(h, xi, &out);
 	if (moved) { vector<V2> q; corners(0, q, .012); corners(1, q, .012); copWant = clip(hull(q), xi + kcp * (xi - V2(support[0], support[1]))); }
-	if (going) { catching = false; mode = SHIFT; clock = 0; V2 s0 = xi - centre(0), s1 = xi - centre(1); sw = s0.dot(fwdOf(heading)) > 0 && s0.norm() > s1.norm() ? 0 : 1; if (s0.norm() < s1.norm()) sw = 1; else sw = 0; plan(com, vc, w); return true; }
+	if (going) { V2 to = goal - com.head<2>(); pivot = fabs(wrap(atan2(to[0], -to[1]) - heading)) > pivotAt; catching = false; mode = SHIFT; clock = 0; V2 s0 = xi - centre(0), s1 = xi - centre(1); sw = s0.dot(fwdOf(heading)) > 0 && s0.norm() > s1.norm() ? 0 : 1; if (s0.norm() < s1.norm()) sw = 1; else sw = 0; plan(com, vc, w); return true; }
 	double l0 = footLoad(0), l1 = footLoad(1); bare = min(l0, l1) < 40 && max(l0, l1) > 300 ? bare + 1 : 0;
 	if (useBare && bare >= 3) { catching = true; caught = 0; lift(l0 < l1 ? 0 : 1); return true; }      // tipped onto one leg: use the free foot
 	if (out < 0) return false;
@@ -233,8 +233,8 @@ void MuscleBody::settle(const V3 &com) { mode = STAND; tilt = 0; catching = fals
 void MuscleBody::plan(const V3 &com, const V3 &vc, double w) {
 	V2 xi = com.head<2>() + vc.head<2>() / w; const Gait &g = now(); double drops = g.crouch - (mode == SWING ? g.tall[1 - sw] : mode == DOUBLE ? g.tall[sw] : 0); com0[2] += (comZ - drops - com0[2]) * .06;
 	double want = heading; len = 0;
-	if (going) { V2 to = goal - com.head<2>(); double D = to.norm(); if (onSpot ? fabs(wrap(atan2(to[0], -to[1]) - heading)) < .12 : D < arrive) going = false; else { want = atan2(to[0], -to[1]); double e = wrap(want - heading); len = min(g.maxStep, speed * (.5 * (g.swing[0] + g.swing[1]) + g.both)) * max(0., cos(e)); if (fabs(e) > turnStop) len = 0; if (onSpot) len = 0; len *= max(0., 1 - 5 * reel.norm()); if (gather > 0) { len = 0; want = heading; } len = min(len, max(.05, D - arrive + .1)); } }
-	double big = fabs(wrap(want - heading)), most = big > turnFrom ? min(g.turn, turnBig) : g.turn, step = clamp(wrap(want - heading), -most, most); int st = 1 - sw; vector<V2> foot_; corners(st, foot_, g.copEdge); auto stance = hull(foot_); V2 pS = centre(st), f = fwdOf(aimYaw), sd = sideOf(aimYaw, sw);
+	if (going) { V2 to = goal - com.head<2>(); double D = to.norm(); if (onSpot ? fabs(wrap(atan2(to[0], -to[1]) - heading)) < .12 : D < arrive) going = false; else { want = atan2(to[0], -to[1]); double e = wrap(want - heading); len = min(g.maxStep, speed * (.5 * (g.swing[0] + g.swing[1]) + g.both)) * max(turnLen, cos(e)); if (fabs(e) < .25) pivot = false; if (onSpot || pivot) len = 0; len *= max(0., 1 - 5 * reel.norm()); if (gather > 0) { len = 0; want = heading; } len = min(len, max(.05, D - arrive + .1)); } }
+	double big = fabs(wrap(want - heading)), most = big > turnFrom ? min(g.turn, onSpot || pivot ? turnBig : turnArc) : g.turn,   /* on the move it goes round in an arc, with full steps */ step = clamp(wrap(want - heading), -most, most); int st = 1 - sw; vector<V2> foot_; corners(st, foot_, g.copEdge); auto stance = hull(foot_); V2 pS = centre(st), f = fwdOf(aimYaw), sd = sideOf(aimYaw, sw);
 	double T = g.swing[1 - sw] + g.both, E = exp(w * T), dF = len / (E - 1), dS = g.width / (1 + E);              // where the capture point should sit when the next foot takes over
 	double reach = len * g.reach[sw]; dF = len * g.reach[1 - sw] / (E - 1);
 	auto deadbeat = [&](double r) { V2 end = pS + f * (reach + dF) + sd * (g.width - dS); double e = exp(w * r); V2 p = (end - xi * e) / (1 - e); return r < .06 ? V2(cop1) : p; };

@@ -8,6 +8,7 @@
 #include <map>
 #include <string>
 #include <vector>
+#include "touch.h"
 struct Gait {                                                            // how it walks; damage changes these. [0] right leg, [1] left leg. All doubles, in this order: add new ones at the END, with a line in gaitInfo
 	double width = 0.157, swing[2] = {0.478, 0.476}, both = 0.124;               // metres between feet; seconds a foot is in the air; seconds on both feet
 	double maxStep = 0.422, crouch = 0.018, lean = -0.041, lift[2] = {.035, .035}, turn = 0.243; // longest step; metres lower than standing; forward trunk lean (rad); foot lift; most it turns per step (rad)
@@ -45,6 +46,7 @@ struct MuscleBody {
 	Vec health, seized, a;                                              // per muscle: 1 = whole, 0 = torn; locked fully on; wanted activation
 	Vec qr, y; V3 com0, support; M3 torso0; V3 feetP[2]; M3 feetR[2]; double lo[2], hi[2];
 	V3 comerr = V3::Zero(); double floorN = 0, worst = 0; int iters = 0; bool active = true;
+	Touch touch;                                                         // arms against head and trunk; walls and crates
 	struct Push { int body; V3 f; V3 at; double left; }; std::vector<Push> pushes; // a shove or a bullet's kick, for a short time
 
 	// ---- stepping
@@ -68,7 +70,7 @@ struct MuscleBody {
 	V3 footPath() const { return sr; }
 	double standHold = .3;           // once it has moved its feet, how strongly the legs keep to the standing pose
 	double riseHold = .2; Vec stance; double stanceRate = .01;
-	double turnFrom = .3, turnBig = .08, turnStop = 1;   // turning right round: smaller turns per step (rad), and no striding while it is more than this far off
+	double turnLen = .9, turnFrom = .1, turnArc = .11, pivotAt = .5, turnBig = .11, turnStop = 1; bool pivot = false;   // turning right round: smaller turns per step (rad), and no striding while it is more than this far off
 	int gather = 0, gatherSteps = 2; // steps on the spot to bring its feet together, after getting up
 	double riseMost = 8, riseDamp = 1.9;
 	double pitch = 0, tall = 0;                                          // standing: trunk leans forward by this (rad); height of the weight if not 0 (m). For getting up out of a squat

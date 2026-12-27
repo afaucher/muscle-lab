@@ -8,6 +8,40 @@ const STIFF := 6000.0
 const MOST := 450.0
 const ROOM := 0.95      # how much space one likes to have, middle to middle
 
+## The way round walls and crates: a coarse map of where there is room, made once per level, and straight stretches between corners.
+static var room: AStarGrid2D = null
+const CELL := 0.2
+static func map(solids: Array, area: Rect2, clear := 0.4) -> void:
+	room = AStarGrid2D.new(); room.region = Rect2i(Vector2i((area.position / CELL).floor()), Vector2i((area.size / CELL).ceil())); room.cell_size = Vector2(CELL, CELL); room.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES; room.update(); var r := room.region
+	for x in range(r.position.x, r.end.x):
+		for y in range(r.position.y, r.end.y):
+			for s in solids:
+				var q: Vector3 = s.x.affine_inverse() * Vector3(x * CELL, s.x.origin.y, y * CELL); var out := Vector2(maxf(0.0, absf(q.x) - s.hs.x), maxf(0.0, absf(q.z) - s.hs.z))
+				if out.length() < clear: room.set_point_solid(Vector2i(x, y)); break
+
+static func _open(a: Vector2, b: Vector2) -> bool:
+	var n := ceili(a.distance_to(b) / (CELL * 0.5)); for i in n + 1: var c := Vector2i((a.lerp(b, float(i) / maxi(n, 1)) / CELL).round()); if not room.is_in_boundsv(c) or room.is_point_solid(c): return false
+	return true
+
+static func _near(p: Vector2) -> Vector2i:   # the nearest place there is room to stand
+	var c := Vector2i((p / CELL).round()); if room.is_in_boundsv(c) and not room.is_point_solid(c): return c
+	var best := c; var far := 1e9
+	for x in range(-7, 8): for y in range(-7, 8): var q := c + Vector2i(x, y); if room.is_in_boundsv(q) and not room.is_point_solid(q) and Vector2(q).distance_to(p / CELL) < far: far = Vector2(q).distance_to(p / CELL); best = q
+	return best
+
+## Corners to walk through, the last one being the goal. Empty if the way is clear.
+static func path(from: Vector3, to: Vector3) -> Array:
+	if room == null: return []
+	var a := Vector2(from.x, from.z); var b := Vector2(to.x, to.z); if _open(a, b): return []
+	var pts := room.get_point_path(_near(a), _near(b), true); var out := []; var i := 0
+	if pts.size() < 2: return []
+	var at := pts[0]
+	while i < pts.size() - 1:
+		var j := pts.size() - 1
+		while j > i + 1 and not _open(at, pts[j]): j -= 1
+		i = j; at = pts[j]; if i < pts.size() - 1: out.append(Vector3(at.x, 0, at.y))
+	return out
+
 ## Call while no physics is running. secs: how much simulated time the next step will cover.
 static func part(demons: Array, secs: float) -> void:
 	for i in demons.size():
@@ -33,7 +67,7 @@ static func way(me: DemonView, demons: Array, goal: Vector3) -> Vector3:
 		var gap: Vector3 = o.to_global(o.body.position()) - at; gap.y = 0.0; var ahead := gap.dot(dir); var off := gap.dot(side)
 		if ahead < -0.2 or ahead > 2.2 or ahead > far + 0.3 or absf(off) > ROOM: continue
 		lean += (-1.0 if off > 0.0 or (off == 0.0 and me.get_index() > o.get_index()) else 1.0) * (ROOM - absf(off)) * (1.0 - ahead / 2.4)
-	return at + (dir + side * clampf(lean, -0.8, 0.8)).normalized() * far
+	return at + (dir + side * clampf(lean, -1.3, 1.3)).normalized() * far
 
 ## Two at a time get to hit you, one from each side; the rest wait a little way back. Returns {at: where to stand off from, near: how close to come}
 static func turn(me: DemonView, demons: Array, target: Vector3, near: float) -> Dictionary:

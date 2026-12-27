@@ -10,7 +10,7 @@ const NATURES := {
 	steady = {hide = 0.12, walk_on = 0.4, bad_leg = 0.15, care = 3.0, pace = 1.0, likes = {swipe = 1.4, jab = 1.2}},
 	cautious = {hide = 0.04, walk_on = 0.55, bad_leg = 0.35, care = 1.8, pace = 0.95, likes = {jab = 2.0, backhand = 1.3}}}
 
-var demon: DemonView; var falls := 0; var steady_at := 0.0; var others := []; var covers := []; var hide_after := 0.0; var target := Vector3.ZERO; var feet := Vector3.ZERO; var nature: Dictionary = NATURES.steady; var nature_name := "steady"
+var demon: DemonView; var falls := 0; var steady_at := 0.0; var threat := 0.0; var up_after := 0.0; var last_blow := ""; var last_spot := -1; var walk_to_shoot := 14.0; var others := []; var covers := []; var hide_after := 0.0; var target := Vector3.ZERO; var feet := Vector3.ZERO; var nature: Dictionary = NATURES.steady; var nature_name := "steady"
 var no_shot_until := 0.0; var tree: BeehaveTree; var now := ""; var can := {};   # what it believes it can do
 var trail := []; var _pick := {}; var _until := 0.0
 
@@ -22,8 +22,25 @@ func think() -> void:   # only while the body's physics is idle
 	if demon.body.walking().phase == "stand": demon.settled += 0.016
 	else: demon.settled = 0.0
 	if demon.body.walking().steps > 6: falls = 0   # walking again: it may try getting up afresh next time
-	var was := now; tree.tick(); if now != was: trail.push_front(now); if trail.size() > 6: trail.pop_back()
+	demon.body.look_at_point(demon.to_local(target), 0.0 if demon.dead else 1.0); _mouth(); threat = 0.0; var was := now; tree.tick(); if now != was: trail.push_front(now); if trail.size() > 6: trail.pop_back()
 
+var _cry := 0.0
+func _mouth() -> void:   # teeth bared as it closes in, and a scream now and then
+	var t: float = demon.body.status().time; demon.face.snarl(clampf((3.0 - demon.fighter.distance(target)) / 2.0, 0.1, 1.0)); if _cry == 0.0: _cry = t + randf_range(0.5, 5.0)
+	if t > _cry and demon.fighter.doing == "": _cry = t + randf_range(6.0, 14.0); demon.say("scream" if randf() < 0.45 else "growl")
+
+## The next corner on the way to somewhere, or the place itself. Worked out again now and then, not every moment, so it walks in straight stretches.
+var _corners := []; var _path_at := -9.0; var _path_to := Vector3.INF
+func via(goal: Vector3) -> Vector3:
+	var t: float = demon.body.status().time; var at := demon.to_global(demon.body.position()); at.y = 0.0
+	if t < _path_at or t - _path_at > 4.0 or goal.distance_to(_path_to) > 0.6: _path_at = t; _path_to = goal; _corners = Crowd.path(at, goal)
+	while _corners.size() and Vector2(_corners[0].x - at.x, _corners[0].z - at.z).length() < 0.5: _corners.pop_front()
+	return _corners[0] if _corners.size() else goal
+
+## Nothing between it and you, and already facing you: it can come at a run.
+func clear_run() -> bool: return _corners.is_empty() and _path_to != Vector3.INF and demon.fighter.distance(target) > 2.2 and absf(demon.body.off_heading(demon.to_local(target))) < (0.35 if demon.manner.hurry else 0.12)
+
+func no_arms() -> bool: return maxf(minf(can.get("reach_r", 1.0), can.get("swing_r", 1.0)), minf(can.get("reach_l", 1.0), can.get("swing_l", 1.0))) < 0.3
 func floor_distance() -> float: return to_floor(feet)
 func to_floor(at: Vector3) -> float: var h: Vector3 = demon.to_global(demon.body.crawl_state().head); h.y = 0.0; at.y = 0.0; return h.distance_to(at)
 func spare_hand() -> int:   # the better hand that can still hold something, or -1
@@ -35,8 +52,15 @@ func nearest_cover() -> Variant:
 func legs_good() -> bool: return minf(can.get("leg_r", 0.0), can.get("leg_l", 0.0)) > 0.6 and minf(can.get("step_r", 0.0), can.get("step_l", 0.0)) > 0.4 and minf(can.get("reach_r", 0.0), can.get("reach_l", 0.0)) > 0.4 and can.get("upright", 1.0) > 0.6
 func can_drag() -> bool: return maxf(can.get("reach_r", 0.0), can.get("reach_l", 0.0)) > 0.2
 
-func aim_point() -> Vector3: var from := demon.to_global(demon.body.position()); from.y = target.y; return target - (target - from).normalized() * 0.12
-func stand_off() -> float: return 0.93 if demon.fighter.weapon == "club" else 0.58
+## Where the next blow goes: face, neck, either shoulder, chest. Never the same place twice running.
+const SPOTS := [Vector3(0, 0.05, 0), Vector3(0.05, -0.09, 0), Vector3(-0.17, -0.16, 0), Vector3(0.17, -0.16, 0), Vector3(0, -0.24, 0), Vector3(-0.08, 0.02, 0), Vector3(0.08, 0.02, 0)]
+func aim_point() -> Vector3:
+	var from := demon.to_global(demon.body.position()); from.y = target.y; var dir := (target - from).normalized(); var i := randi() % SPOTS.size(); if i == last_spot: i = (i + 1) % SPOTS.size()
+	last_spot = i; var o: Vector3 = SPOTS[i]; return target - dir * 0.12 + Vector3(-dir.z, 0, dir.x) * o.x + Vector3.UP * o.y
+## Where a hand takes hold of you: your collar or shoulder on that side.
+func hold_point(side: int) -> Vector3:
+	var from := demon.to_global(demon.body.position()); from.y = target.y; var dir := (target - from).normalized(); return target - dir * 0.13 + Vector3(-dir.z, 0, dir.x) * (0.14 if side == 0 else -0.14) - Vector3.UP * 0.2
+func stand_off() -> float: return 0.42 if no_arms() and demon.fighter.weapon == "bare" else 0.93 if demon.fighter.weapon == "club" else 0.58
 
 ## The best blow this body can still manage from here: what it is able to do, weighted by its nature. Kept for a moment so it doesn't flicker.
 func choose_attack(far: float) -> Dictionary:
@@ -47,8 +71,10 @@ func choose_attack(far: float) -> Dictionary:
 		if demon.fighter.weapon == "club" and a != "club": continue
 		for side in 2:
 			if not demon.fighter.able(a, side): continue
-			var z := "_r" if side == 0 else "_l"; var s: float = nature.likes.get(a, 1.0) * (0.3 + 0.7 * minf(can["swing" + z], can["reach" + z])) * randf_range(0.5, 1.0); if s > top: top = s; best = {name = a, side = side}
-	_pick = best; _until = t + 0.6; return best
+			var z := "_r" if side == 0 else "_l"; var s: float = nature.likes.get(a, 1.0) * (0.3 + 0.7 * minf(can["swing" + z], can["reach" + z])) * randf_range(0.5, 1.0) * (0.35 if a == last_blow else 1.0); if s > top: top = s; best = {name = a, side = side}
+	if far < 0.66 and demon.fighter.weapon == "bare" and demon.face.alive and (best.is_empty() or demon.fighter.holding and randf() < 0.35): best = {name = "bite", side = 0}     # teeth: when the arms are gone, or once it has hold of you
+	_pick = best; _until = t + 0.6; if best.size(): last_blow = best.name
+	return best
 
 func brace() -> void: if demon.fighter.doing == "" and demon.fighter.weapon == "bare": var side := 0 if demon.body.abilities().reach_r >= demon.body.abilities().reach_l else 1; demon.body.strike(Fighter.attacks.brace, side, Vector3.ZERO, 1.0)
-func forget() -> void: now = ""; trail.clear(); _pick = {}; can = {}; no_shot_until = 0.0; hide_after = 0.0; falls = 0; steady_at = 0.0; tree.blackboard.erase_value("can"); tree.interrupt()
+func forget() -> void: now = ""; trail.clear(); _path_at = 1e9; _cry = 0.0; _pick = {}; can = {}; no_shot_until = 0.0; hide_after = 0.0; falls = 0; steady_at = 0.0; up_after = 0.0; tree.blackboard.erase_value("can"); tree.interrupt()
