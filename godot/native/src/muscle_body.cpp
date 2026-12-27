@@ -10,6 +10,7 @@ static M3 rot(const double *p) { return Map<const RM3>(p); }
 static V3 turn(const M3 &R, const M3 &R0) { M3 E = R0 * R.transpose(); return .5 * V3(E(2, 1) - E(1, 2), E(0, 2) - E(2, 0), E(1, 0) - E(0, 1)); }
 
 void MuscleBody::prepare(mjModel *m, double mu) {
+	for (int j = 3; j < 6; j++) m->dof_armature[j] = std::max(m->dof_armature[j], .15);          // the body's turn is three hinges in a row, which line up when it lies on its side: a little extra inertia keeps that harmless
 	for (int g = 0; g < m->ngeom; g++) {
 		string gb = nameOf(m, mjOBJ_BODY, m->geom_bodyid[g]); bool grips = false; for (const char *t : {"ulna", "radius", "mc_", "thumb", "ph"}) grips |= gb.find(t) != string::npos; bool foot = isFoot(nameOf(m, mjOBJ_GEOM, g)), floor = m->geom_type[g] == mjGEOM_PLANE || (m->geom_bodyid[g] == 0 && m->geom_group[g] == 0), body = m->geom_group[g] == 4 && !foot;
 		m->geom_contype[g] = foot || body; m->geom_conaffinity[g] = floor;
