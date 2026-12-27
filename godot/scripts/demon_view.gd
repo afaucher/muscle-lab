@@ -12,27 +12,30 @@ var hurt: ShaderMaterial
 var wounded := {}
 var glow := false
 var acc := 0.0
+var beat := 0.0   # so a row of them doesn't move in step
 var ready_ok := false
 const TICK := 0.01
+
+static var shared := {}   # meshes and materials, built once however many demons there are
 
 func setup() -> bool:
 	body = Demon.new()
 	if not body.setup("res://data"): return false
-	parts = body.parts(); add_child(skel)
-	var skin := Skin.new(); var bl := body.bones()
-	for i in bl.size(): skel.add_bone(bl[i].n); skin.add_bind(i, body.bind(i))
-	var sh: Shader = load("res://shaders/muscle.gdshader"); hurt = ShaderMaterial.new(); hurt.shader = sh
-	var sw := Shader.new(); sw.code = sh.code.replace("#define WOUNDS", ""); whole = ShaderMaterial.new(); whole.shader = sw
-	var fl := Mesh.ARRAY_CUSTOM_RGBA_FLOAT; var fmt := fl << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT | fl << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT | fl << Mesh.ARRAY_FORMAT_CUSTOM2_SHIFT
-	var rids := []
+	parts = body.parts(); add_child(skel); var bl := body.bones()
+	if shared.is_empty():
+		var skin := Skin.new()
+		for i in bl.size(): skin.add_bind(i, body.bind(i))
+		var h := ShaderMaterial.new(); h.shader = load("res://shaders/muscle.gdshader"); var w := ShaderMaterial.new(); w.shader = Shader.new(); w.shader.code = h.shader.code.replace("#define WOUNDS", ""); var bm := ShaderMaterial.new(); bm.shader = load("res://shaders/bone.gdshader"); var em := ShaderMaterial.new(); em.shader = load("res://shaders/eye.gdshader")
+		var fl := Mesh.ARRAY_CUSTOM_RGBA_FLOAT; var fmt := fl << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT | fl << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT | fl << Mesh.ARRAY_FORMAT_CUSTOM2_SHIFT; var fm := []; var bo := []
+		for i in parts.size(): var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, body.part_mesh(i), [], {}, fmt); fm.append(m)
+		for i in bl.size(): var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, body.bone_mesh(i)); bo.append(m)
+		shared = {skin = skin, hurt = h, whole = w, bone = bm, eye = em, flesh = fm, bones = bo}
+	hurt = shared.hurt; whole = shared.whole; var rids := []
+	for i in bl.size(): skel.add_bone(bl[i].n)
 	for i in parts.size():
-		var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, body.part_mesh(i), [], {}, fmt)
-		var o := MeshInstance3D.new(); o.mesh = m; o.skin = skin; o.material_override = whole; skel.add_child(o); o.skeleton = o.get_path_to(skel); flesh.append(o); rids.append(o.get_instance())
+		var o := MeshInstance3D.new(); o.mesh = shared.flesh[i]; o.skin = shared.skin; o.material_override = whole; skel.add_child(o); o.skeleton = o.get_path_to(skel); flesh.append(o); rids.append(o.get_instance())
 	body.set_instances(rids)
-	var bm := ShaderMaterial.new(); bm.shader = load("res://shaders/bone.gdshader")
-	for i in bl.size():
-		var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, body.bone_mesh(i))
-		var o := MeshInstance3D.new(); o.mesh = m; o.material_override = bm; add_child(o); bones.append(o)
+	for i in bl.size(): var o := MeshInstance3D.new(); o.mesh = shared.bones[i]; o.material_override = shared.bone; add_child(o); bones.append(o)
 	_eyes(); refresh(1.0); ready_ok = true; return true
 
 func _eyes() -> void:
@@ -41,7 +44,7 @@ func _eyes() -> void:
 	for i in parts.size():
 		if parts[i].n != "Orbital part of orbicularis oculi": continue
 		var c := flesh[i].mesh.get_aabb().get_center(); var s := MeshInstance3D.new(); var b := SphereMesh.new(); b.radius = 0.0125; b.height = 0.025; s.mesh = b
-		var m := ShaderMaterial.new(); m.shader = load("res://shaders/eye.gdshader"); s.material_override = m; s.position = c + Vector3(0, 0.0, -0.014); bones[h].add_child(s)
+		s.material_override = shared.eye; s.position = c + Vector3(0, 0.0, -0.014); bones[h].add_child(s)
 
 ## Move everything you see to where the physics is; k blends between the last two physics ticks.
 func refresh(k: float) -> void:
@@ -49,11 +52,15 @@ func refresh(k: float) -> void:
 	for i in bones.size(): bones[i].transform = body.bone_pose(i) * body.bind(i)
 	body.push_state(1.0, glow)
 
-## Collect the finished physics, show it, then start the next batch on the other thread.
-func step(dt: float, pose: Callable, between := Callable()) -> void:
-	body.sync(); acc += dt; var n := mini(int(acc / TICK), 5); refresh(clampf(acc / TICK - n, 0.0, 1.0)); acc = fmod(acc, TICK) if n == 5 else acc - n * TICK
-	if between.is_valid(): between.call()
-	if n > 0: pose.call(body.status().time); body.advance(n)
+var waited := 0.0   # milliseconds spent waiting for this demon's physics last frame
+var due := 0
+
+## Collect the finished physics and show it. Physics runs on its own thread between gather() and launch().
+func gather(dt: float) -> void:
+	var t := Time.get_ticks_usec(); body.sync(); waited = (Time.get_ticks_usec() - t) / 1000.0
+	acc += dt; due = mini(int(acc / TICK), 5); acc = minf(acc - due * TICK, TICK); refresh(clampf(acc / TICK, 0.0, 1.0))
+
+func launch(pose: Callable) -> void: if due > 0: pose.call(self, body.status().time); body.advance(due)
 
 func shoot(from: Vector3, dir: Vector3) -> Dictionary: return body.raycast(to_local(from), (global_basis.inverse() * dir).normalized())
 

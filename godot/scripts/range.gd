@@ -1,21 +1,47 @@
 extends Node3D
-## Shooting range: one free-standing demon, moved only by its muscles.
+## Shooting range: free-standing demons, moved only by their muscles.
 
-var demon := DemonView.new()
+var demons: Array[DemonView] = []
+var demon: DemonView   # the one last hit; its state is the one on screen
 var cam := Camera3D.new(); var yaw := 0.35; var pitch := -0.02; var dist := 3.1; var look := Vector3(0, 1.0, 0); var shake := 0.0
 var tool := 0; var scale_t := 1.0; var frozen := false; var layer := 1; var queue := []; var shots := []; var replay := []; var log_lines := []
 var flash := OmniLight3D.new(); var spurts := []; var ui := {}; var fell_note := false; var snd := {}
-const TOOLS := [["Tear", "Rips the muscle where you hit it"], ["Seize", "The muscle cramps and won't let go"], ["Shove", "Pushes without hurting. Hold Shift to shove hard"]]
+## hole = radius torn in the muscle (metres), kick = push along the shot (newton-seconds), rate = shots a second (0 = one per click)
+const TOOLS := [
+	{n = "Pistol", d = "One clean hole", hole = 0.021, kick = 5.0, rate = 0.0, pellets = 1, spread = 0.0, blast = 0.0},
+	{n = "Exploding rounds", d = "Bursts inside the flesh and takes the deep muscles too", hole = 0.024, kick = 13.0, rate = 0.0, pellets = 1, spread = 0.0, blast = 0.062},
+	{n = "Machine gun", d = "Hold to fire. The aim climbs", hole = 0.014, kick = 2.6, rate = 11.0, pellets = 1, spread = 0.007, blast = 0.0},
+	{n = "Shotgun", d = "Nine pellets that spread with distance", hole = 0.013, kick = 2.4, rate = 0.0, pellets = 9, spread = 0.03, blast = 0.0},
+	{n = "Seize", d = "The muscle cramps and won't let go", hole = 0.0, kick = 1.0, rate = 0.0, pellets = 1, spread = 0.0, blast = 0.0},
+	{n = "Shove", d = "Pushes without hurting. Hold Shift to shove hard", hole = 0.0, kick = 11.0, rate = 0.0, pellets = 1, spread = 0.0, blast = 0.0}]
+const SEIZE := 4
+const SHOVE := 5
 const HOLE := 0.021
+var trigger := false; var cool := 0.0; var climb := 0.0; var dice := RandomNumberGenerator.new()
 
 func _ready() -> void:
 	_hall(); _hud(); add_child(cam); cam.fov = 38; cam.near = 0.05; cam.add_child(flash); flash.light_energy = 0; flash.omni_range = 9; flash.light_color = Color(1, 0.75, 0.45); flash.position = Vector3(0.12, -0.1, -0.4)
-	add_child(demon)
-	if not demon.setup(): ui.say.text = "The demon could not be loaded. Check that the data and bin folders are complete."; set_process(false); return
+	if not add_demon(): ui.say.text = "The demon could not be loaded. Check that the data and bin folders are complete."; set_process(false); return
 	_sounds(); _aim_cam()
 	var a := OS.get_cmdline_user_args()
 	if a.size() > 1 and a[1] == "play": _play_test(a[2] if a.size() > 2 else "user://")
 	elif a.size() > 0 and a[0] == "test": set_process(false); _test(a)
+
+func add_demon() -> bool:
+	var d := DemonView.new(); add_child(d); if not d.setup(): d.queue_free(); return false
+	demons.append(d); if demon == null: demon = d
+	d.beat = 1.7 * (demons.size() - 1); if layer > 1: d.peel(layer)
+	d.glow = demon.glow; _line_up(); return true
+
+func drop_demon() -> void:
+	if demons.size() < 2: return
+	var d: DemonView = demons.pop_back(); d.body.sync(); if demon == d: demon = demons[0]
+	shots = shots.filter(func(s): return s.who != d); replay = replay.filter(func(s): return s.who != d); d.queue_free(); _line_up()
+
+func _line_up() -> void:   # side by side, then in rows of five
+	var n := demons.size()
+	for i in n: var row := i / 5; var in_row := mini(5, n - row * 5); demons[i].position = Vector3((i % 5 - (in_row - 1) * 0.5) * 1.35, 0, -1.5 * row)
+	dist = maxf(dist, 3.1 + 0.75 * (mini(n, 5) - 1)) if n > 1 else 3.1
 
 func _hall() -> void:
 	var env := Environment.new(); env.background_mode = Environment.BG_COLOR; env.background_color = Color(0.006, 0.007, 0.009); env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.ambient_light_color = Color(0.5, 0.6, 0.75); env.ambient_light_energy = 0.12
@@ -35,9 +61,9 @@ func _label(parent: Control, size: int, col := Color(0.93, 0.89, 0.82)) -> Label
 func _hud() -> void:
 	var c := CanvasLayer.new(); add_child(c); var r := Control.new(); r.set_anchors_preset(Control.PRESET_FULL_RECT); r.mouse_filter = Control.MOUSE_FILTER_IGNORE; c.add_child(r); ui.root = r
 	var tl := VBoxContainer.new(); tl.position = Vector2(28, 22); r.add_child(tl); ui.say = _label(tl, 30); ui.sub = _label(tl, 17, Color(0.72, 0.7, 0.66))
-	var tr := VBoxContainer.new(); tr.set_anchors_preset(Control.PRESET_TOP_RIGHT); tr.offset_left = -400; tr.offset_top = 26; tr.offset_right = -28; r.add_child(tr); ui.hurt = _label(tr, 18); ui.hurt.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; ui.hurt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var bl := VBoxContainer.new(); bl.set_anchors_preset(Control.PRESET_BOTTOM_LEFT); bl.offset_left = 28; bl.offset_top = -88; r.add_child(bl); ui.tools = _label(bl, 20); ui.keys = _label(bl, 15, Color(0.62, 0.6, 0.57))
-	ui.keys.text = "Click to fire   Right-drag to look around   Wheel to zoom   1 2 3 effect   Space slow motion   F freeze   R reset   T same shots again   Tab peel a layer   G show effort"
+	var tr := VBoxContainer.new(); tr.set_anchors_preset(Control.PRESET_TOP_RIGHT); tr.offset_left = -400; tr.offset_top = 26; tr.offset_right = -28; tr.grow_horizontal = Control.GROW_DIRECTION_BEGIN; r.add_child(tr); ui.hurt = _label(tr, 18); ui.hurt.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; ui.hurt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var bl := VBoxContainer.new(); bl.set_anchors_preset(Control.PRESET_BOTTOM_LEFT); bl.offset_left = 28; bl.offset_top = -112; r.add_child(bl); ui.tools = _label(bl, 20); ui.keys = _label(bl, 15, Color(0.62, 0.6, 0.57))
+	ui.keys.text = "Click to fire   Right-drag to look around   Wheel to zoom   1 to 6 weapon   Space slow motion   F freeze   R reset   T same shots again\nTab peel a layer   G show effort   + and - add or remove a demon   C count how many this PC can run"
 	var x := Control.new(); x.set_script(load("res://scripts/crosshair.gd")); x.set_anchors_preset(Control.PRESET_FULL_RECT); x.mouse_filter = Control.MOUSE_FILTER_IGNORE; r.add_child(x)
 
 func _aim_cam() -> void:
@@ -47,83 +73,122 @@ func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventMouseMotion and e.button_mask & (MOUSE_BUTTON_MASK_RIGHT | MOUSE_BUTTON_MASK_MIDDLE):
 		if e.button_mask & MOUSE_BUTTON_MASK_MIDDLE: look.y = clampf(look.y + e.relative.y * 0.002 * dist, 0.1, 1.8)
 		else: yaw -= e.relative.x * 0.006; pitch = clampf(pitch - e.relative.y * 0.005, -1.2, 0.25)
+	elif e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT and not e.pressed: trigger = false
 	elif e is InputEventMouseButton and e.pressed:
 		match e.button_index:
-			MOUSE_BUTTON_LEFT: fire(cam.project_ray_origin(e.position), cam.project_ray_normal(e.position), tool, Input.is_key_pressed(KEY_SHIFT))
+			MOUSE_BUTTON_LEFT: trigger = true; cool = 1.0 / maxf(TOOLS[tool].rate, 1.0); aim(e.position)
 			MOUSE_BUTTON_WHEEL_UP: dist = maxf(0.6, dist * 0.9)
 			MOUSE_BUTTON_WHEEL_DOWN: dist = minf(6.0, dist * 1.1)
 	elif e is InputEventKey and e.pressed and not e.echo:
 		match e.keycode:
-			KEY_1, KEY_2, KEY_3: tool = e.keycode - KEY_1
+			KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6: tool = e.keycode - KEY_1; trigger = false
 			KEY_SPACE: scale_t = 1.0 if scale_t < 1.0 else 0.12
 			KEY_F: frozen = not frozen
-			KEY_G: demon.glow = not demon.glow
-			KEY_TAB: layer = layer % 6 + 1; queue.append(func(): demon.peel(layer))
+			KEY_G: var g := not demon.glow; for d in demons: d.glow = g
+			KEY_EQUAL, KEY_KP_ADD: queue.append(add_demon)
+			KEY_MINUS, KEY_KP_SUBTRACT: queue.append(drop_demon)
+			KEY_C: counting = 0.0; count_log.clear(); queue.append(func(): while demons.size() > 1: drop_demon())
+			KEY_TAB: layer = layer % 6 + 1; queue.append(func(): for d in demons: d.peel(layer))
 			KEY_R: replay = []; shots = []; queue.append(_reset)
 			KEY_T: replay = shots.duplicate(); shots = []; queue.append(_reset)
 
-func _reset() -> void: demon.restore(); fell_note = false; log_lines.clear(); for s in spurts: s[0].queue_free(); spurts.clear()
+func _reset() -> void:
+	for d in demons: d.restore()
+	fell_note = false; log_lines.clear(); for s in spurts: s[0].queue_free(); spurts.clear()
 
-func fire(o: Vector3, d: Vector3, kind: int, hard := false) -> void: queue.append(func(): _hit(demon.shoot(o, d), d, kind, hard)); flash.light_energy = 3.0 if kind < 2 else 0.0; shake = 1.0 if kind == 0 else 0.3; _play("shot" if kind == 0 else "thump")
+## One pull of the trigger at a point on the screen.
+func aim(at: Vector2) -> void:
+	var w: Dictionary = TOOLS[tool]; at.y -= climb * 26.0; var o := cam.project_ray_origin(at); var d := cam.project_ray_normal(at); var right := cam.global_basis.x; var up := cam.global_basis.y
+	for i in w.pellets: var a := dice.randf() * TAU; var r: float = sqrt(dice.randf()) * w.spread; var dd := (d + right * cos(a) * r + up * sin(a) * r).normalized(); var k := tool; var hard := Input.is_key_pressed(KEY_SHIFT); queue.append(func(): _aimed(o, dd, k, hard))
+	if tool < SEIZE: flash.light_energy = [3.0, 4.5, 2.2, 6.0][tool]; shake = [1.0, 1.4, 0.45, 2.0][tool]; climb = minf(climb + (0.35 if w.rate > 0.0 else 0.0), 3.0); _play(["shot", "boom", "tick", "blast"][tool])
+	else: shake = 0.3; _play("thump")
+
+func _aimed(o: Vector3, d: Vector3, kind: int, hard: bool) -> void:
+	var best := {}; for v in demons: var h := v.shoot(o, d); if not h.is_empty() and (best.is_empty() or h.distance < best.distance): best = h; demon = v
+	_hit(best, d, kind, hard)
 
 func _hit(h: Dictionary, d: Vector3, kind: int, hard: bool) -> void:
 	if h.is_empty(): return
-	shots.append({t = demon.body.status().time, h = h, d = d, k = kind, x = hard}); _apply(h, d, kind, hard)
+	shots.append({who = demon, t = demon.body.status().time, h = h, d = d, k = kind, x = hard}); _apply(h, d, kind, hard)
 
 func _apply(h: Dictionary, d: Vector3, kind: int, hard: bool) -> void:
-	var p: int = h.part; demon.body.shove(h.bone, h.point, d * (420.0 if hard else 75.0) if kind == 2 else d * 190.0, 0.15 if kind == 2 else 0.03)
-	if p >= 0: demon.body.kick(p, d * (1.6 if kind == 0 else 0.7))
-	if kind == 2: return
-	if p < 0: 
-		if kind == 0: demon.bones[h.bone].set_instance_shader_parameter("chip", Vector4(h.rest.x, h.rest.y, h.rest.z, 0.016)); _burst(h, d, true)
-		_note("Hit bone"); return
-	if kind == 1: demon.cramp(p); _note(demon.title(p) + " seized"); return
-	var left := demon.tear(h, HOLE); _burst(h, d, false); _note(demon.title(p) + (" torn through" if left <= 0.0 else ", %d%% left" % roundi(left * 100.0)))
+	var w: Dictionary = TOOLS[kind]; var p: int = h.part; var secs := 0.15 if kind == SHOVE else 0.03; demon.body.shove(h.bone, h.point, d * (w.kick * (5.5 if hard and kind == SHOVE else 1.0) / secs), secs)
+	if p >= 0: demon.body.kick(p, d * clampf(w.kick * 0.3, 0.4, 2.0))
+	if kind == SHOVE: return
+	if kind == SEIZE: if p >= 0: demon.cramp(p); _note(demon.title(p) + " seized"); return
+	if w.blast > 0.0: _explode(h, d, w); return
+	if p < 0: demon.bones[h.bone].set_instance_shader_parameter("chip", Vector4(h.rest.x, h.rest.y, h.rest.z, w.hole * 0.8)); _burst(h, d, true, w.hole / HOLE); _note("Hit bone"); return
+	var left := demon.tear(h, w.hole); _burst(h, d, false, w.hole / HOLE); _note(demon.title(p) + (" torn through" if left <= 0.0 else ", %d%% left" % roundi(left * 100.0)))
+
+func _explode(h: Dictionary, d: Vector3, w: Dictionary) -> void:
+	var at: Vector3 = h.point + d * 0.025; var gone := 0
+	for q in demon.body.blast(at, w.blast): demon.body.kick(q.part, ((h.point - at).normalized() + Vector3(0, 0.4, 0)) * 1.8 * q.share); if q.share > 0.15 and demon.tear(q, w.hole * (0.5 + 1.0 * q.share)) <= 0.0: gone += 1
+	if h.part < 0: demon.bones[h.bone].set_instance_shader_parameter("chip", Vector4(h.rest.x, h.rest.y, h.rest.z, 0.04))
+	_burst(h, d, false, 2.6); _burst(h, d, true, 1.6); flash.light_energy = 7.0; _note("Blast tore through %d muscle%s" % [gone, "" if gone == 1 else "s"])
 
 func _note(s: String) -> void: log_lines.push_front(s); if log_lines.size() > 3: log_lines.pop_back()
 
-func _burst(h: Dictionary, d: Vector3, chips: bool) -> void:
-	var g := GPUParticles3D.new(); var m := ParticleProcessMaterial.new(); m.direction = (h.normal * 0.8 - d * 0.6).normalized(); m.spread = 32; m.initial_velocity_min = 0.6; m.initial_velocity_max = 3.4; m.gravity = Vector3(0, -9.8, 0); m.scale_min = 0.3; m.scale_max = 1.3; m.damping_min = 0.2; m.damping_max = 1.2; g.process_material = m
+func _burst(h: Dictionary, d: Vector3, chips: bool, size := 1.0) -> void:
+	if spurts.size() > 40: var old = spurts.pop_front(); old[0].queue_free()
+	var g := GPUParticles3D.new(); var m := ParticleProcessMaterial.new(); m.direction = (h.normal * 0.8 - d * 0.6).normalized(); m.spread = 32; m.initial_velocity_min = 0.6; m.initial_velocity_max = 2.4 + size; m.gravity = Vector3(0, -9.8, 0); m.scale_min = 0.3; m.scale_max = 1.3; m.damping_min = 0.2; m.damping_max = 1.2; g.process_material = m
 	var q := SphereMesh.new(); q.radius = 0.0042; q.height = 0.0084; q.radial_segments = 8; q.rings = 4; var s := StandardMaterial3D.new(); s.albedo_color = Color(0.75, 0.66, 0.55) if chips else Color(0.22, 0.004, 0.006); s.roughness = 0.12; q.material = s; g.draw_pass_1 = q
-	g.amount = 26 if chips else 110; g.lifetime = 0.9; g.one_shot = true; g.explosiveness = 0.94; g.position = h.point; g.collision_base_size = 0.004; add_child(g); g.emitting = true; spurts.append([g, 1.6])
+	g.amount = maxi(6, int((26 if chips else 110) * size)); g.lifetime = 0.9; g.one_shot = true; g.explosiveness = 0.94; g.position = demon.to_global(h.point); g.collision_base_size = 0.004; add_child(g); g.emitting = true; spurts.append([g, 1.6])
 
-func _pose(t: float) -> void: var q := Menace.pose(t); var low: float = q.lower; q.erase("lower"); demon.body.set_pose(q, low)
+func _pose(d: DemonView, t: float) -> void: var q := Menace.pose(t, d.beat); var low: float = q.lower; q.erase("lower"); d.body.set_pose(q, low)
 
 func _process(dt: float) -> void:
-	var s := 0.0 if frozen else scale_t; shake = maxf(0.0, shake - dt * 7.0); flash.light_energy = maxf(0.0, flash.light_energy - dt * 40.0); _aim_cam()
+	var s := 0.0 if frozen else scale_t; shake = maxf(0.0, shake - dt * 7.0); climb = maxf(0.0, climb - dt * (0.0 if trigger else 6.0)); cool -= dt
+	if trigger and TOOLS[tool].rate > 0.0 and cool <= 0.0: cool = 1.0 / TOOLS[tool].rate; aim(get_viewport().get_mouse_position())
+	flash.light_energy = maxf(0.0, flash.light_energy - dt * 40.0); _aim_cam()
 	for p in spurts.duplicate(): p[0].speed_scale = maxf(0.0001, s); p[1] -= dt * s; if p[1] <= 0.0: p[0].queue_free(); spurts.erase(p)
-	demon.step(dt * s, _pose, _between); _show()
+	for d in demons: d.gather(dt * s)
+	_between()
+	for d in demons: d.launch(_pose)
+	_count(dt); _show()
+
+var counting := -1.0; var count_log := []; var frame_ms := []
+## Adds demons one at a time and stops when the game can no longer keep up, so the answer is for this PC.
+func _count(dt: float) -> void:
+	if counting < 0.0: return
+	counting += dt; if counting > 1.5: frame_ms.append(dt * 1000.0)
+	if counting < 4.0: return
+	frame_ms.sort(); var slow: float = frame_ms[int(frame_ms.size() * 0.95)] if frame_ms.size() else 999.0; var phys := 0.0; for d in demons: phys = maxf(phys, d.body.status().ms_per_tick)
+	count_log.append("%d: slowest frames %.0f ms, physics %.1f of 10 ms" % [demons.size(), slow, phys]); print(count_log[-1]); frame_ms.clear(); counting = 0.0
+	if slow > 20.0 or phys > 9.0 or demons.size() >= 20: counting = -1.0; count_log.append("This PC keeps up with %d" % maxi(0, demons.size() - (1 if slow > 20.0 or phys > 9.0 else 0)) if slow <= 20.0 or phys <= 9.0 or demons.size() > 1 else "This PC can't keep up with one"); print(count_log[-1])
+	else: add_demon()
 
 func _between() -> void:
 	for c in queue: c.call()
 	queue.clear(); var t: float = demon.body.status().time
-	while replay.size() > 0 and replay[0].t <= t + 0.001: var r = replay.pop_front(); shots.append(r); _apply(r.h, r.d, r.k, r.x); flash.light_energy = 3.0; _play("shot" if r.k == 0 else "thump")
+	while replay.size() > 0 and replay[0].t <= t + 0.001: var r = replay.pop_front(); demon = r.who; shots.append(r); _apply(r.h, r.d, r.k, r.x); flash.light_energy = 3.0; _play(["shot", "boom", "tick", "blast", "thump", "thump"][r.k])
 
 func _show() -> void:
 	var st := demon.body.status(); var hp := demon.body.health(); var L := []
 	for i in demon.wounded:
-		var seized: bool = demon.flesh[i].get_instance_shader_parameter("seized") == 1.0; if hp[i] < 1.0 or seized: L.append([hp[i], demon.title(i) + ("  seized" if seized and hp[i] >= 1.0 else ("  gone" if hp[i] <= 0.0 else "  %d%%" % roundi(hp[i] * 100.0)))])
+		var seized: bool = demon.flesh[i].get_instance_shader_parameter("seized") == 1.0; if hp[i] < 1.0 or seized: L.append([hp[i] - demon.parts[i].vol * 1e-5, demon.title(i) + ("  seized" if seized and hp[i] >= 1.0 else ("  gone" if hp[i] <= 0.0 else "  %d%%" % roundi(hp[i] * 100.0)))])
 	L.sort_custom(func(a, b): return a[0] < b[0]); ui.hurt.text = "\n".join(L.slice(0, 14).map(func(a): return a[1])) + ("\nand %d more" % (L.size() - 14) if L.size() > 14 else "")
 	ui.say.text = "Standing" if st.standing else "Down"; if st.standing and st.sway > 0.05: ui.say.text = "Losing its balance"
-	ui.sub.text = ("Average muscle effort %.0f%%" % (st.effort * 100.0) if st.standing else "Fell %.1f seconds in. Press R to stand it up again, or T to fire the same shots." % st.fell_at) + ("\n" + log_lines[0] if log_lines.size() else "") + "\nPhysics %.1f ms per 10 ms, %d frames per second" % [st.ms_per_tick, Engine.get_frames_per_second()] + ("   Slow motion" if scale_t < 1.0 else "") + ("   Frozen" if frozen else "") + ("   Peeled to layer %d" % layer if layer > 1 else "")
-	ui.tools.text = "   ".join(range(3).map(func(i): return ("[ %d %s ]" if i == tool else "  %d %s  ") % [i + 1, TOOLS[i][0]])) + "      " + TOOLS[tool][1]
+	ui.sub.text = ("Average muscle effort %.0f%%" % (st.effort * 100.0) if st.standing else "Fell %.1f seconds in. Press R to stand it up again, or T to fire the same shots." % st.fell_at) + ("\n" + log_lines[0] if log_lines.size() else "") + "\nPhysics %.1f ms per 10 ms each, %d frames per second, %d demon%s" % [st.ms_per_tick, Engine.get_frames_per_second(), demons.size(), "" if demons.size() == 1 else "s"] + ("   Slow motion" if scale_t < 1.0 else "") + ("   Frozen" if frozen else "") + ("   Peeled to layer %d" % layer if layer > 1 else "")
+	if count_log.size() or counting >= 0.0: ui.sub.text += "\nCounting how many demons this PC can run\n" + "\n".join(count_log.slice(-6)) if counting >= 0.0 else "\n" + "\n".join(count_log.slice(-4))
+	ui.tools.text = "   ".join(range(TOOLS.size()).map(func(i): return ("[ %d %s ]" if i == tool else "  %d %s  ") % [i + 1, TOOLS[i].n])) + "      " + TOOLS[tool].d
 
 func _play(n: String) -> void: if snd.has(n): snd[n].pitch_scale = randf_range(0.92, 1.08) * lerpf(0.5, 1.0, scale_t); snd[n].play()
 
 func _sounds() -> void:   # made from noise, so there are no sound files to ship
-	for k in ["shot", "thump"]:
-		var n := 22050 / 2; var b := PackedByteArray(); b.resize(n * 2); var lp := 0.0; var rng := RandomNumberGenerator.new(); rng.seed = 3
+	for k in {shot = [14.0, 9.0, 62.0], boom = [5.0, 4.0, 41.0], tick = [26.0, 22.0, 90.0], blast = [8.0, 6.0, 50.0], thump = [40.0, 20.0, 78.0]}:
+		var q: Array = {shot = [14.0, 9.0, 62.0], boom = [5.0, 4.0, 41.0], tick = [26.0, 22.0, 90.0], blast = [8.0, 6.0, 50.0], thump = [40.0, 20.0, 78.0]}[k]
+		var n := 22050; var b := PackedByteArray(); b.resize(n * 2); var lp := 0.0; var rng := RandomNumberGenerator.new(); rng.seed = 3
 		for i in n:
-			var t := i / 22050.0; var w := rng.randf_range(-1, 1); lp += (w - lp) * (0.5 * exp(-t * 14.0) + 0.03); var v := lp * exp(-t * 9.0) * 1.6 + w * exp(-t * 90.0) * 0.7 + sin(TAU * 62.0 * t * exp(-t * 3.0)) * exp(-t * 16.0) * 0.8
-			if k == "thump": v = sin(TAU * 78.0 * t * exp(-t * 4.0)) * exp(-t * 20.0) * 0.8 + lp * exp(-t * 40.0) * 0.5
-			b.encode_s16(i * 2, int(clampf(v, -1, 1) * 26000))
-		var a := AudioStreamWAV.new(); a.format = AudioStreamWAV.FORMAT_16_BITS; a.mix_rate = 22050; a.data = b; var p := AudioStreamPlayer.new(); p.stream = a; p.volume_db = -9; add_child(p); snd[k] = p
+			var t := i / 22050.0; var w := rng.randf_range(-1, 1); lp += (w - lp) * (0.5 * exp(-t * q[0]) + 0.03); var v := lp * exp(-t * q[1]) * (0.5 if k == "thump" else 1.6) + (0.0 if k == "thump" else w * exp(-t * 90.0) * 0.7) + sin(TAU * q[2] * t * exp(-t * 3.0)) * exp(-t * q[1] * 1.7) * 0.8
+			b.encode_s16(i * 2, int(clampf(v, -1, 1) * 26000 * (1.0 - t)))
+		var a := AudioStreamWAV.new(); a.format = AudioStreamWAV.FORMAT_16_BITS; a.mix_rate = 22050; a.data = b; var p := AudioStreamPlayer.new(); p.stream = a; p.volume_db = -9; p.max_polyphony = 4; add_child(p); snd[k] = p
 
 # ---- hands-off checks:  godot --path . -- test <scenario> [picture folder]
 func _run(secs: float) -> void:
-	for i in int(secs / 0.01): demon.body.sync(); _between(); _pose(demon.body.status().time); demon.body.advance(1)
+	for i in int(secs / 0.01): demon.body.sync(); _between(); _pose(demon, demon.body.status().time); demon.body.advance(1)
 	demon.body.sync()
 func _snap(f: String) -> void:
+	flash.light_energy = 0.0; shake = 0.0; climb = 0.0
 	demon.refresh(1.0); _show(); _aim_cam()
 	for i in 3: await get_tree().process_frame
 	await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(f)
@@ -138,7 +203,7 @@ func _play_test(out: String) -> void:   # presses the real keys and buttons
 	var at := func(b: String) -> Vector2:
 		var i := demon.body.bones().find_custom(func(x): return x.n == b)
 		return get_viewport().get_screen_transform() * cam.unproject_position(demon.bones[i].global_transform * demon.bones[i].mesh.get_aabb().get_center())
-	await w.call(3.0); _click(at.call("femur_r")); await w.call(1.0); _click(at.call("femur_r")); await w.call(1.0); _key(KEY_2); await w.call(0.3); _click(at.call("humerus_r")); await w.call(1.0); print("log ", log_lines, " shots ", shots.size()); await pic.call("p0.png")
+	await w.call(3.0); _click(at.call("femur_r")); await w.call(1.0); _click(at.call("femur_r")); await w.call(1.0); _key(KEY_5); await w.call(0.3); _click(at.call("humerus_r")); await w.call(1.0); print("log ", log_lines, " shots ", shots.size()); await pic.call("p0.png")
 	_key(KEY_G); _key(KEY_TAB); _key(KEY_SPACE); await w.call(1.5); print("glow ", demon.glow, " layer ", layer, " speed ", scale_t); await pic.call("p1.png"); _key(KEY_SPACE); _key(KEY_T); await w.call(8.0); print("replayed ", shots.size(), " left ", replay.size(), " ", log_lines); _key(KEY_F); await w.call(1.0); var t0: float = demon.body.status().time; await w.call(1.0); print("frozen ", demon.body.status().time == t0); _key(KEY_F); _key(KEY_R); await w.call(1.0); print("after reset ", demon.wounded.size(), " ", ui.say.text); get_tree().quit()
 func _test(a: PackedStringArray) -> void:
 	var out: String = a[2] if a.size() > 2 else "user://"
@@ -163,6 +228,20 @@ func _test(a: PackedStringArray) -> void:
 			for k in 20: demon.shoot(Vector3(0.3, 1.2, 3), Vector3(-0.1, -0.1, -1).normalized())
 			print("one shot test takes %.1f ms" % ((Time.get_ticks_usec() - t0) / 20000.0))
 			for f in [75.0, 420.0]: demon.restore(); _run(4.0); demon.body.shove(6, demon.body.bone_pose(6).origin, Vector3(0, 0, -f), 0.15); _run(3.0); print("shove %d N standing=%s" % [f, demon.body.status().standing])
+		"weapons":
+			dist = 2.4; look = Vector3(0, 0.95, 0); var n := 0
+			for v in [[0, "femur_r", 1], [1, "femur_r", 1], [2, "femur_r", 14], [3, "femur_r", 1], [3, "torso", 1], [1, "humerus_r", 1]]:
+				_reset(); _run(4.0); demon.refresh(1.0); tool = v[0]; _aim_cam(); var i := demon.body.bones().find_custom(func(x): return x.n == v[1]); var c: Vector3 = demon.bones[i].global_transform * demon.bones[i].mesh.get_aabb().get_center()
+				for k in v[2]: aim(cam.unproject_position(c)); _run(0.09); demon.refresh(1.0)
+				_run(0.12); var hp := demon.body.health(); var lost := 0; for x in hp: if x <= 0.0: lost += 1
+				print("%s at %s: %d gone, %d hurt, " % [TOOLS[v[0]].n, v[1], lost, demon.wounded.size()], log_lines[0] if log_lines.size() else "missed"); look = c; dist = 1.3; await _snap(out + "/w%d.png" % n); look = Vector3(0, 0.95, 0); dist = 2.4; _run(3.0); print("   3 s later standing=", demon.body.status().standing); n += 1
+		"three":
+			add_demon(); add_demon()
+			for i in 500:
+				for d in demons: d.body.sync()
+				for d in demons: _pose(d, d.body.status().time); d.body.advance(1)
+			for d in demons: d.body.sync(); d.refresh(1.0); print("standing ", d.body.status().standing, " ", d.body.status().ms_per_tick)
+			dist = 5.0; _aim_cam(); await _snap(out + "/three.png")
 		"arms":
 			var n := 0
 			for v in [{shoulder_rot = 20.0}, {shoulder_rot = 55.0}, {shoulder_rot = 20.0, elv_angle = 85.0, pro_sup = -40.0}, {shoulder_rot = 55.0, elv_angle = 85.0, pro_sup = -40.0}, {shoulder_rot = -20.0, elv_angle = 85.0, pro_sup = -40.0}, {shoulder_rot = 35.0, elv_angle = 70.0, pro_sup = -70.0, flexion = 25.0}]:

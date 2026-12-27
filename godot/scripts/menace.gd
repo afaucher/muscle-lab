@@ -5,8 +5,8 @@ class_name Menace
 static var trial := {}
 static func ease5(x: float) -> float: x = clampf(x, 0.0, 1.0); return x * x * x * (10.0 - 15.0 * x + 6.0 * x * x)
 
-static func pose(t: float) -> Dictionary:
-	var up := ease5((t - 0.4) / 1.4); var k := lerpf(10.0, 31.0 + 9.0 * sin(t * 1.15), up); var q := {}
+static func pose(t: float, beat := 0.0) -> Dictionary:
+	var up := ease5((t - 0.4) / 1.4); t += beat; var k := lerpf(10.0, 31.0 + 9.0 * sin(t * 1.15), up); var q := {}
 	for z in ["r", "l"]:
 		var ph: float = 0.0 if z == "r" else 2.1
 		q["knee_angle_" + z] = k; q["hip_flexion_" + z] = k * 0.95; q["ankle_angle_" + z] = k * 0.42

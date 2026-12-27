@@ -7,8 +7,9 @@ activate, then simulates the body moving under those muscle forces alone.
 
 Double-click `godot/play.cmd`. The first run downloads Godot 4.7 into `godot/build/` (about 80 MB) and checks it; nothing is installed.
 
-Click to fire. Right-drag to look around, wheel to zoom. **1 2 3** tear, seize or shove (Shift shoves hard). **Space** slow motion,
-**F** freeze, **R** reset, **T** fire the same shots again, **Tab** peel a layer, **G** show how hard each muscle is working.
+Click to fire. Right-drag to look around, wheel to zoom. **1** pistol, **2** exploding rounds, **3** machine gun (hold), **4** shotgun, **5** seize,
+**6** shove (Shift shoves hard). **Space** slow motion, **F** freeze, **R** reset, **T** fire the same shots again, **Tab** peel a layer,
+**G** show how hard each muscle is working. **+** and **-** add or remove a demon; **C** counts how many your PC can run.
 
 ## What is here
 

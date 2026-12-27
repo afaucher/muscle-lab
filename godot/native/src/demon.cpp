@@ -105,6 +105,15 @@ double Demon::wound(int i, const Vector3 &rest, double s, double rad) {         
 	if (i < (int)inst.size()) { RenderingServer *Rs = RenderingServer::get_singleton(); const char *n[3] = {"wound", "wound_2", "wound_3"}; for (size_t k = 0; k < holes[i].size(); k++) Rs->instance_geometry_set_shader_parameter(inst[i], n[k], holes[i][k]); Rs->instance_geometry_set_shader_parameter(inst[i], "seized", q.seized); }
 	return q.health;
 }
+Array Demon::blast(const Vector3 &at, double rad) const {                          // every part with flesh within reach: where it was nearest, and how much of the blast it gets
+	Array out; vector<Transform3D> X(shown.size()); for (size_t i = 0; i < X.size(); i++) X[i] = shown[i] * A->bind[i];
+	for (size_t i = 0; i < A->parts.size(); i++) {
+		if (hidden[i] || cut[i].y >= 0) continue; const Part &p = A->parts[i]; float m = p.mirror ? -1 : 1, best = rad * rad; int bk = -1;
+		for (int k = 0; k < p.nv; k++) { const float *v = &A->V[18 * (p.v0 + k)]; const uint8_t *s = &A->S[8 * (p.sk + k)]; Vector3 a(v[0] * m, v[1], v[2]), q; for (int j = 0; j < 4; j++) if (s[4 + j]) q += X[s[j]].xform(a) * (s[4 + j] / 255.f); float d = q.distance_squared_to(at); if (d < best) { best = d; bk = k; } }
+		if (bk < 0) continue; const float *v = &A->V[18 * (p.v0 + bk)]; Dictionary r; r["part"] = (int)i; r["rest"] = Vector3(v[0] * m, v[1], v[2]); r["s"] = v[16]; r["share"] = 1 - sqrt(best) / rad; out.push_back(r);
+	}
+	return out;
+}
 void Demon::seize(int i, bool on) { if (st[i].health <= 0) return; st[i].seized = on; refresh(); if (i < (int)inst.size()) RenderingServer::get_singleton()->instance_geometry_set_shader_parameter(inst[i], "seized", on ? 1. : 0.); }
 void Demon::heal(int i) { st[i].health = 1; st[i].seized = 0; holes[i].clear(); cut[i] = Vector2(0, -1); refresh(); }
 void Demon::shove(int i, const Vector3 &pt, const Vector3 &f, double secs) { int k = A->body[i]; Vector3 l = shown[i].affine_inverse().xform(pt); Eigen::Vector3d at = down(l); b.pushes.push_back({k, down(f), at, secs}); }
@@ -114,5 +123,5 @@ PackedFloat32Array Demon::activation() const { PackedFloat32Array a; a.resize(st
 Dictionary Demon::status() const { Dictionary r; r["standing"] = b.active; r["fell_at"] = fell; r["time"] = ticks * b.dt; r["sway"] = b.comerr.head<2>().norm(); r["effort"] = b.a.size() ? b.a.mean() : 0.; r["floor_newtons"] = b.floorN; r["ms_per_tick"] = ms; r["head_height"] = b.d->xpos[3 * b.bHead + 2]; return r; }
 void Demon::_bind_methods() {
 #define M(n, ...) ClassDB::bind_method(D_METHOD(#n, ##__VA_ARGS__), &Demon::n)
-	M(setup, "dir"); M(parts); M(bones); M(part_mesh, "part"); M(bone_mesh, "bone"); M(bind, "bone"); M(bone_pose, "bone"); M(reset); M(set_pose, "degrees", "lower"); M(advance, "ticks"); M(sync); M(show_on, "skeleton", "alpha"); M(set_instances, "rids"); M(push_state, "wobble", "glow"); M(raycast, "origin", "direction"); M(wound, "part", "rest", "s", "radius"); M(seize, "part", "on"); M(heal, "part"); M(shove, "bone", "point", "force", "seconds"); M(kick, "part", "velocity"); M(set_hidden, "part", "hidden"); M(health); M(activation); M(status); M(limp, "on"); M(is_limp);
+	M(setup, "dir"); M(parts); M(bones); M(part_mesh, "part"); M(bone_mesh, "bone"); M(bind, "bone"); M(bone_pose, "bone"); M(reset); M(set_pose, "degrees", "lower"); M(advance, "ticks"); M(sync); M(show_on, "skeleton", "alpha"); M(set_instances, "rids"); M(push_state, "wobble", "glow"); M(raycast, "origin", "direction"); M(wound, "part", "rest", "s", "radius"); M(seize, "part", "on"); M(blast, "at", "radius"); M(heal, "part"); M(shove, "bone", "point", "force", "seconds"); M(kick, "part", "velocity"); M(set_hidden, "part", "hidden"); M(health); M(activation); M(status); M(limp, "on"); M(is_limp);
 }
