@@ -1,5 +1,7 @@
 #include "demon.h"
 #include "gaitfile.h"
+#include <fstream>
+#include <sstream>
 #include <chrono>
 #include <cstring>
 #include <godot_cpp/classes/file_access.hpp>
@@ -31,12 +33,19 @@ static bool load(const String &dir) {
 	A = a; return true;
 }
 bool Demon::setup(const String &dir) {
-	if (!load(dir)) return false; measureWhole(A->m, A->stand); own = mj_copyModel(nullptr, A->m); if (!own || !b.init(own)) return false; arms = new Arms(b, own); crawler = new Crawler(b); int n = A->parts.size(); st.resize(n); hidden.assign(n, 0); inst.assign(n, RID()); holes.resize(n); cut.assign(n, Vector2(0, -1)); prev.resize(A->body.size()); cur = shown = prev; ok = true; reset(); th = std::thread(&Demon::loop, this); return true;
+	if (!load(dir)) return false; measureWhole(A->m, A->stand); own = mj_copyModel(nullptr, A->m); if (!own || !b.init(own)) return false; { std::string at = ProjectSettings::get_singleton()->globalize_path(dir).utf8().get_data(); learn_gaits(at + "/gaits", false); learn_gaits(at + "/../../gaits", true); } arms = new Arms(b, own); crawler = new Crawler(b); int n = A->parts.size(); st.resize(n); hidden.assign(n, 0); inst.assign(n, RID()); holes.resize(n); cut.assign(n, Vector2(0, -1)); prev.resize(A->body.size()); cur = shown = prev; ok = true; reset(); th = std::thread(&Demon::loop, this); return true;
 }
 Demon::~Demon() { if (th.joinable()) { { std::lock_guard<std::mutex> l(mu); quit = true; } cv.notify_all(); th.join(); } delete arms; delete crawler; }
-void Demon::limp_gait() {                                                           // what it changes about its walk to spare a bad leg
-	for (int k = 0; k < 2; k++) { double have = 0, all = 0; for (const char *n : {"soleus_", "gasmed_", "gaslat_"}) { int i = mj_name2id(own, mjOBJ_ACTUATOR, (std::string(n) + (k ? "l" : "r")).c_str()); if (i < 0) continue; double f = own->actuator_gainprm[mjNGAIN * i + 2]; f = f > 0 ? f : 1; all += f; have += f * (b.seized[i] > 0 ? 0 : b.health[i]); }
-		b.gait.toePress[k] = all > 0 ? -.03 * (1 - have / all) : 0; }                    // a dead calf can't hold the front of the foot down: keep the weight off the toes
+static const char *INJURY[][3] = {{"quads", "recfem_ vasint_ vaslat_ vasmed_", ""}, {"glutes", "glmed1_ glmed2_ glmed3_ glmin1_ glmin2_ glmin3_", ""}, {"hamstrings", "bflh_ semimem_ semiten_", ""}, {"shin", "tibant_ edl_ ehl_", ""}, {"calf", "soleus_ gasmed_ gaslat_", "alone"}}; // worst first. "alone": manageable without a gait of its own
+void Demon::learn_gaits(const std::string &dir, bool trained) {                       // <injury>_r.txt; the trainer's own files count only once most of its walks arrive
+	for (auto &n : INJURY) { std::string f = dir + "/" + n[0] + "_r.txt", l, k; Gait g; if (!loadGait(f.c_str(), g)) continue; if (trained) { std::ifstream z(f); int got = 0, of = 0; while (std::getline(z, l)) if (sscanf(l.c_str(), "arrived %d of %d", &got, &of) == 2) break; if (of < 5 || got < .7 * of) continue; } gaits[n[0]] = g; }
+}
+void Demon::limp_gait() {                                                           // how it walks to spare a bad leg
+	double lost[2][5]; for (int k = 0; k < 2; k++) for (int i = 0; i < 5; i++) { std::istringstream z(INJURY[i][1]); std::string n; double have = 0, all = 0; while (z >> n) { int c = mj_name2id(own, mjOBJ_ACTUATOR, (n + (k ? "l" : "r")).c_str()); if (c < 0) continue; double f = own->actuator_gainprm[mjNGAIN * c + 2]; f = f > 0 ? f : 1; all += f; have += f * (b.seized[c] > 0 ? 0 : b.health[c]); } lost[k][i] = all > 0 ? 1 - have / all : 0; }
+	Gait g; limping = ""; lame = false; for (int i = 0; i < 5 && limping.empty(); i++) { int k = lost[1][i] > lost[0][i]; if (lost[k][i] < .6) continue; auto f = gaits.find(INJURY[i][0]); if (lost[1 - k][i] > .6 || f == gaits.end()) { if (!*INJURY[i][2]) lame = true; continue; }
+		g = f->second; limping = INJURY[i][0]; if (k) for (int j = 0; j + 1 < Gait::N; j++) { std::string a = gaitInfo[j].name, c = gaitInfo[j + 1].name; if (a.size() > 2 && a.substr(a.size() - 2) == "_r" && c.substr(c.size() - 2) == "_l") std::swap(g.data()[j], g.data()[j + 1]); } }
+	for (int k = 0; k < 2; k++) if (limping != "calf" && lost[k][4] > .05) g.toePress[k] -= .03 * lost[k][4];                                          // a dead calf can't hold the front of the foot down: keep the weight off the toes
+	b.gait = g;
 }
 void Demon::loop() { std::unique_lock<std::mutex> l(mu); for (;;) { cv.wait(l, [&] { return want > 0 || quit; }); if (quit) return; int n = want; want = 0; busy = true; l.unlock(); auto t = std::chrono::steady_clock::now(); for (int i = 0; i < n; i++) tickOnce(); double e = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t).count() / n; if (recheck) { recheck = false; can = measure(b); limp_gait(); } l.lock(); ms = ms * .95 + e * .05; busy = false; cv.notify_all(); } }
 void Demon::advance(int n) { if (!ok || n < 1) return; { std::lock_guard<std::mutex> l(mu); want = n; } cv.notify_all(); }
@@ -157,7 +166,7 @@ Dictionary Demon::crawl_state() const { Dictionary r; static const char *N[] = {
 void Demon::walk_to(const Vector3 &at, double v, double within) { b.walkTo(at.x, -at.z, v, within); } void Demon::halt() { b.stop(); }
 Vector3 Demon::position() const { auto w = b.where(); return Vector3(w[0], 0, -w[1]); }
 double Demon::facing() const { return b.heading; }                                      // radians about the up axis; 0 = towards +Z
-Dictionary Demon::walking() const { Dictionary r; r["going"] = b.going; r["phase"] = b.phase(); r["steps"] = b.steps; r["foot"] = b.sw; auto f = b.footCentre(0), g = b.footCentre(1); r["right_foot"] = Vector3(f[0], 0, -f[1]); r["left_foot"] = Vector3(g[0], 0, -g[1]); return r; }
+Dictionary Demon::walking() const { Dictionary r; r["going"] = b.going; r["phase"] = b.phase(); r["limp"] = String(limping.c_str()); r["lame"] = lame; r["steps"] = b.steps; r["foot"] = b.sw; auto f = b.footCentre(0), g = b.footCentre(1); r["right_foot"] = Vector3(f[0], 0, -f[1]); r["left_foot"] = Vector3(g[0], 0, -g[1]); return r; }
 bool Demon::load_gait(const String &file) { return loadGait(ProjectSettings::get_singleton()->globalize_path(file).utf8().get_data(), b.gait); }
 void Demon::strike(const Dictionary &d, int side, const Vector3 &at, double pace) {
 	if (!b.active) return; Move m; Array k = d["keys"]; for (int i = 0; i < k.size(); i++) { Array e = k[i], a = e[1]; Move::Key q; q.t = e[0]; for (int j = 0; j < 7; j++) q.arm[j] = a[j]; q.twist = e[2]; q.lean = e[3]; m.keys.push_back(q); } m.strike = d.get("strike", 1); m.seek = d.get("seek", true); m.hold = d.get("hold", 0.); m.far = d.get("far", 0.); m.up = d.get("up", 0.); arms->strike(m, side, down(at), pace);

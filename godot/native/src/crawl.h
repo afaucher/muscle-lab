@@ -16,7 +16,7 @@ struct RollGait {                                                          // ge
 };
 struct Crawler {
 	enum Phase { OFF, ROLL, CRAWL, GRAB }; Phase what = OFF; RollGait r; int rollSide = 0, rolls = 0; double chestDown() const; Eigen::Vector2d head() const; double headingError() const; bool steer = true;
-	using Vec = Eigen::VectorXd; MuscleBody &b; CrawlGait g; double phase = 0, t = 0; Eigen::Vector2d goal{0, 0}; double within = .8; Vec from;
+	using Vec = Eigen::VectorXd; MuscleBody &b; CrawlGait g; double phase = 0, t = 0, flipped = 0; Eigen::Vector2d goal{0, 0}; double within = .8; Vec from;
 	Crawler(MuscleBody &body); void start(); void stop() { what = OFF; } bool grab(int side); double nearest = 9; int arm = 0; bool grabbed = false;                 // lash out along the floor at the goal; nearest: how close the hand came (m)
 	void goTo(double x, double y, double stopWithin); void tick(); double facing() const; bool faceDown() const; // facing: where the head points, 0 = -y, like heading
 	void lie(Vec &q);                                                      // put it on the floor face down, for tests

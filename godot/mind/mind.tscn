@@ -126,6 +126,17 @@ question = "can move"
 script = ExtResource("6")
 what = "walk up"
 
+[node name="Go down and crawl" type="Node" parent="What now"]
+script = ExtResource("4")
+
+[node name="If can crawl" type="Node" parent="What now/Go down and crawl"]
+script = ExtResource("5")
+question = "can crawl"
+
+[node name="Drop to the floor" type="Node" parent="What now/Go down and crawl"]
+script = ExtResource("6")
+what = "drop to the floor"
+
 [node name="Scream" type="Node" parent="What now"]
 script = ExtResource("6")
 what = "scream"

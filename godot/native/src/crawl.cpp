@@ -21,6 +21,7 @@ void Crawler::lie(VectorXd &q) { q = b.qr; q[b.jointIndex("root_rx")] = 88 * D; 
 void Crawler::start() { what = chestDown() < .35 ? ROLL : CRAWL; rolls = 0; if (what == ROLL) pickSide(); phase = 0; t = 0; from.resize(b.n); for (int k = 0; k < b.n; k++) from[k] = b.d->qpos[b.ind[k]]; b.y.resize(0); }
 void Crawler::tick() {
 	mj_forward(b.m, b.d);
+	flipped = chestDown() < -.1 ? flipped + b.dt : 0; if (what == CRAWL && flipped > .35) { what = ROLL; t = 0; rolls = 0; pickSide(); for (int k = 0; k < b.n; k++) from[k] = b.d->qpos[b.ind[k]]; }   // tipped onto its back again
 	if (what == ROLL) {
 		if (chestDown() > .75) { what = CRAWL; t = 0; phase = 0; for (int k = 0; k < b.n; k++) from[k] = b.d->qpos[b.ind[k]]; }
 		else {

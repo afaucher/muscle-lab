@@ -2,7 +2,7 @@ class_name Do
 extends ActionLeaf
 ## One thing to do. Each reports what really happened: a blow that misses or a walk that ends in a fall has FAILED, and the tree chooses again.
 
-@export_enum("stay down", "brace", "get up", "crawl", "grab at ankle", "lie and glare", "switch hands", "let go of weapon", "attack", "aim and fire", "walk up", "scream") var what := "walk up"
+@export_enum("stay down", "brace", "get up", "crawl", "grab at ankle", "lie and glare", "switch hands", "let go of weapon", "attack", "aim and fire", "walk up", "scream", "drop to the floor") var what := "walk up"
 var began := 0.0; var landed := 0; var last_far := 99.0; var last_gain := 0.0; var lashed := false
 
 func before_run(actor: Node, board: Blackboard) -> void:
@@ -68,6 +68,8 @@ func tick(actor: Node, board: Blackboard) -> int:
 			if far < last_far - 0.1: last_far = far; last_gain = t
 			if t - last_gain > 4.0: return FAILURE                  # getting nowhere
 			f.go(m.target, near); return RUNNING
+		"drop to the floor":                                        # it can stand but not walk: go down and crawl
+			d.body.limp(true); return SUCCESS
 		"scream":
 			if t - began > 2.5: return SUCCESS
 			d.eyes.fear = 1.0; if t - began < 0.05: m.screamed.emit()
