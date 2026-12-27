@@ -201,7 +201,8 @@ static double wrap(double a) { while (a > M_PI) a -= 2 * M_PI; while (a < -M_PI)
 int MuscleBody::footSide(int g) const { string s = nameOf(m, mjOBJ_GEOM, g); return s[s.size() - 1] == 'l'; }
 V2 MuscleBody::where() const { return V2(d->subtree_com[0], d->subtree_com[1]); }
 const char *MuscleBody::phase() const { static const char *n[] = {"stand", "shift", "swing", "double"}; return n[mode]; }
-void MuscleBody::walkTo(double x_, double y_, double v, double r) { goal = V2(x_, y_); speed = v > 0 ? v : now().speed; arrive = r; going = true; }
+void MuscleBody::walkTo(double x_, double y_, double v, double r) { goal = V2(x_, y_); speed = v > 0 ? v : now().speed; arrive = r; going = true; onSpot = false; }
+void MuscleBody::turnTo(double x_, double y_) { walkTo(x_, y_, 0, 0); onSpot = true; }
 void MuscleBody::stop() { going = false; }
 static double yawOf(const M3 &R, const M3 &R0) { M3 Q = R * R0.transpose(); return atan2(Q(1, 0) - Q(0, 1), Q(0, 0) + Q(1, 1)); }
 V2 MuscleBody::centre(int k) const { return feetP[k].head<2>() + spin(yawOf(feetR[k], flatR[k]), offC[k]); }
@@ -229,7 +230,7 @@ void MuscleBody::settle(const V3 &com) { mode = STAND; tilt = 0; catching = fals
 void MuscleBody::plan(const V3 &com, const V3 &vc, double w) {
 	V2 xi = com.head<2>() + vc.head<2>() / w; const Gait &g = now(); double drops = g.crouch - (mode == SWING ? g.tall[1 - sw] : mode == DOUBLE ? g.tall[sw] : 0); com0[2] += (comZ - drops - com0[2]) * .06;
 	double want = heading; len = 0;
-	if (going) { V2 to = goal - com.head<2>(); double D = to.norm(); if (D < arrive) going = false; else { want = atan2(to[0], -to[1]); double e = wrap(want - heading); len = min(g.maxStep, speed * (.5 * (g.swing[0] + g.swing[1]) + g.both)) * max(0., cos(e)); if (fabs(e) > turnStop) len = 0; if (gather > 0) { len = 0; want = heading; } len = min(len, max(.05, D - arrive + .1)); } }
+	if (going) { V2 to = goal - com.head<2>(); double D = to.norm(); if (onSpot ? fabs(wrap(atan2(to[0], -to[1]) - heading)) < .12 : D < arrive) going = false; else { want = atan2(to[0], -to[1]); double e = wrap(want - heading); len = min(g.maxStep, speed * (.5 * (g.swing[0] + g.swing[1]) + g.both)) * max(0., cos(e)); if (fabs(e) > turnStop) len = 0; if (onSpot) len = 0; if (gather > 0) { len = 0; want = heading; } len = min(len, max(.05, D - arrive + .1)); } }
 	double big = fabs(wrap(want - heading)), most = big > turnFrom ? min(g.turn, turnBig) : g.turn, step = clamp(wrap(want - heading), -most, most); int st = 1 - sw; vector<V2> foot_; corners(st, foot_, g.copEdge); auto stance = hull(foot_); V2 pS = centre(st), f = fwdOf(aimYaw), sd = sideOf(aimYaw, sw);
 	double T = g.swing[1 - sw] + g.both, E = exp(w * T), dF = len / (E - 1), dS = g.width / (1 + E);              // where the capture point should sit when the next foot takes over
 	double reach = len * g.reach[sw]; dF = len * g.reach[1 - sw] / (E - 1);

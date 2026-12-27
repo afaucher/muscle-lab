@@ -61,6 +61,10 @@ Attacks are data: `godot/data/attacks.json` lists each one as arm poses with tim
 
 Credits and licences for everything borrowed: [`THIRD_PARTY.md`](THIRD_PARTY.md).
 
+## Training
+
+Start `coach.cmd` and leave it. It practises in slices of a few minutes and picks the next skill by itself: whatever matters most, still fails often and is still improving. A result is kept only if it does better on tries it never practised on. `coach/status.txt` shows how things stand, and `coach/plan.txt` can steer it while it runs (the commands are at the top of `coach.ps1`). The game loads what was learned when it starts.
+
 ## How a demon decides
 
 `godot/mind/mind.tscn` is a [Beehave](https://github.com/bitbrain/beehave) tree: open it in the Godot editor to rearrange it. The first branch that fits wins.
@@ -81,7 +85,7 @@ Credits and licences for everything borrowed: [`THIRD_PARTY.md`](THIRD_PARTY.md)
 - `check.gd` holds the questions, `do.gd` the actions. An action reports what really happened: a blow that misses or a walk that ends in a fall has failed, and the tree chooses again.
 - Natures (reckless, steady, cautious) are a few numbers at the top of `scripts/mind.gd`.
 - Attacks are data in `godot/data/attacks.json`. Limps are in `godot/data/gaits/`; the game also picks up better ones that `train.cmd` leaves in `gaits/`.
-- Getting up again is in the tree but always fails: the body can't do it yet.
+- Getting up works from the floor with good legs, but not at the first try, and it often falls again when it walks off.
 
 ## Prior art
 

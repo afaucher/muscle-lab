@@ -3,10 +3,10 @@ extends ActionLeaf
 ## One thing to do. Each reports what really happened: a blow that misses or a walk that ends in a fall has FAILED, and the tree chooses again.
 
 @export_enum("stay down", "brace", "get up", "crawl", "grab at ankle", "lie and glare", "switch hands", "let go of weapon", "attack", "aim and fire", "walk up", "scream", "drop to the floor", "shoot from there", "pick it up", "get behind cover") var what := "walk up"
-var began := 0.0; var landed := 0; var last_far := 99.0; var last_gain := 0.0; var lashed := false
+var began := 0.0; var landed := 0; var last_far := 99.0; var last_gain := 0.0; var lashed := false; var turning := false
 
 func before_run(actor: Node, board: Blackboard) -> void:
-	var d: DemonView = actor; began = d.body.status().time; landed = 0; lashed = false; last_far = board.get_value("far", 99.0); last_gain = began; d.mind.now = what
+	var d: DemonView = actor; began = d.body.status().time; landed = 0; lashed = false; turning = false; last_far = board.get_value("far", 99.0); last_gain = began; d.mind.now = what
 	if what == "attack" and not d.fighter.struck.is_connected(_hit): d.fighter.struck.connect(_hit)
 func after_run(actor: Node, _b: Blackboard) -> void:
 	if what == "walk up" and not actor.body.is_limp(): actor.fighter.halt()
@@ -24,7 +24,7 @@ func tick(actor: Node, board: Blackboard) -> int:
 		"brace": m.brace(); return RUNNING if d.body.status().falling else SUCCESS
 		"get up":
 			if not d.body.is_limp(): return RUNNING                      # on its feet: stand still a moment
-			if not m.legs_good() or m.falls >= 4: return FAILURE         # not with this body, or it has tried enough
+			if not m.legs_good() or m.falls >= 6: return FAILURE         # not with this body, or it has tried enough
 			var s: Dictionary = d.body.crawl_state()
 			if s.doing == "off" or s.doing == "crawling": d.body.crawl_to(d.to_local(m.feet))     # onto its front first, and a pull or two to straighten out
 			if s.doing != "crawling" or s.chest_down < 0.8: began = t
@@ -74,11 +74,23 @@ func tick(actor: Node, board: Blackboard) -> int:
 			if f.doing != "": return RUNNING
 			if landed > 0: return SUCCESS
 			if t - began > 0.4: return FAILURE                      # swung and missed
-			if d.settled < 0.2 and d.body.walking().limp == "": f.halt(); began = t; return RUNNING     # stop walking first
+			if turning:                                             # squaring up to you first
+				began = t
+				if d.body.walking().going: return RUNNING
+				turning = false
+			if d.settled < 0.2 and not d.body.walking().limp in ["quads", "thigh", "leg"]: f.halt(); began = t; return RUNNING     # stop walking first
+			if absf(d.body.off_heading(d.to_local(m.target))) > 0.35:                    # square up to you first
+				d.body.turn_to(d.to_local(m.target)); turning = true; began = t; return RUNNING
 			var a := m.choose_attack(board.get_value("far")); if a.is_empty(): return FAILURE
 			f.start(a.name, a.side, m.aim_point(), m.nature.pace); began = t; return RUNNING
 		"aim and fire":
 			if d.body.is_limp(): return FAILURE
+			if turning:                                             # squaring up to you first
+				began = t
+				if d.body.walking().going: return RUNNING
+				turning = false
+			if absf(d.body.off_heading(d.to_local(m.target))) > 0.6 and d.body.walking().phase == "stand":
+				f.lower(); d.body.turn_to(d.to_local(m.target)); turning = true; began = t; return RUNNING
 			var can: Dictionary = board.get_value("can"); var off := f.aim(m.target, can.reach_r > 0.3 and can.reach_l > 0.3); var held := t - began
 			if held > 1.4 and off < m.nature.care: f.shoot(); began = t - 0.5; return RUNNING
 			if held > 3.0: f.shoot(); began = t - 0.5              # tired of waiting for a steady aim

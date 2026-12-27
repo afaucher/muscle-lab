@@ -49,7 +49,7 @@ struct MuscleBody {
 	 bool autostep = true;    // autostep: take a step when a shove would topple it
 	double heading = 0, clock = 0, speed = 0; int sw = 0, steps = 0; bool going = false, moved = false; Eigen::Vector2d goal{0, 0}; double arrive = .4; // clock: seconds into this phase; sw: the foot in the air
 	bool plant[2] = {true, true}; Vec resid, asked, jointAcc; Eigen::Vector2d footAim{0, 0}, copWant{0, 0};
-	void walkTo(double x, double y, double metresPerSecond = 0, double stopWithin = .4); void stop(); Eigen::Vector2d where() const; const char *phase() const;
+	void walkTo(double x, double y, double metresPerSecond = 0, double stopWithin = .4); void turnTo(double x, double y); bool onSpot = false; void stop(); Eigen::Vector2d where() const; const char *phase() const;
 
 	// ---- arms and anything else that wants a say in the plan
 	struct Extra { virtual ~Extra() {} virtual void tasks(MuscleBody &b) = 0; }; Extra *extra = nullptr; Vec hold; double tremor = 0, guard = 1; Vec noise, wish; unsigned shaky = 7; friend struct Arms; friend struct Crawler; // hold: per joint, how strongly it keeps to the target pose (1 = as usual)

@@ -43,7 +43,7 @@ func choose_attack(far: float) -> Dictionary:
 	var t: float = demon.body.status().time; if t < _until and _pick.size(): return _pick
 	var best := {}; var top := 0.0
 	for a in Fighter.attacks:
-		if a == "grab" or a == "brace" or far > demon.fighter.reach(a) + 0.1: continue
+		if (a == "grab") != (far < 0.5) or a == "brace" or far > demon.fighter.reach(a) + 0.1: continue
 		if demon.fighter.weapon == "club" and a != "club": continue
 		for side in 2:
 			if not demon.fighter.able(a, side): continue

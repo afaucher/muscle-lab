@@ -69,10 +69,10 @@ void Crawler::tick() {
 	double er = steer ? headingError() / D : 0, tu = min(1., max(0., fabs(er) - 7) / g.turnFull) * (er < 0 ? -1 : 1) * min(1., max(0., (chestDown() - .35) / .4));   // no hard turns while it is tipping                      // + is to its left
 	for (int s = 0; s < 2; s++) {
 		double p = phase + (s ? .5 : 0); p -= floor(p); static const double at[5] = {0, .2, .62, .82, 1}; int i = 0; while (i < 3 && p >= at[i + 1]) i++; double x = (p - at[i]) / (at[i + 1] - at[i]); x = x * x * (3 - 2 * x);
-		{ double in = max(0., s ? tu : -tu), out = max(0., s ? -tu : tu); for (int c = 0; c < 4; c++) set(q, A[s][c], (1 - in) * ((1 - x) * g.arm[i][c] + x * g.arm[(i + 1) % 4][c] + (c ? 0 : out * g.wide)) + in * g.hold[c]); } set(q, A[s][4], g.palm); set(q, A[s][5], 0); set(q, A[s][6], 0);
+		{ double in = max(0., s ? tu : -tu) * (only == s ? oneHold : 1.), out = max(0., s ? -tu : tu); for (int c = 0; c < 4; c++) set(q, A[s][c], (1 - in) * ((1 - x) * g.arm[i][c] + x * g.arm[(i + 1) % 4][c] + (c ? 0 : out * g.wide)) + in * g.hold[c]); } set(q, A[s][4], g.palm); set(q, A[s][5], 0); set(q, A[s][6], 0);
 		double w = wave(g.legAt + (s ? .5 : 0)); set(q, L[s][0], g.hip + g.hipSwing * max(0., w)); set(q, L[s][1], -g.spread - .5 * g.hipSwing * max(0., w)); set(q, L[s][3], g.knee + g.kneeSwing * w); set(q, L[s][4], -30);
 	}
-	set(q, S[0], g.arch); set(q, S[1], g.sway * wave(g.swayAt) + tu * g.turnBend); set(q, S[2], g.twist * wave(g.twistAt) + tu * g.turnTwist);
+	set(q, S[0], g.arch); set(q, S[1], g.sway * wave(g.swayAt) + tu * g.turnBend * (only >= 0 ? oneBend : 1.) + (only >= 0 ? (only ? 1. : -1.) * oneLean : 0.)); set(q, S[2], g.twist * wave(g.twistAt) + tu * g.turnTwist);
 	if (u < 1) q = (1 - u) * from + u * q;
 	follow(q); b.drive();
 }
