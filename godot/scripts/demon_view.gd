@@ -4,11 +4,16 @@ extends Node3D
 
 var body: Demon
 var skel := Skeleton3D.new()
-var flesh: Array[MeshInstance3D] = []
-var bones: Array[MeshInstance3D] = []
+var own := {}            # hurt parts get a mesh of their own, so they can have holes
+var outer := MeshInstance3D.new()   # everything you can see on an unhurt body
+var inner := MeshInstance3D.new()   # muscles completely covered by others; drawn once something is opened up
+var bone := MeshInstance3D.new()
+var head := Node3D.new()
+var head_bone := -1
+var state: ImageTexture
+var chips := []
+var layer := 1
 var parts: Array
-var whole: ShaderMaterial
-var hurt: ShaderMaterial
 var wounded := {}
 var glow := false
 var acc := 0.0
@@ -16,41 +21,53 @@ var beat := 0.0   # so a row of them doesn't move in step
 var ready_ok := false
 const TICK := 0.01
 
-static var shared := {}   # meshes and materials, built once however many demons there are
+static var shared := {}   # meshes and shaders, built once however many demons there are
+
+static func _mesh(a: Array, customs: int) -> ArrayMesh:   # with simpler versions for when it is small on screen
+	var fl := Mesh.ARRAY_CUSTOM_RGBA_FLOAT; var fmt := 0
+	for i in customs: fmt |= fl << [Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT, Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT, Mesh.ARRAY_FORMAT_CUSTOM2_SHIFT][i]
+	var im := ImporterMesh.new(); im.add_surface(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, null, "", fmt); im.generate_lods(25.0, 60.0, []); return im.get_mesh()
 
 func setup() -> bool:
 	body = Demon.new()
 	if not body.setup("res://data"): return false
-	parts = body.parts(); add_child(skel); var bl := body.bones()
+	parts = body.parts(); add_child(skel); add_child(head); var bl := body.bones()
 	if shared.is_empty():
 		var skin := Skin.new()
 		for i in bl.size(): skin.add_bind(i, body.bind(i))
-		var h := ShaderMaterial.new(); h.shader = load("res://shaders/muscle.gdshader"); var w := ShaderMaterial.new(); w.shader = Shader.new(); w.shader.code = h.shader.code.replace("#define WOUNDS", ""); var bm := ShaderMaterial.new(); bm.shader = load("res://shaders/bone.gdshader"); var em := ShaderMaterial.new(); em.shader = load("res://shaders/eye.gdshader")
-		var fl := Mesh.ARRAY_CUSTOM_RGBA_FLOAT; var fmt := fl << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT | fl << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT | fl << Mesh.ARRAY_FORMAT_CUSTOM2_SHIFT; var fm := []; var bo := []
-		for i in parts.size(): var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, body.part_mesh(i), [], {}, fmt); fm.append(m)
-		for i in bl.size(): var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, body.bone_mesh(i)); bo.append(m)
-		shared = {skin = skin, hurt = h, whole = w, bone = bm, eye = em, flesh = fm, bones = bo}
-	hurt = shared.hurt; whole = shared.whole; var rids := []
-	for i in bl.size(): skel.add_bone(bl[i].n)
-	for i in parts.size():
-		var o := MeshInstance3D.new(); o.mesh = shared.flesh[i]; o.skin = shared.skin; o.material_override = whole; skel.add_child(o); o.skeleton = o.get_path_to(skel); flesh.append(o); rids.append(o.get_instance())
-	body.set_instances(rids)
-	for i in bl.size(): var o := MeshInstance3D.new(); o.mesh = shared.bones[i]; o.material_override = shared.bone; add_child(o); bones.append(o)
-	_eyes(); refresh(1.0); ready_ok = true; return true
+		var src: Shader = load("res://shaders/muscle.gdshader"); var h := ShaderMaterial.new(); h.shader = src; var ms := Shader.new(); ms.code = src.code.replace("#define WOUNDS", "#define MERGED"); var em := ShaderMaterial.new(); em.shader = load("res://shaders/eye.gdshader")
+		var o := PackedInt32Array(); var n := PackedInt32Array()
+		for i in parts.size(): (o if parts[i].x >= 0.03 else n).append(i)
+		shared = {skin = skin, hurt = h, merged = ms, bone = load("res://shaders/bone.gdshader"), eye = em, outer = _mesh(body.merged_mesh(o), 3), inner = _mesh(body.merged_mesh(n), 3), bones = _mesh(body.merged_bones(), 3), part = {}}
+	for i in bl.size(): skel.add_bone(bl[i].n); if bl[i].n == "head": head_bone = i
+	state = ImageTexture.create_from_image(Image.create_from_data(parts.size(), 2, false, Image.FORMAT_RGBAF, body.state_bytes(false))); var mm := ShaderMaterial.new(); mm.shader = shared.merged; mm.set_shader_parameter("state", state); var bm := ShaderMaterial.new(); bm.shader = shared.bone
+	for q in [[outer, shared.outer, mm], [inner, shared.inner, mm], [bone, shared.bones, bm]]: q[0].mesh = q[1]; q[0].material_override = q[2]; _hang(q[0])
+	inner.visible = false; inner.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _eyes(); refresh(1.0); ready_ok = true; return true
+
+func _hang(o: MeshInstance3D) -> void: o.skin = shared.skin; skel.add_child(o); o.skeleton = o.get_path_to(skel); o.custom_aabb = AABB(Vector3(-1.5, -0.3, -2.5), Vector3(3, 2.8, 5))
+
+func _open(i: int) -> MeshInstance3D:   # give a part its own mesh
+	if not own.has(i):
+		if not shared.part.has(i):
+			var fl := Mesh.ARRAY_CUSTOM_RGBA_FLOAT; var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, body.part_mesh(i), [], {}, fl << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT | fl << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT | fl << Mesh.ARRAY_FORMAT_CUSTOM2_SHIFT); shared.part[i] = m
+		var o := MeshInstance3D.new(); o.mesh = shared.part[i]; o.material_override = shared.hurt; _hang(o); o.visible = parts[i].L >= layer; own[i] = o; body.set_instance(i, o.get_instance())
+	inner.visible = true; return own[i]
+
+func chip(at: Vector3, size: float) -> void:
+	chips.push_front(Vector4(at.x, at.y, at.z, size)); if chips.size() > 8: chips.pop_back()
+	bone.material_override.set_shader_parameter("chips", chips + range(8 - chips.size()).map(func(_i): return Vector4.ZERO))
+
+func centre(i: int) -> Vector3: return shared.outer.get_aabb().get_center() if i < 0 else AABB(body.part_box(i)).get_center()
 
 func _eyes() -> void:
-	var h := -1
-	for i in bones.size(): if body.bones()[i].n == "head": h = i
 	for i in parts.size():
 		if parts[i].n != "Orbital part of orbicularis oculi": continue
-		var c := flesh[i].mesh.get_aabb().get_center(); var s := MeshInstance3D.new(); var b := SphereMesh.new(); b.radius = 0.0125; b.height = 0.025; s.mesh = b
-		s.material_override = shared.eye; s.position = c + Vector3(0, 0.0, -0.014); bones[h].add_child(s)
+		var s := MeshInstance3D.new(); var b := SphereMesh.new(); b.radius = 0.0125; b.height = 0.025; s.mesh = b; s.material_override = shared.eye; s.position = centre(i) + Vector3(0, 0.0, -0.014); head.add_child(s)
 
 ## Move everything you see to where the physics is; k blends between the last two physics ticks.
 func refresh(k: float) -> void:
 	body.show_on(skel, k)
-	for i in bones.size(): bones[i].transform = body.bone_pose(i) * body.bind(i)
-	body.push_state(1.0, glow)
+	head.transform = body.bone_pose(head_bone) * body.bind(head_bone); state.update(Image.create_from_data(parts.size(), 2, false, Image.FORMAT_RGBAF, body.state_bytes(glow))); body.push_state(1.0, glow)
 
 var waited := 0.0   # milliseconds spent waiting for this demon's physics last frame
 var due := 0
@@ -65,21 +82,20 @@ func launch(pose: Callable) -> void: if due > 0: pose.call(self, body.status().t
 func shoot(from: Vector3, dir: Vector3) -> Dictionary: return body.raycast(to_local(from), (global_basis.inverse() * dir).normalized())
 
 func tear(hit: Dictionary, radius: float) -> float:
-	var i: int = hit.part; flesh[i].material_override = hurt; wounded[i] = true; return body.wound(i, hit.rest, hit.s, radius)
+	var i: int = hit.part; _open(i); wounded[i] = true; return body.wound(i, hit.rest, hit.s, radius)
 
 func cramp(i: int) -> void: body.seize(i, true); wounded[i] = true
 
 func restore() -> void:
-	body.reset(); acc = 0.0
-	for i in wounded: 
-		flesh[i].material_override = whole
-		for k in ["wound", "wound_2", "wound_3"]: flesh[i].set_instance_shader_parameter(k, Vector4.ZERO)
-		flesh[i].set_instance_shader_parameter("tear", Vector3(0, -1, 0)); flesh[i].set_instance_shader_parameter("seized", 0.0)
-	wounded.clear()
-	for b in bones: b.set_instance_shader_parameter("chip", Vector4.ZERO)
+	body.reset(); acc = 0.0; wounded.clear(); chips.clear(); chip(Vector3.ZERO, 0.0); chips.clear(); inner.visible = layer > 1
+	for i in own: body.set_instance(i, RID()); own[i].queue_free()
+	own.clear()
 
-func peel(layer: int) -> void:
-	for i in parts.size(): var h: bool = parts[i].L < layer; flesh[i].visible = not h; body.set_hidden(i, h)
+func peel(l: int) -> void:
+	layer = l; inner.visible = l > 1 or own.size() > 0
+	for i in parts.size(): var h: bool = parts[i].L < l; body.set_hidden(i, h); if own.has(i): own[i].visible = not h
+
+func is_seized(i: int) -> bool: return body.seized()[i] > 0.0
 
 func title(i: int) -> String:
 	var p = parts[i]; var n: String = p.n; return (p.side.capitalize() + " " + n[0].to_lower() + n.substr(1)) if p.side != "mid" else n

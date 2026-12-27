@@ -1,6 +1,6 @@
 shader_type spatial;
 #define WOUNDS
-// main.gd also makes a copy without the WOUNDS line for unhurt muscles: no holes to cut, so it draws faster.
+// demon_view.gd makes a second version with MERGED in place of WOUNDS: every unhurt muscle in one mesh, no holes to cut.
 render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
 // Wet skinless muscle for Godot 4 (Forward+). Same look and same baked data as muscle-shader.js.
 //
@@ -34,6 +34,10 @@ instance uniform vec4 wound_3 = vec4(0.0);
 instance uniform float wound_age : hint_range(0.0, 1.0) = 0.0;    // 0 = fresh and running, 1 = dark and clotted
 instance uniform vec4 drive = vec4(0.0);      // mesh space: xyz = how far the loose flesh lags, w = how much it swells, metres
 instance uniform vec3 tear = vec3(0.0, -1.0, 0.0);   // cut right through: x = where along the fibres, y = half the gap (below 0 = whole), z = how far the ends pull back
+#ifdef MERGED
+uniform sampler2D state : filter_nearest, repeat_disable;   // one column per part; row 0 = drive, row 1 = effort, seized, drawn elsewhere
+varying flat vec2 v_state;
+#endif
 group_uniforms look;
 uniform bool fibre_in_tangent = true;
 uniform float wetness : hint_range(0.0, 1.0) = 1.0;
@@ -86,6 +90,11 @@ vec4 bundles(vec2 p, float s) {
 }
 
 void vertex() {
+#ifdef MERGED
+	int part = int(UV.x + 0.5); vec4 push = texelFetch(state, ivec2(part, 0), 0); vec4 mood = texelFetch(state, ivec2(part, 1), 0); v_state = mood.xy;
+#else
+	vec4 push = drive;
+#endif
 	vec3 rest_t = normalize(CUSTOM0.xyz + vec3(1e-6, 0.0, 0.0));
 	vec3 n = normalize(NORMAL);
 	vec3 t = rest_t;
@@ -94,7 +103,10 @@ void vertex() {
 	t = dot(t, t) > 1e-8 ? normalize(t) : normalize(cross(n, abs(n.x) < 0.7 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0)));
 	vec3 b = cross(n, t);
 	float belly = 1.0 - smoothstep(0.05, 0.75, COLOR.r);
-	VERTEX += belly * (drive.xyz + n * drive.w);
+	VERTEX += belly * (push.xyz + n * push.w);
+#ifdef MERGED
+	if (mood.z > 0.5) { VERTEX = vec3(0.0 / 0.0); }
+#endif
 #ifdef WOUNDS
 	if (tear.y >= 0.0) {
 		float ds = CUSTOM2.z - tear.x; float near = exp(-abs(ds) / 0.045);
@@ -117,8 +129,11 @@ void vertex() {
 
 void fragment() {
 	vec3 smooth_n = normalize(NORMAL);
-	float act = clamp(activation, 0.0, 1.0);
-	float seize = clamp(seized, 0.0, 1.0);
+	#ifdef MERGED
+	float act = clamp(v_state.x, 0.0, 1.0); float seize = clamp(v_state.y, 0.0, 1.0);
+#else
+	float act = clamp(activation, 0.0, 1.0); float seize = clamp(seized, 0.0, 1.0);
+#endif
 	float wet = wetness;
 	float mask = v_mask.x;
 	float ao = FRONT_FACING ? v_mask.y : 0.35;

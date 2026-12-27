@@ -26,10 +26,10 @@ protected:
 public:
 	~Demon();
 	bool setup(const godot::String &dir);
-	godot::Array parts() const; godot::Array bones() const; godot::Array part_mesh(int i) const; godot::Array bone_mesh(int i) const; godot::Transform3D bind(int i) const;
+	godot::Array parts() const; godot::Array bones() const; godot::Array part_mesh(int i) const; godot::Array merged_mesh(const godot::PackedInt32Array &ids) const; godot::Array merged_bones() const; godot::PackedByteArray state_bytes(bool glow) const; void set_instance(int part, const godot::RID &rid); godot::Transform3D bind(int i) const;
 	void reset(); void set_pose(const godot::Dictionary &degrees, double lower); void advance(int n); void sync();
-	void show_on(godot::Skeleton3D *sk, double alpha); void set_instances(const godot::Array &rids); void push_state(double wobble, bool glow);
+	void show_on(godot::Skeleton3D *sk, double alpha); void push_state(double wobble, bool glow);
 	godot::Dictionary raycast(const godot::Vector3 &o, const godot::Vector3 &dir) const; double wound(int part, const godot::Vector3 &rest, double s, double radius); godot::Array blast(const godot::Vector3 &at, double radius) const; void seize(int part, bool on); void heal(int part);
 	void shove(int bone, const godot::Vector3 &point, const godot::Vector3 &force, double secs); void kick(int part, const godot::Vector3 &v); void set_hidden(int part, bool h);
-	godot::PackedFloat32Array health() const; godot::PackedFloat32Array activation() const; godot::Dictionary status() const; godot::Dictionary abilities() const; godot::Transform3D bone_pose(int i) const; void limp(bool on); bool is_limp() const { return !b.active; }
+	godot::PackedFloat32Array health() const; godot::PackedFloat32Array seized() const; godot::AABB part_box(int i) const; godot::PackedFloat32Array activation() const; godot::Dictionary status() const; godot::Dictionary abilities() const; godot::Transform3D bone_pose(int i) const; godot::Vector3 bone_middle(int i) const; void limp(bool on); bool is_limp() const { return !b.active; }
 };

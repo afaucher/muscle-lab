@@ -29,7 +29,7 @@ static bool load(const String &dir) {
 	A = a; return true;
 }
 bool Demon::setup(const String &dir) {
-	if (!load(dir) || !b.init(A->m)) return false; int n = A->parts.size(); st.resize(n); hidden.assign(n, 0); holes.resize(n); cut.assign(n, Vector2(0, -1)); prev.resize(A->body.size()); cur = shown = prev; ok = true; reset(); th = std::thread(&Demon::loop, this); return true;
+	if (!load(dir) || !b.init(A->m)) return false; int n = A->parts.size(); st.resize(n); hidden.assign(n, 0); inst.assign(n, RID()); holes.resize(n); cut.assign(n, Vector2(0, -1)); prev.resize(A->body.size()); cur = shown = prev; ok = true; reset(); th = std::thread(&Demon::loop, this); return true;
 }
 Demon::~Demon() { if (th.joinable()) { { std::lock_guard<std::mutex> l(mu); quit = true; } cv.notify_all(); th.join(); } }
 void Demon::loop() { std::unique_lock<std::mutex> l(mu); for (;;) { cv.wait(l, [&] { return want > 0 || quit; }); if (quit) return; int n = want; want = 0; busy = true; l.unlock(); auto t = std::chrono::steady_clock::now(); for (int i = 0; i < n; i++) tickOnce(); double e = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t).count() / n; if (recheck) { recheck = false; can = measure(b); } l.lock(); ms = ms * .95 + e * .05; busy = false; cv.notify_all(); } }
@@ -68,17 +68,32 @@ Array Demon::part_mesh(int i) const {
 	int32_t *ix = I.ptrw(); for (int k = 0; k < p.nf; k++) { const uint32_t *f = &A->F[3 * (p.f0 + k)]; ix[3 * k] = f[0]; ix[3 * k + 1] = f[p.mirror ? 1 : 2]; ix[3 * k + 2] = f[p.mirror ? 2 : 1]; }
 	Array a; a.resize(Mesh::ARRAY_MAX); a[Mesh::ARRAY_VERTEX] = P; a[Mesh::ARRAY_NORMAL] = N; a[Mesh::ARRAY_TANGENT] = T; a[Mesh::ARRAY_COLOR] = C; a[Mesh::ARRAY_CUSTOM0] = c0; a[Mesh::ARRAY_CUSTOM1] = c1; a[Mesh::ARRAY_CUSTOM2] = c2; a[Mesh::ARRAY_BONES] = B; a[Mesh::ARRAY_WEIGHTS] = W; a[Mesh::ARRAY_INDEX] = I; return a;
 }
-Array Demon::bone_mesh(int i) const {
-	auto g = A->bone[i]; PackedVector3Array P, N; PackedColorArray C; PackedInt32Array I; P.resize(g[1]); N.resize(g[1]); C.resize(g[1]); I.resize(3 * g[3]);
-	for (int k = 0; k < g[1]; k++) { const float *v = &A->bV[8 * (g[0] + k)]; P.set(k, Vector3(v[0], v[1], v[2])); N.set(k, Vector3(v[3], v[4], v[5])); C.set(k, Color(v[6], v[7], 0)); }
-	for (int k = 0; k < g[3]; k++) { const uint32_t *f = &A->bF[3 * (g[2] + k)]; I.set(3 * k, f[0]); I.set(3 * k + 1, f[2]); I.set(3 * k + 2, f[1]); }
-	Array a; a.resize(Mesh::ARRAY_MAX); a[Mesh::ARRAY_VERTEX] = P; a[Mesh::ARRAY_NORMAL] = N; a[Mesh::ARRAY_COLOR] = C; a[Mesh::ARRAY_INDEX] = I; return a;
+Array Demon::merged_mesh(const PackedInt32Array &ids) const {                        // many parts as one mesh; UV.x says which part each point belongs to
+	Array out; out.resize(Mesh::ARRAY_MAX); PackedVector3Array P, N; PackedColorArray C; PackedVector2Array U; PackedFloat32Array T, c0, c1, c2, W; PackedInt32Array B, I;
+	for (int k = 0; k < ids.size(); k++) {
+		Array a = part_mesh(ids[k]); int off = P.size(); PackedVector3Array p = a[Mesh::ARRAY_VERTEX]; int n = p.size(); P.append_array(p); N.append_array(a[Mesh::ARRAY_NORMAL]); C.append_array(a[Mesh::ARRAY_COLOR]); T.append_array(a[Mesh::ARRAY_TANGENT]); c0.append_array(a[Mesh::ARRAY_CUSTOM0]); c1.append_array(a[Mesh::ARRAY_CUSTOM1]); c2.append_array(a[Mesh::ARRAY_CUSTOM2]); W.append_array(a[Mesh::ARRAY_WEIGHTS]); B.append_array(a[Mesh::ARRAY_BONES]);
+		PackedVector2Array u; u.resize(n); u.fill(Vector2(ids[k], 0)); U.append_array(u); PackedInt32Array ix = a[Mesh::ARRAY_INDEX]; int32_t *w = ix.ptrw(); for (int j = 0; j < ix.size(); j++) w[j] += off; I.append_array(ix);
+	}
+	out[Mesh::ARRAY_VERTEX] = P; out[Mesh::ARRAY_NORMAL] = N; out[Mesh::ARRAY_TANGENT] = T; out[Mesh::ARRAY_COLOR] = C; out[Mesh::ARRAY_TEX_UV] = U; out[Mesh::ARRAY_CUSTOM0] = c0; out[Mesh::ARRAY_CUSTOM1] = c1; out[Mesh::ARRAY_CUSTOM2] = c2; out[Mesh::ARRAY_BONES] = B; out[Mesh::ARRAY_WEIGHTS] = W; out[Mesh::ARRAY_INDEX] = I; return out;
 }
+Array Demon::merged_bones() const {                                                  // the whole skeleton as one mesh; CUSTOM0 = rest position, CUSTOM1 and 2 = tangent and normal at rest
+	int nv = A->bV.size() / 8, nf = A->bF.size() / 3; PackedVector3Array P, N; PackedColorArray C; PackedInt32Array I, B; PackedFloat32Array T, W, c0, c1, c2; P.resize(nv); N.resize(nv); C.resize(nv); B.resize(4 * nv); I.resize(3 * nf); for (auto *a : {&T, &W, &c0, &c1, &c2}) a->resize(4 * nv);
+	B.fill(0); W.fill(0); float *t = T.ptrw(), *w = W.ptrw(), *x0 = c0.ptrw(), *x1 = c1.ptrw(), *x2 = c2.ptrw(); int32_t *bo = B.ptrw(), *ix = I.ptrw(); Vector3 *pp = P.ptrw(), *nn = N.ptrw(); Color *cc = C.ptrw();
+	for (size_t i = 0; i < A->bone.size(); i++) {
+		auto g = A->bone[i]; for (int k = g[0]; k < g[0] + g[1]; k++) { const float *v = &A->bV[8 * k]; Vector3 n = Vector3(v[3], v[4], v[5]).normalized(), a = n.cross(fabs(n.x) < .7 ? Vector3(1, 0, 0) : Vector3(0, 1, 0)).normalized(); pp[k] = Vector3(v[0], v[1], v[2]); nn[k] = n; cc[k] = Color(v[6], v[7], 0); bo[4 * k] = i; w[4 * k] = 1; float q[4] = {(float)a.x, (float)a.y, (float)a.z, 1}, p[4] = {v[0], v[1], v[2], 0}, m[4] = {(float)n.x, (float)n.y, (float)n.z, 0}; for (int j = 0; j < 4; j++) { t[4 * k + j] = x1[4 * k + j] = q[j]; x0[4 * k + j] = p[j]; x2[4 * k + j] = m[j]; } }
+		for (int k = g[2]; k < g[2] + g[3]; k++) { const uint32_t *f = &A->bF[3 * k]; ix[3 * k] = f[0] + g[0]; ix[3 * k + 1] = f[2] + g[0]; ix[3 * k + 2] = f[1] + g[0]; }
+	}
+	Array a; a.resize(Mesh::ARRAY_MAX); a[Mesh::ARRAY_VERTEX] = P; a[Mesh::ARRAY_NORMAL] = N; a[Mesh::ARRAY_TANGENT] = T; a[Mesh::ARRAY_COLOR] = C; a[Mesh::ARRAY_CUSTOM0] = c0; a[Mesh::ARRAY_CUSTOM1] = c1; a[Mesh::ARRAY_CUSTOM2] = c2; a[Mesh::ARRAY_BONES] = B; a[Mesh::ARRAY_WEIGHTS] = W; a[Mesh::ARRAY_INDEX] = I; return a;
+}
+PackedByteArray Demon::state_bytes(bool glow) const {                                // the merged mesh's texture: two rows of four floats per part
+	int n = st.size(); PackedByteArray b; b.resize(n * 32); float *f = (float *)b.ptrw(); for (int i = 0; i < n; i++) { const State &s = st[i]; float *q = f + 4 * i, *r = f + 4 * (n + i); q[0] = s.x.x; q[1] = s.x.y; q[2] = s.x.z; q[3] = s.bulge; r[0] = glow ? s.act : 0; r[1] = s.seized; r[2] = hidden[i] || inst[i].is_valid(); r[3] = 0; } return b;
+}
+void Demon::set_instance(int i, const RID &r) { inst[i] = r; st[i].sent = Vector4(9, 9, 9, 9); st[i].shownAct = -1; }
+Vector3 Demon::bone_middle(int i) const { auto g = A->bone[i]; Vector3 lo(1e9, 1e9, 1e9), hi = -lo; for (int k = g[0]; k < g[0] + g[1]; k++) { Vector3 q(A->bV[8 * k], A->bV[8 * k + 1], A->bV[8 * k + 2]); lo = lo.min(q); hi = hi.max(q); } return (shown[i] * A->bind[i]).xform((lo + hi) * .5f); }
 void Demon::show_on(Skeleton3D *sk, double al) { for (size_t i = 0; i < cur.size(); i++) { shown[i] = Transform3D(Basis(prev[i].basis.get_quaternion().slerp(cur[i].basis.get_quaternion(), al)), prev[i].origin.lerp(cur[i].origin, al)); if (sk) sk->set_bone_global_pose(i, shown[i]); } }
-void Demon::set_instances(const Array &r) { inst.clear(); for (int i = 0; i < r.size(); i++) inst.push_back(r[i]); }
 void Demon::push_state(double wob, bool glow) {
 	RenderingServer *R_ = RenderingServer::get_singleton(), *R = R_; static const StringName D("drive"), Ac("activation"), Se("seized"), W0("wound"), W1("wound_2"), W2("wound_3"), Te("tear");
-	for (size_t i = 0; i < inst.size(); i++) { State &s = st[i]; if (hidden[i]) continue; Vector4 d(s.x.x * wob, s.x.y * wob, s.x.z * wob, s.bulge); if ((d - s.sent).length() > 5e-5) { s.sent = d; R->instance_geometry_set_shader_parameter(inst[i], D, d); } if (cut[i].y >= 0 && s.cutAge < 1.5) { float R = std::min(.032, .012 + .5 * A->parts[i].r), g = 1 - exp(-s.cutAge / .07) * cos(s.cutAge * 22); R_->instance_geometry_set_shader_parameter(inst[i], Te, Vector3(cut[i].x, cut[i].y, R * g)); } double a = glow ? s.act : 0; if (fabs(a - s.shownAct) > .004) { s.shownAct = a; R->instance_geometry_set_shader_parameter(inst[i], Ac, a); } }
+	for (size_t i = 0; i < inst.size(); i++) { State &s = st[i]; if (!inst[i].is_valid()) continue; Vector4 d(s.x.x * wob, s.x.y * wob, s.x.z * wob, s.bulge); if ((d - s.sent).length() > 5e-5) { s.sent = d; R->instance_geometry_set_shader_parameter(inst[i], D, d); } if (cut[i].y >= 0 && s.cutAge < 1.5) { float R = std::min(.032, .012 + .5 * A->parts[i].r), g = 1 - exp(-s.cutAge / .07) * cos(s.cutAge * 22); R_->instance_geometry_set_shader_parameter(inst[i], Te, Vector3(cut[i].x, cut[i].y, R * g)); } double a = glow ? s.act : 0; if (fabs(a - s.shownAct) > .004) { s.shownAct = a; R->instance_geometry_set_shader_parameter(inst[i], Ac, a); } }
 }
 static bool tri(const Vector3 &o, const Vector3 &d, const Vector3 &a, const Vector3 &e1, const Vector3 &e2, float &t, float &u, float &v) { Vector3 p = d.cross(e2); float k = e1.dot(p); if (fabsf(k) < 1e-12f) return false; k = 1 / k; Vector3 s = o - a; u = s.dot(p) * k; if (u < 0 || u > 1) return false; Vector3 q = s.cross(e1); v = d.dot(q) * k; if (v < 0 || u + v > 1) return false; t = e2.dot(q) * k; return t > 1e-4f; }
 Dictionary Demon::raycast(const Vector3 &o, const Vector3 &dir) const {
@@ -102,7 +117,7 @@ void Demon::refresh() { vector<double> h(b.nu, 0), z(b.nu, 0), w(b.nu, 0); for (
 double Demon::wound(int i, const Vector3 &rest, double s, double rad) {              // a hole, and the share of the muscle's cross-section it takes with it; below a quarter left, the rest tears
 	State &q = st[i]; const Part &p = A->parts[i]; if (holes[i].size() >= 3) holes[i].erase(holes[i].begin()); holes[i].push_back(Vector4(rest.x, rest.y, rest.z, std::min(rad, std::max(.008, p.r * .8 + .004)))); double R = std::max(.006, p.r); q.health = std::max(0., q.health - rad * rad / (R * R) * .85);
 	if (q.health < .25 && cut[i].y < 0) { q.health = 0; q.seized = 0; cut[i] = Vector2(s, std::min(.016, .005 + .35 * p.r)); q.cutAge = 0; } refresh();
-	if (i < (int)inst.size()) { RenderingServer *Rs = RenderingServer::get_singleton(); const char *n[3] = {"wound", "wound_2", "wound_3"}; for (size_t k = 0; k < holes[i].size(); k++) Rs->instance_geometry_set_shader_parameter(inst[i], n[k], holes[i][k]); Rs->instance_geometry_set_shader_parameter(inst[i], "seized", q.seized); }
+	if (inst[i].is_valid()) { RenderingServer *Rs = RenderingServer::get_singleton(); const char *n[3] = {"wound", "wound_2", "wound_3"}; for (size_t k = 0; k < holes[i].size(); k++) Rs->instance_geometry_set_shader_parameter(inst[i], n[k], holes[i][k]); Rs->instance_geometry_set_shader_parameter(inst[i], "seized", q.seized); }
 	return q.health;
 }
 Array Demon::blast(const Vector3 &at, double rad) const {                          // every part with flesh within reach: where it was nearest, and how much of the blast it gets
@@ -114,11 +129,13 @@ Array Demon::blast(const Vector3 &at, double rad) const {                       
 	}
 	return out;
 }
-void Demon::seize(int i, bool on) { if (st[i].health <= 0) return; st[i].seized = on; refresh(); if (i < (int)inst.size()) RenderingServer::get_singleton()->instance_geometry_set_shader_parameter(inst[i], "seized", on ? 1. : 0.); }
+void Demon::seize(int i, bool on) { if (st[i].health <= 0) return; st[i].seized = on; refresh(); if (inst[i].is_valid()) RenderingServer::get_singleton()->instance_geometry_set_shader_parameter(inst[i], "seized", on ? 1. : 0.); }
 void Demon::heal(int i) { st[i].health = 1; st[i].seized = 0; holes[i].clear(); cut[i] = Vector2(0, -1); refresh(); }
 void Demon::shove(int i, const Vector3 &pt, const Vector3 &f, double secs) { int k = A->body[i]; Vector3 l = shown[i].affine_inverse().xform(pt); Eigen::Vector3d at = down(l); b.pushes.push_back({k, down(f), at, secs}); }
 void Demon::kick(int i, const Vector3 &v) { st[i].v += v; } void Demon::set_hidden(int i, bool h) { hidden[i] = h; } void Demon::limp(bool on) { b.active = !on; }
 PackedFloat32Array Demon::health() const { PackedFloat32Array a; a.resize(st.size()); for (size_t i = 0; i < st.size(); i++) a.set(i, st[i].health); return a; }
+PackedFloat32Array Demon::seized() const { PackedFloat32Array a; a.resize(st.size()); for (size_t i = 0; i < st.size(); i++) a.set(i, st[i].seized); return a; }
+AABB Demon::part_box(int i) const { const Part &p = A->parts[i]; float m = p.mirror ? -1 : 1; Vector3 lo(1e9, 1e9, 1e9), hi = -lo; for (int k = 0; k < p.nv; k++) { const float *v = &A->V[18 * (p.v0 + k)]; Vector3 q(v[0] * m, v[1], v[2]); lo = lo.min(q); hi = hi.max(q); } return AABB(lo, hi - lo); }
 PackedFloat32Array Demon::activation() const { PackedFloat32Array a; a.resize(st.size()); for (size_t i = 0; i < st.size(); i++) a.set(i, st[i].act); return a; }
 Dictionary Demon::status() const { Dictionary r; r["standing"] = b.active; r["fell_at"] = fell; r["time"] = ticks * b.dt; r["sway"] = b.comerr.head<2>().norm(); r["effort"] = b.a.size() ? b.a.mean() : 0.; r["floor_newtons"] = b.floorN; r["ms_per_tick"] = ms; r["head_height"] = b.d->xpos[3 * b.bHead + 2]; return r; }
 Dictionary Demon::abilities() const {                                              // 0..1 against the unhurt body; the raw numbers beside them
@@ -127,5 +144,5 @@ Dictionary Demon::abilities() const {                                           
 }
 void Demon::_bind_methods() {
 #define M(n, ...) ClassDB::bind_method(D_METHOD(#n, ##__VA_ARGS__), &Demon::n)
-	M(setup, "dir"); M(parts); M(bones); M(part_mesh, "part"); M(bone_mesh, "bone"); M(bind, "bone"); M(bone_pose, "bone"); M(reset); M(set_pose, "degrees", "lower"); M(advance, "ticks"); M(sync); M(show_on, "skeleton", "alpha"); M(set_instances, "rids"); M(push_state, "wobble", "glow"); M(raycast, "origin", "direction"); M(wound, "part", "rest", "s", "radius"); M(seize, "part", "on"); M(blast, "at", "radius"); M(heal, "part"); M(shove, "bone", "point", "force", "seconds"); M(kick, "part", "velocity"); M(set_hidden, "part", "hidden"); M(health); M(activation); M(status); M(abilities); M(limp, "on"); M(is_limp);
+	M(setup, "dir"); M(parts); M(bones); M(part_mesh, "part"); M(merged_mesh, "parts"); M(merged_bones); M(state_bytes, "glow"); M(set_instance, "part", "rid"); M(bind, "bone"); M(bone_pose, "bone"); M(bone_middle, "bone"); M(reset); M(set_pose, "degrees", "lower"); M(advance, "ticks"); M(sync); M(show_on, "skeleton", "alpha"); M(push_state, "wobble", "glow"); M(raycast, "origin", "direction"); M(wound, "part", "rest", "s", "radius"); M(seize, "part", "on"); M(blast, "at", "radius"); M(heal, "part"); M(shove, "bone", "point", "force", "seconds"); M(kick, "part", "velocity"); M(set_hidden, "part", "hidden"); M(health); M(seized); M(part_box, "part"); M(activation); M(status); M(abilities); M(limp, "on"); M(is_limp);
 }

@@ -118,13 +118,13 @@ func _apply(h: Dictionary, d: Vector3, kind: int, hard: bool) -> void:
 	if kind == SHOVE: return
 	if kind == SEIZE: if p >= 0: demon.cramp(p); _note(demon.title(p) + " seized"); return
 	if w.blast > 0.0: _explode(h, d, w); return
-	if p < 0: demon.bones[h.bone].set_instance_shader_parameter("chip", Vector4(h.rest.x, h.rest.y, h.rest.z, w.hole * 0.8)); _burst(h, d, true, w.hole / HOLE); _note("Hit bone"); return
+	if p < 0: demon.chip(h.rest, w.hole * 0.8); _burst(h, d, true, w.hole / HOLE); _note("Hit bone"); return
 	var left := demon.tear(h, w.hole); _burst(h, d, false, w.hole / HOLE); _note(demon.title(p) + (" torn through" if left <= 0.0 else ", %d%% left" % roundi(left * 100.0)))
 
 func _explode(h: Dictionary, d: Vector3, w: Dictionary) -> void:
 	var at: Vector3 = h.point + d * 0.025; var gone := 0
 	for q in demon.body.blast(at, w.blast): demon.body.kick(q.part, ((h.point - at).normalized() + Vector3(0, 0.4, 0)) * 1.8 * q.share); if q.share > 0.15 and demon.tear(q, w.hole * (0.5 + 1.0 * q.share)) <= 0.0: gone += 1
-	if h.part < 0: demon.bones[h.bone].set_instance_shader_parameter("chip", Vector4(h.rest.x, h.rest.y, h.rest.z, 0.04))
+	if h.part < 0: demon.chip(h.rest, 0.04)
 	_burst(h, d, false, 2.6); _burst(h, d, true, 1.6); flash.light_energy = 7.0; _note("Blast tore through %d muscle%s" % [gone, "" if gone == 1 else "s"])
 
 func _note(s: String) -> void: log_lines.push_front(s); if log_lines.size() > 3: log_lines.pop_back()
@@ -164,9 +164,9 @@ func _between() -> void:
 	while replay.size() > 0 and replay[0].t <= t + 0.001: var r = replay.pop_front(); demon = r.who; shots.append(r); _apply(r.h, r.d, r.k, r.x); flash.light_energy = 3.0; _play(["shot", "boom", "tick", "blast", "thump", "thump"][r.k])
 
 func _show() -> void:
-	var st := demon.body.status(); var hp := demon.body.health(); var L := []
+	var st := demon.body.status(); var hp := demon.body.health(); var sz := demon.body.seized(); var L := []
 	for i in demon.wounded:
-		var seized: bool = demon.flesh[i].get_instance_shader_parameter("seized") == 1.0; if hp[i] < 1.0 or seized: L.append([hp[i] - demon.parts[i].vol * 1e-5, demon.title(i) + ("  seized" if seized and hp[i] >= 1.0 else ("  gone" if hp[i] <= 0.0 else "  %d%%" % roundi(hp[i] * 100.0)))])
+		var seized: bool = sz[i] > 0.0; if hp[i] < 1.0 or seized: L.append([hp[i] - demon.parts[i].vol * 1e-5, demon.title(i) + ("  seized" if seized and hp[i] >= 1.0 else ("  gone" if hp[i] <= 0.0 else "  %d%%" % roundi(hp[i] * 100.0)))])
 	L.sort_custom(func(a, b): return a[0] < b[0]); ui.hurt.text = "\n".join(L.slice(0, 14).map(func(a): return a[1])) + ("\nand %d more" % (L.size() - 14) if L.size() > 14 else "")
 	ui.can.show_for(demon.body.abilities(), st.standing); ui.say.text = "Standing" if st.standing else "Down"; if st.standing and st.sway > 0.05: ui.say.text = "Losing its balance"
 	ui.sub.text = ("Average muscle effort %.0f%%" % (st.effort * 100.0) if st.standing else "Fell %.1f seconds in. Press R to stand it up again, or T to fire the same shots." % st.fell_at) + ("\n" + log_lines[0] if log_lines.size() else "") + "\nPhysics %.1f ms per 10 ms each, %d frames per second, %d demon%s" % [st.ms_per_tick, Engine.get_frames_per_second(), demons.size(), "" if demons.size() == 1 else "s"] + ("   Slow motion" if scale_t < 1.0 else "") + ("   Frozen" if frozen else "") + ("   Peeled to layer %d" % layer if layer > 1 else "")
@@ -193,6 +193,7 @@ func _snap(f: String) -> void:
 	demon.refresh(1.0); _show(); _aim_cam()
 	for i in 3: await get_tree().process_frame
 	await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(f)
+func where(b: int) -> Vector3: return demon.to_global(demon.body.bone_middle(b))
 func _find(n: String, side := "right") -> int:
 	for i in demon.parts.size(): if demon.parts[i].n == n and demon.parts[i].side == side: return i
 	return -1
@@ -203,7 +204,7 @@ func _play_test(out: String) -> void:   # presses the real keys and buttons
 	var pic := func(n: String): await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(out + "/" + n)
 	var at := func(b: String) -> Vector2:
 		var i := demon.body.bones().find_custom(func(x): return x.n == b)
-		return get_viewport().get_screen_transform() * cam.unproject_position(demon.bones[i].global_transform * demon.bones[i].mesh.get_aabb().get_center())
+		return get_viewport().get_screen_transform() * cam.unproject_position(where(i))
 	await w.call(3.0); _click(at.call("femur_r")); await w.call(1.0); _click(at.call("femur_r")); await w.call(1.0); _key(KEY_5); await w.call(0.3); _click(at.call("humerus_r")); await w.call(1.0); print("log ", log_lines, " shots ", shots.size()); await pic.call("p0.png")
 	_key(KEY_G); _key(KEY_TAB); _key(KEY_SPACE); await w.call(1.5); print("glow ", demon.glow, " layer ", layer, " speed ", scale_t); await pic.call("p1.png"); _key(KEY_SPACE); _key(KEY_T); await w.call(8.0); print("replayed ", shots.size(), " left ", replay.size(), " ", log_lines); _key(KEY_F); await w.call(1.0); var t0: float = demon.body.status().time; await w.call(1.0); print("frozen ", demon.body.status().time == t0); _key(KEY_F); _key(KEY_R); await w.call(1.0); print("after reset ", demon.wounded.size(), " ", ui.say.text); get_tree().quit()
 func _test(a: PackedStringArray) -> void:
@@ -220,7 +221,7 @@ func _test(a: PackedStringArray) -> void:
 					var i := _find(n, z)
 					if i < 0: miss.append(n); continue
 					if c[3] == 1: demon.cramp(i)
-					else: for k in 4: demon.body.wound(i, demon.flesh[i].mesh.get_aabb().get_center(), 0.0, HOLE)
+					else: for k in 4: demon.body.wound(i, demon.centre(i), 0.0, HOLE)
 				_run(5.0); var s := demon.body.status(); print("%-26s standing=%s fell=%.2f sway=%.1f effort=%.1f%% %s" % [c[0], s.standing, s.fell_at, s.sway * 100, s.effort * 100, miss])
 			var r := []
 			for n in 2:
@@ -232,7 +233,7 @@ func _test(a: PackedStringArray) -> void:
 		"weapons":
 			dist = 2.4; look = Vector3(0, 0.95, 0); var n := 0
 			for v in [[0, "femur_r", 1], [1, "femur_r", 1], [2, "femur_r", 14], [3, "femur_r", 1], [3, "torso", 1], [1, "humerus_r", 1]]:
-				_reset(); _run(4.0); demon.refresh(1.0); tool = v[0]; _aim_cam(); var i := demon.body.bones().find_custom(func(x): return x.n == v[1]); var c: Vector3 = demon.bones[i].global_transform * demon.bones[i].mesh.get_aabb().get_center()
+				_reset(); _run(4.0); demon.refresh(1.0); tool = v[0]; _aim_cam(); var i := demon.body.bones().find_custom(func(x): return x.n == v[1]); var c: Vector3 = where(i)
 				for k in v[2]: aim(cam.unproject_position(c)); _run(0.09); demon.refresh(1.0)
 				_run(0.12); var hp := demon.body.health(); var lost := 0; for x in hp: if x <= 0.0: lost += 1
 				print("%s at %s: %d gone, %d hurt, " % [TOOLS[v[0]].n, v[1], lost, demon.wounded.size()], log_lines[0] if log_lines.size() else "missed"); look = c; dist = 1.3; await _snap(out + "/w%d.png" % n); look = Vector3(0, 0.95, 0); dist = 2.4; _run(3.0); print("   3 s later standing=", demon.body.status().standing); n += 1
