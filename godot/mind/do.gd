@@ -22,7 +22,14 @@ func tick(actor: Node, board: Blackboard) -> int:
 			if not d.body.is_limp(): d.body.limp(true)
 			return RUNNING
 		"brace": m.brace(); return RUNNING if d.body.status().falling else SUCCESS
-		"get up": return FAILURE                                 # the body can't do this yet
+		"get up":
+			if not d.body.is_limp(): return RUNNING                      # on its feet: stand still a moment
+			if not m.legs_good() or m.falls >= 4: return FAILURE         # not with this body, or it has tried enough
+			var s: Dictionary = d.body.crawl_state()
+			if s.doing == "off": d.body.crawl_to(d.to_local(m.feet))     # onto its front first
+			elif s.doing == "shooting": return FAILURE
+			elif s.doing == "crawling" and s.chest_down > 0.8 and t - began > 0.4: m.falls += 1; began = t; d.body.get_up()
+			return RUNNING
 		"crawl":
 			var near := board.get_value("far", 99.0) as float
 			if near < last_far - 0.05: last_far = near; last_gain = t

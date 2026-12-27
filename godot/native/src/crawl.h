@@ -15,9 +15,9 @@ struct RollGait {                                                          // ge
 	double t0 = 0.3306, a[2][17] = {{77.58, 83.15, 10.92, 52.45, 8.951, 87.53, -18.53, -0.1388, 54.28, 14.09, 0.5468, -25.79, -57.77, -40.9, 12.21, 72.74, 36.56}, {-10.24, 77.74, 22.75, 49.24, 168.9, 155.9, -59.07, 9.071, 47.82, -43.55, 23.87, -58.8, 56.61, -12.13, 127, 28.13, 83.25}}, t1 = 0.7913, k = 2.298; static const int N = 37; double *data() { return &t0; }
 };
 struct UpGait {                                                            // from its front to its feet: push up, draw the knees in, feet under, then stand. Both sides alike. Tuned offline
-	double t[4] = {.6, .6, .5, .4};                                         // seconds to each pose
-	double a[4][10] = {{40, 60, 20, 110, 60, 0, 0, 20, 20, 8}, {80, 80, 20, 20, 60, 15, 70, 90, 20, 12}, {80, 90, 20, 10, 60, 30, 115, 115, 28, 14}, {80, 100, 20, 10, 60, 30, 118, 110, 28, 14}}; // arm: plane, raise, turn, elbow, palm; back bend; hip, knee, ankle, spread
-	double k = 2.2, rise = 1.6, lean = 0, kLeg = 1.4;                        // firmness; seconds to stand up; extra forward lean while rising (rad); firmness of the legs
+	double t[4] = {0.4432, 0.4019, 0.5848, 0.9832};                                         // seconds to each pose
+	double a[4][10] = {{20.32, 49.43, 5.677, 169.5, 73.81, -11.68, -54.44, 19.77, -15.86, 28.94}, {161.3, 83.79, 34.45, 11.39, 90.24, 8.354, 56.48, 126.3, 46.23, 5.578}, {97.92, 128.7, -14.21, 20.77, 14.01, -33.89, 107.3, 143.8, 34.77, 41.73}, {59.44, 166.9, -29.3, -4.369, 67.4, -31.54, 161.5, -39.64, 17.55, 15.23}}; // arm: plane, raise, turn, elbow, palm; back bend; hip, knee, ankle, spread
+	double k = 3.962, rise = 2.175, lean = 0.09777, kLeg = 1.995;                        // firmness; seconds to stand up; extra forward lean while rising (rad); firmness of the legs
 	static const int N = 48; double *data() { return t; }
 };
 struct Crawler {

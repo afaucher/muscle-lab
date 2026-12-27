@@ -10,7 +10,7 @@ const NATURES := {
 	steady = {hide = 0.12, walk_on = 0.4, bad_leg = 0.15, care = 3.0, pace = 1.0, likes = {swipe = 1.4, jab = 1.2}},
 	cautious = {hide = 0.04, walk_on = 0.55, bad_leg = 0.35, care = 1.8, pace = 0.95, likes = {jab = 2.0, backhand = 1.3}}}
 
-var demon: DemonView; var covers := []; var hide_after := 0.0; var target := Vector3.ZERO; var feet := Vector3.ZERO; var nature: Dictionary = NATURES.steady; var nature_name := "steady"
+var demon: DemonView; var falls := 0; var steady_at := 0.0; var covers := []; var hide_after := 0.0; var target := Vector3.ZERO; var feet := Vector3.ZERO; var nature: Dictionary = NATURES.steady; var nature_name := "steady"
 var no_shot_until := 0.0; var tree: BeehaveTree; var now := ""; var can := {};   # what it believes it can do
 var trail := []; var _pick := {}; var _until := 0.0
 
@@ -21,6 +21,7 @@ func _init(d: DemonView, kind := "steady") -> void:
 func think() -> void:   # only while the body's physics is idle
 	if demon.body.walking().phase == "stand": demon.settled += 0.016
 	else: demon.settled = 0.0
+	if demon.body.walking().steps > 6: falls = 0   # walking again: it may try getting up afresh next time
 	var was := now; tree.tick(); if now != was: trail.push_front(now); if trail.size() > 6: trail.pop_back()
 
 func floor_distance() -> float: return to_floor(feet)
@@ -31,6 +32,7 @@ func nearest_cover() -> Variant:
 	var best = null
 	for c in covers: if best == null or demon.fighter.distance(c) < demon.fighter.distance(best): best = c
 	return best
+func legs_good() -> bool: return minf(can.get("leg_r", 0.0), can.get("leg_l", 0.0)) > 0.6 and minf(can.get("step_r", 0.0), can.get("step_l", 0.0)) > 0.4 and minf(can.get("reach_r", 0.0), can.get("reach_l", 0.0)) > 0.4 and can.get("upright", 1.0) > 0.6
 func can_drag() -> bool: return maxf(can.get("reach_r", 0.0), can.get("reach_l", 0.0)) > 0.2
 
 func aim_point() -> Vector3: var from := demon.to_global(demon.body.position()); from.y = target.y; return target - (target - from).normalized() * 0.12
@@ -49,4 +51,4 @@ func choose_attack(far: float) -> Dictionary:
 	_pick = best; _until = t + 0.6; return best
 
 func brace() -> void: if demon.fighter.doing == "" and demon.fighter.weapon == "bare": var side := 0 if demon.body.abilities().reach_r >= demon.body.abilities().reach_l else 1; demon.body.strike(Fighter.attacks.brace, side, Vector3.ZERO, 1.0)
-func forget() -> void: now = ""; trail.clear(); _pick = {}; can = {}; no_shot_until = 0.0; hide_after = 0.0; tree.blackboard.erase_value("can"); tree.interrupt()
+func forget() -> void: now = ""; trail.clear(); _pick = {}; can = {}; no_shot_until = 0.0; hide_after = 0.0; falls = 0; steady_at = 0.0; tree.blackboard.erase_value("can"); tree.interrupt()

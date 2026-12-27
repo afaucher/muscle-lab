@@ -301,10 +301,12 @@ func _test(a: PackedStringArray) -> void:
 			carry = a[3] if a.size() > 3 else "bare"; demon.fighter.hold(carry); _come(true); seed(4); var n := 0; var secs := float(a[4]) if a.size() > 4 else 11.0
 			var hurt: String = a[5] if a.size() > 5 else ""; var said := ""
 			while demon.body.status().time < secs:
+				if OS.has_environment("SHOVE") and hurt == "" and demon.body.status().time > 2.5 and said != "" and not OS.has_environment("SHOVED"): OS.set_environment("SHOVED", "1"); demon.body.sync(); demon.body.shove(0, demon.body.position() + Vector3(0, 1.2, 0), Vector3(float(OS.get_environment("SHOVE")), 0, -300), 0.3); print("  shoved")
 				if hurt != "" and demon.body.status().time > 2.0:
 					demon.body.sync(); var rx := RegEx.create_from_string(hurt); hurt = ""
 					for i in demon.parts.size(): if rx.search(demon.title(i)): for q in 5: demon.body.wound(i, demon.centre(i), 0.0, HOLE)
 					pass
+				if OS.has_environment("FINE") and demon.body.status().time > float(OS.get_environment("FINE")) and demon.body.status().time < float(OS.get_environment("FINE")) + 2.5: var z := demon.body.status(); print("   away -> %.2f %s head %.2f sway %.3f floor %.0f phase %s limp %s" % [z.time, demon.body.crawl_state().doing, z.head_height, z.sway, z.floor_newtons, demon.body.walking().phase, demon.body.is_limp()])
 				if demon.mind.now != said: said = demon.mind.now; print("%.1f s   -> %s" % [demon.body.status().time, said])
 				for i in 4: demon.body.sync(); demon.fighter.watch(); _drive(demon, 0.01); _between(); _pose(demon, demon.body.status().time); demon.body.advance(1)
 				demon.body.sync(); demon.refresh(1.0); demon.eyes.look = cam.global_position; demon.eyes.alive = not demon.body.is_limp(); demon.eyes.step(0.04); sting = maxf(0.0, sting - 0.07); shake = maxf(0.0, shake - 0.3); ui.sting.color.a = sting * 0.45; _aim_cam(); _show()

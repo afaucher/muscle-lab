@@ -129,7 +129,8 @@ void MuscleBody::tick(const VectorXd &qt, double drop) {
 		if (legJ.empty()) for (int k = 0; k < n; k++) { string s = nameOf(m, mjOBJ_JOINT, ind[k]); legJ.push_back(s.rfind("hip_", 0) == 0 || s.rfind("knee", 0) == 0 || s.rfind("ankle", 0) == 0 || s.rfind("subtalar", 0) == 0); }
 		if (knee[0] < 0) { knee[0] = jointIndex("knee_angle_r"); knee[1] = jointIndex("knee_angle_l"); }
 		int leg = mode == SWING ? 1 - sw : mode == DOUBLE ? sw : -1; { double s = leg < 0 ? 0 : 1; const Gait &g = now(); swayed += (s * (leg ? 1. : -1.) * (leg < 0 ? 0 : g.sway[leg]) - swayed) * .07; bent += (s * (leg < 0 ? 0 : g.bend[leg]) - bent) * .07; }   // leg: the one taking the weight
-		for (int k = 0; k < n; k++) { double f = (isRoot[k] ? 0 : mode != STAND && legJ[k] ? now().legHold : 1) * hold[k], q_ = qt[k];
+		if (mode != STAND || !moved || tall > 0) stance.resize(0);                      // standing with its feet anywhere: the legs keep the shape they have, not the tidy one
+		for (int k = 0; k < n; k++) { double f = (isRoot[k] ? 0 : mode != STAND && legJ[k] ? now().legHold : moved && legJ[k] ? (tall > 0 ? riseHold : standHold) : 1) * hold[k], q_ = qt[k]; if (mode == STAND && moved && legJ[k] && tall <= 0) { if (stance.size() != n) stance = qi; stance[k] += stanceRate * (qi[k] - stance[k]); q_ = stance[k]; }
 			if (mode != STAND) for (int z = 0; z < 2; z++) if (k == knee[z] && now().straight[z] > 0 && (leg == z || (mode == SWING && sw == z))) { double s = now().straight[z]; f = f * (1 - s) + 60 * s; q_ = q_ * (1 - s) - .04 * s; }   // a knee locked straight can carry weight without its thigh muscles
 			H(k, k) += f + 9e-4; rhs[k] += f * (60 * (q_ - qi[k]) - 13 * vi[k]); }
 		if (extra) extra->tasks(*this);
