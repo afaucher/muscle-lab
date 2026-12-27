@@ -65,6 +65,8 @@ struct MuscleBody {
 	V3 footPath() const { return sr; }
 	double standHold = .3;           // once it has moved its feet, how strongly the legs keep to the standing pose
 	double riseHold = .2; Vec stance; double stanceRate = .01;
+	double turnFrom = .3, turnBig = .08, turnStop = 1;   // turning right round: smaller turns per step (rad), and no striding while it is more than this far off
+	int gather = 0, gatherSteps = 2; // steps on the spot to bring its feet together, after getting up
 	double pitch = 0, tall = 0;                                          // standing: trunk leans forward by this (rad); height of the weight if not 0 (m). For getting up out of a squat
 	Vec squat(double knee, double &pitchOut, double &height);            // a balanced squat with this much knee bend (rad)
 	void adopt();                                                        // take over from wherever the body is now: feet stay where they are and it stands on them
