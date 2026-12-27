@@ -169,7 +169,7 @@ func _threat(d: DemonView) -> float:
 	if stuck or not (d.mind.can_drag() or d.mind.legs_good()): return 0.0                                # going nowhere
 	return 0.5 * clampf(1.2 - far / 9.0, 0.2, 1.0)
 
-var left_here := 6; var out_here := 0; var next_at := 1.2; var clear_at := 0.0; var calm_until := 0.0; var danger := 0.0; var idle_since := {}; var gone_at := {}
+var came_from := INF; var left_here := 8; var out_here := 0; var next_at := 1.2; var clear_at := 0.0; var calm_until := 0.0; var danger := 0.0; var idle_since := {}; var gone_at := {}
 func _direct() -> void:
 	danger = 0.0
 	for d in demons.duplicate():
@@ -181,8 +181,8 @@ func _direct() -> void:
 		if t > 0.0: idle_since.erase(d); continue
 		if not idle_since.has(d): idle_since[d] = clock
 		if clock - idle_since[d] > 5.0: _kill(d, "helpless")                   # it lies there, and the next one comes
-	var alive := demons.filter(func(d): return not d.dead).size(); var want := (1.3 + 0.35 * hall + 0.5 * lap + 0.12 * mini(hud.combo, 8)) * (0.45 if clock < calm_until else 1.0)
-	if left_here > 0 and clock > next_at and alive < most and danger < want: left_here -= 1; _enter(_who()); next_at = clock + randf_range(0.7, 2.2) / (1.0 + 0.2 * lap)
+	var alive := demons.filter(func(d): return not d.dead).size(); var want := (2.1 + 0.4 * hall + 0.6 * lap + 0.12 * mini(hud.combo, 8)) * (0.45 if clock < calm_until else 1.0)
+	if left_here > 0 and clock > next_at and alive < most and danger < want: left_here -= 1; _enter(_who()); next_at = clock + (0.35 if randf() < 0.45 else randf_range(0.8, 1.9)) / (1.0 + 0.2 * lap)    # often two at once, from different sides
 	if left_here <= 0 and danger <= 0.05 and moving.is_empty() and not over:
 		if clear_at == 0.0: clear_at = clock + 1.6; _say("%s clear" % Dockyard.NAMES[hall]); hud.score += 3000 + 1000 * lap
 		elif clock > clear_at: _set_off()
@@ -218,7 +218,9 @@ func _enter(weapon: String, at = null) -> void:
 		pool.append(d); _hooks(d); if watching: _tell(d)
 	else: d.restore()
 	if at == null:
-		var spots := _spots(); var free := spots.filter(func(e): return demons.all(func(o): return o.to_global(o.body.position()).distance_to(e) > 1.2)); at = (free if free.size() else spots).pick_random()
+		var spots := _spots(); var free := spots.filter(func(e): return demons.all(func(o): return o.to_global(o.body.position()).distance_to(e) > 1.2)); if free.size() == 0: free = spots
+		at = free.pick_random(); if came_from != INF: var other := free.filter(func(e): return absf(atan2(e.x - eye.x, eye.z - e.z) - came_from) > 0.35); if other.size() and randf() < 0.75: at = other.pick_random()
+		came_from = atan2(at.x - eye.x, eye.z - at.z)
 	d.position = at + Vector3(randf_range(-0.05, 0.05), 0, 0); var out: Array = Crowd.path(d.position, eye); var first: Vector3 = (out[0] if out.size() else Vector3(eye.x, 0, eye.z)) - d.position; d.rotation.y = atan2(first.x, first.z); d.visible = true; _bump(d); d.due = 0; d.beat = randf() * 20.0; d.manner = Menace.Gait.new(); d.gait_mix = 0.0
 	d.mind.nature_name = ["reckless", "steady", "steady", "cautious"].pick_random(); d.mind.nature = Mind.NATURES[d.mind.nature_name]; d.mind.walk_to_shoot = randf_range(5.5, 8.5); d.set_eyes("smoky" if randf() < 0.2 else "frantic"); d.eyes.fear = 0.2; d.fighter.hold(weapon)
 	was_up.erase(d); tries_seen.erase(d); hit_at.erase(d); gone_at.erase(d); seen[d] = clock; look_at.erase(d); idle_since.erase(d); nearest.erase(d); demons.append(d); if demon == null: demon = d

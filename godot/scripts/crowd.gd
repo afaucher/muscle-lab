@@ -19,6 +19,7 @@ static func map(solids: Array, area: Rect2, clear := 0.4) -> void:
 				var q: Vector3 = s.x.affine_inverse() * Vector3(x * CELL, s.x.origin.y, y * CELL); var out := Vector2(maxf(0.0, absf(q.x) - s.hs.x), maxf(0.0, absf(q.z) - s.hs.z))
 				if out.length() < clear: room.set_point_solid(Vector2i(x, y)); break
 
+static func open(a: Vector3, b: Vector3) -> bool: return _open(Vector2(a.x, a.z), Vector2(b.x, b.z))
 static func _open(a: Vector2, b: Vector2) -> bool:
 	var n := ceili(a.distance_to(b) / (CELL * 0.5)); for i in n + 1: var c := Vector2i((a.lerp(b, float(i) / maxi(n, 1)) / CELL).round()); if not room.is_in_boundsv(c) or room.is_point_solid(c): return false
 	return true

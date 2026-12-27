@@ -25,7 +25,7 @@ class Demon : public godot::RefCounted {
 	struct Lost { int limb; godot::Vector3 at, dir; }; std::vector<Lost> lost; std::vector<int> limbOf; bool off(int limb, const godot::Vector3 &rest) const; void whole_again(); std::vector<double> carry; int bNeck = -1, bSkull = -1; std::vector<int> neckParts; double necks = 1, eager = 0; Eigen::Vector3d lookAt{0, -3, 1.6}, ang{0, 0, 0}, angV{0, 0, 0}; void turnHead(std::vector<godot::Transform3D> &t); void aimHead(); // the head's own turn against the chest: yaw, pitch, roll
 	 std::vector<State> st; std::vector<double> len0; std::vector<godot::RID> inst; std::vector<char> hidden; std::vector<std::vector<godot::Vector4>> holes; std::vector<godot::Vector2> cut;
 	std::thread th; std::mutex mu; std::condition_variable cv; int want = 0; bool busy = false, quit = false; double fell = -1; bool autofall = true; Abilities can{}; bool recheck = true;
-	void loop(); void tickOnce(); void limp_gait(); Gait base, usual; void learn_crawl(const std::string &file); void learn_gaits(const std::string &dir); std::map<std::string, double> rate; std::map<std::string, Gait> gaits; std::string limping; bool lame = false; void grab(std::vector<godot::Transform3D> &t); void refresh();
+	void loop(); void tickOnce(); void limp_gait(); Gait base, usual; void learn_crawl(const std::string &file, bool one = false); void learn_gaits(const std::string &dir); std::map<std::string, double> rate; std::map<std::string, Gait> gaits; RunGait runs; bool canRun = false, runs_ = false; std::string limping; bool lame = false; void grab(std::vector<godot::Transform3D> &t); void refresh();
 protected:
 	static void _bind_methods();
 public:

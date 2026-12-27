@@ -22,7 +22,7 @@ func think() -> void:   # only while the body's physics is idle
 	if demon.body.walking().phase == "stand": demon.settled += 0.016
 	else: demon.settled = 0.0
 	if demon.body.walking().steps > 6: falls = 0   # walking again: it may try getting up afresh next time
-	demon.body.look_at_point(demon.to_local(target), 0.0 if demon.dead else 1.0); _mouth(); demon.manner.fast = wants_run(); threat = 0.0; var was := now; tree.tick(); if now != was: trail.push_front(now); if trail.size() > 6: trail.pop_back()
+	demon.body.look_at_point(demon.to_local(target), 0.0 if demon.dead else 1.0); _mouth(); demon.manner.fast = wants_run(); _dodge(demon.body.status().time); threat = 0.0; var was := now; tree.tick(); if now != was: trail.push_front(now); if trail.size() > 6: trail.pop_back()
 
 var _cry := 0.0
 func _call() -> void:   # a scream, and the ones near enough take it up
@@ -38,15 +38,30 @@ func via(goal: Vector3) -> Vector3:
 	var t: float = demon.body.status().time; var at := demon.to_global(demon.body.position()); at.y = 0.0
 	if t < _path_at or t - _path_at > 4.0 or goal.distance_to(_path_to) > 0.6: _path_at = t; _path_to = goal; _corners = Crowd.path(at, goal)
 	while _corners.size() and Vector2(_corners[0].x - at.x, _corners[0].z - at.z).length() < 0.5: _corners.pop_front()
-	return _corners[0] if _corners.size() else goal
+	if _corners.size(): return _corners[0]
+	# nobody walks straight down a gun barrel: it comes at you in a weaving line, from the side it likes
+	var gap := goal - at; gap.y = 0.0; var far := gap.length(); if t > _tack_at: _tack_at = t + randf_range(1.1, 2.4); _tack = -signf(_tack) * randf_range(0.5, 1.0) if _tack != 0.0 else randf_range(-1.0, 1.0)
+	var wide := weave * _tack * clampf((far - 2.0) * 0.4, 0.0, 0.8)
+	if absf(wide) < 0.05: return goal
+	var on := at + gap * minf(1.0, 1.8 / far) + Vector3(-gap.z, 0, gap.x) / far * wide; return on if absf(on.x) < 4.6 and Crowd.open(at, on) else goal
+
+## Heads that move are hard to hit. It sways as it comes, and when it sees your sights settle on its head it jerks it out of the way, if there is muscle left to do it.
+var weave := 1.0; var _tack := 0.0; var _tack_at := 0.0; var bob := 0.0; var duck := 0.0; var _duck_to := 0.0; var _duck_end := 0.0; var _duck_next := 0.0; var _aimed_for := 0.0; var _sway := randf_range(0.75, 1.25)
+func _dodge(t: float) -> void:
+	if you.is_empty() or demon.dead: duck = 0.0; bob = 0.0; return
+	var h: Vector3 = demon.to_global(demon.body.crawl_state().head); var to: Vector3 = h - you.eye; var miss: float = (to - (you.look as Vector3) * to.dot(you.look)).length()
+	_aimed_for = _aimed_for + 0.016 if miss < 0.2 else 0.0
+	if _aimed_for > {reckless = 0.45, steady = 0.28, cautious = 0.16}[nature_name] and t > _duck_next: _duck_to = [-1.0, 1.0].pick_random(); _duck_end = t + randf_range(0.35, 0.7); _duck_next = _duck_end + randf_range(0.25, 0.9)
+	duck = move_toward(duck, _duck_to if t < _duck_end else 0.0, 0.016 * 7.0)
+	bob = sin(t * 4.3 * _sway + _sway * 40.0) * 0.6 + sin(t * 2.6 * _sway) * 0.4
 
 ## Nothing between it and you, and already facing you: it can come at a run.
-func clear_run() -> bool: return _corners.is_empty() and _path_to != Vector3.INF and demon.fighter.distance(target) > 2.2 and absf(demon.body.off_heading(demon.to_local(target))) < (0.6 if demon.manner.hurry else 0.3)
+func clear_run() -> bool: return _corners.is_empty() and _path_to != Vector3.INF and demon.fighter.distance(target) > (1.4 if demon.manner.hurry else 2.0) and absf(demon.body.off_heading(demon.to_local(target))) < (0.95 if demon.manner.hurry else 0.5)
 
 ## What it knows about you: {eye, look, busy (reloading or empty), held (who has hold of you), moving}. Set by the game.
 static var you := {}
 var eyed := 0.0; var heard := -9.0; var _go := false; var _go_since := -9.0
-## When does it run? The bold ones whenever the way is clear. Most only when you can't shoot, look away, someone has hold of you, or one of them has just screamed. The careful ones only when you can't shoot.
+## When does it run? The bold ones whenever the way is clear. Most unless your sights stay on them. The careful ones when you look elsewhere, can't shoot, or someone has hold of you.
 func wants_run() -> bool:
 	if you.is_empty(): return demon.manner.fast
 	var t: float = demon.body.status().time; var at := demon.to_global(demon.body.position()); var off: float = rad_to_deg((you.look as Vector3).angle_to(at + Vector3.UP * 0.3 - you.eye)); var go := false
@@ -55,8 +70,8 @@ func wants_run() -> bool:
 	var hers: bool = you.held != null and you.held != demon
 	match nature_name:
 		"reckless": go = true
-		"steady": go = you.busy or off > 32.0 or hers or t - heard < 5.0
-		_: go = you.busy and off > 12.0 or off > 100.0
+		"steady": go = eyed < 0.9 or you.busy or hers or t - heard < 5.0                  # only a gun held on it makes it slow down
+		_: go = you.busy or off > 14.0 or hers
 	if go != _go and t - _go_since > 0.9: _go = go; _go_since = t
 	return _go and demon.fighter.weapon != "gun" and demon.body.knows("rush")
 

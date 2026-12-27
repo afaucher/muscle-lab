@@ -31,8 +31,18 @@ struct Gait {                                                            // how 
 	double arc = .11;                                                      // most it turns per step while walking on (rad)
 	static const int N = 53; double *data() { return &width; } const double *data() const { return &width; }
 };
+struct GaitInfo { const char *name; double lo, hi, step; };
+struct RunGait {                                                          // how it runs: springs off one leg, flies, lands on the other. All doubles, add new ones at the END, with a line in strideInfo
+	double stance = 0.26, flight = 0.1, speed = 2.4, build = 1.8;             // seconds on a foot; seconds in the air; metres a second; how fast it gets there (m/s2)
+	double width = .16, brake = .14, ahead = 1, side = 1;                    // metres between the feet; how far a foot is put out against being too fast (m per m/s); landing spot compared with theory, along and across
+	double lift = 0.13, crouch = .08, lean = .12, copFrom = -.02, copTo = .05; // height of the foot as it is brought through; metres lower than standing; lean; where on the foot it presses, from landing to push-off
+	double balance = 200, height = 200, upright = 14, pelvisHold = 15, legHold = .03; // how much each counts
+	double swingPull = 60, swingStiff = 600, footPush = 200, spring = 90, economy = .02, strict = 3, turn = .22, peak = .45, fold = 1.55, foldHold = 4, landKnee = .3, footTurn = 5, heelDown = 4, quick = 1.0;   // quick: how far it reckons with muscles pulling less the faster they shorten
+	 // foot path; vertical stiffness; muscle use; turn per stride (rad); when in its flight the foot is highest
+	static const int N = 32; double *data() { return &stance; } const double *data() const { return &stance; }
+}; extern const GaitInfo strideInfo[RunGait::N];
 inline Gait saving() { Gait g; g.swing[0] = g.swing[1] = .32; g.balance = 150; g.upright = 3; g.pelvisHold = 4; g.crouch = .04; return g; }  // the first step after a shove: quick, and balance matters more than posture
-struct GaitInfo { const char *name; double lo, hi, step; }; extern const GaitInfo gaitInfo[Gait::N];
+extern const GaitInfo gaitInfo[Gait::N];
 struct MuscleBody {
 	using Vec = Eigen::VectorXd; using Mat = Eigen::MatrixXd; using V3 = Eigen::Vector3d; using M3 = Eigen::Matrix3d;
 	const mjModel *m = nullptr; mjData *d = nullptr, *x = nullptr;      // x: scratch copy for "what would happen if" questions
@@ -47,12 +57,14 @@ struct MuscleBody {
 	Vec health, seized, a;                                              // per muscle: 1 = whole, 0 = torn; locked fully on; wanted activation
 	Vec qr, y; V3 com0, support; M3 torso0; V3 feetP[2]; M3 feetR[2]; double lo[2], hi[2];
 	V3 comerr = V3::Zero(); double floorN = 0, worst = 0; int iters = 0; bool active = true;
+	bool hands = false; Eigen::Vector3d handP[2]; Eigen::Matrix3d bearR; int bHandB[2] = {-1, -1}; std::vector<int> handG[2]; double handHold = 1, bearPull = 14, bearDamp = 7; void bear();   // folded over with the hands on the floor too: weight is brought back over the feet before they let go
 	Touch touch;                                                         // arms against head and trunk; walls and crates
 	struct Push { int body; V3 f; V3 at; double left; }; std::vector<Push> pushes; // a shove or a bullet's kick, for a short time
 
 	// ---- stepping
-	enum Mode { STAND, SHIFT, SWING, DOUBLE }; Mode mode = STAND; Gait gait, rescue = saving(); bool whole = true; bool catching = false; int rescueSteps = 1; bool useBare = false; const Gait &now() const { return catching ? rescue : gait; } // rescue: settings for the steps that save it after a shove
+	enum Mode { STAND, SHIFT, SWING, DOUBLE, FLY }; Mode mode = STAND; Gait gait, rescue = saving(); bool whole = true; bool catching = false; int rescueSteps = 1; bool useBare = false; const Gait &now() const { return catching ? rescue : gait; } // rescue: settings for the steps that save it after a shove
 	 bool autostep = true;    // autostep: take a step when a shove would topple it
+	RunGait stride; bool wantRun = false, run = false; double pace = 0, runZ = 0; V3 runAcc = V3::Zero(), ar[2], av[2], aa[2]; double since[2] = {0, 0}; int strides = 0; void startRun(const V3 &com, const V3 &vc); void planRun(const V3 &com, const V3 &vc); void touchDown(int k, const V3 &com, const V3 &vc);   // running: a foot in the air each, or both
 	double heading = 0, clock = 0, speed = 0; int sw = 0, steps = 0; bool going = false, moved = false; Eigen::Vector2d goal{0, 0}; double arrive = .4; // clock: seconds into this phase; sw: the foot in the air
 	bool plant[2] = {true, true}; Vec resid, asked, jointAcc; Eigen::Vector2d footAim{0, 0}, copWant{0, 0};
 	void walkTo(double x, double y, double metresPerSecond = 0, double stopWithin = .4); void turnTo(double x, double y); bool onSpot = false; void stop(); Eigen::Vector2d where() const; const char *phase() const;
@@ -78,7 +90,7 @@ struct MuscleBody {
 	Vec squat(double knee, double &pitchOut, double &height);            // a balanced squat with this much knee bend (rad)
 	void adopt();                                                        // take over from wherever the body is now: feet stay where they are and it stands on them
 	void drive();                                                        // run the physics for one tick on the activations already chosen
-private:
+public:   // (for the tests)
 	using V2 = Eigen::Vector2d; V2 offC[2], boxLo[2], boxHi[2]; M3 flatR[2]; double swayed = 0, bent = 0; int knee[2] = {-1, -1}; int bare = 0, caught = 0; double tilt = 0, flatZ = 0, comZ = 0, len = 0, swT = 0, copT = 0; V3 sr, sv, sa; V2 cop0{0, 0}, cop1{0, 0}; double aimYaw = 0;
 	V2 centre(int k) const; void corners(int k, std::vector<V2> &p, double margin) const; V2 capture(const V3 &com, const V3 &vc, double w) const;
 	void plan(const V3 &com, const V3 &vc, double w); void lift(int k); void land(); bool shouldStep(const V3 &com, const V3 &vc, double w); void settle(const V3 &com);
