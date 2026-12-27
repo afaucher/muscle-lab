@@ -58,6 +58,8 @@ struct MuscleBody {
 	Vec qr, y; V3 com0, support; M3 torso0; V3 feetP[2]; M3 feetR[2]; double lo[2], hi[2];
 	V3 comerr = V3::Zero(); double floorN = 0, worst = 0; int iters = 0; bool active = true;
 	bool hands = false; Eigen::Vector3d handP[2]; Eigen::Matrix3d bearR; int bHandB[2] = {-1, -1}; std::vector<int> handG[2]; double handHold = 1, bearPull = 14, bearDamp = 7; void bear();   // folded over with the hands on the floor too: weight is brought back over the feet before they let go
+	// following a recorded movement on the floor, leaning on whatever touches it: hands, knees, toes
+	struct Track { bool on = false; Vec q, v; M3 pelvis, torso; double height = 0, joints = 1.2, stiff = 90, damp = 16, trunk = 8, up = 12, across = 25, stick = 25, edge = .02; Eigen::Vector2d target{0, 0}; std::vector<char> leave, keep; std::map<int, V3> anchor; int touching = 0; double error = 0; } track; void trackTasks(const V3 &com, const V3 &vc, const Mat &Jcom); std::vector<int> bodyGeoms;
 	Touch touch;                                                         // arms against head and trunk; walls and crates
 	struct Push { int body; V3 f; V3 at; double left; }; std::vector<Push> pushes; // a shove or a bullet's kick, for a short time
 

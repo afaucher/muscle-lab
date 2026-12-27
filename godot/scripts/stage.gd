@@ -81,18 +81,62 @@ func _sounds() -> void:
 
 func _ready() -> void:
 	super(); cam.fov = 58; walk_cam = true; coming = true; flash.visible = false; _aim_cam()
-	gun = FirstPerson.new(); cam.add_child(gun); gun.hold(0, true); demon.queue_free(); demons.clear(); demon = null
-	var a := OS.get_cmdline_user_args(); watching = a.size() > 0 and a[0] in ["stage", "shots", "routes", "off", "ring", "look", "damage"]
-	if not watching: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	gun = FirstPerson.new(); cam.add_child(gun); gun.hold(0, true); pool.append(demon); demons.clear(); _park(demon); demon = null
+	var a := OS.get_cmdline_user_args(); watching = a.size() > 0 and a[0] in ["stage", "shots", "routes", "off", "ring", "look", "damage", "hitch"]
+	if not watching: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED; _warm_up()
 	else:
 		set_process(false)
 		match a[0]:
 			"stage": _watch(a)
+			"hitch": _hitch()
 			"shots": _shots()
 			"off": _offs(a[1])
 			"routes": _routes(float(a[1]))
 			"ring": _round(a)
 			"look": _looks(a[1])
+
+## Everything that would otherwise be made at the worst moment is made now, behind a black screen: the bodies, the shaders for torn and missing parts, every kind of spark and mark, every sound.
+var warming := false
+func _warm_up() -> void:
+	warming = true; dark.color.a = 1.0; fade = 1.0; set_process(false); fx.load_sounds(); DemonView.ready_cuts(); _say("Loading"); await get_tree().process_frame; await get_tree().process_frame
+	while pool.size() < most + 2:
+		var d := DemonView.new(); add_child(d); if not d.setup(): d.queue_free(); break
+		pool.append(d); _hooks(d); _park(d); await get_tree().process_frame
+	_aim_cam(); var p := pool[0]; p.restore(); p.position = Vector3(0, 0, 0.6); p.visible = true; p._record()
+	for i in 3: p.body.set_pose({}, 0.0); p.body.advance(2); p.body.sync(); p.refresh(1.0)
+	for i in range(0, p.parts.size(), 9): p._open(i)
+	var o := cam.global_position; var q := p.to_global(p.body.bone_middle(p.head_bone)); var h := p.shoot(o, (q - o).normalized()); if not h.is_empty(): p.face.shot(h, (q - o).normalized(), 0.012)
+	var b := p._bone("humerus_r"); var at: Vector3 = p.body.bind(b).affine_inverse() * (p.body.bone_pose(b).affine_inverse() * p.body.bone_middle(b)); p._off(b, at, p.body.level(b, at), Vector3.FORWARD, 1.0)
+	for n in fx._pools: for i in fx._pools[n].size(): fx.throw(n, Vector3(0.2 * i - 0.6, 1.2, 0.5), Vector3.UP)
+	for k in Impact.KIND: fx.mark(k, Vector3(0.1 * Impact.KIND[k] - 0.3, 0, 1.0), Vector3.UP, 0.3)
+	fx.tracer(Vector3(-1, 1, 1), Vector3(1, 1.2, 0)); fx.light(Vector3(0, 1, 1), Color.WHITE, 0.5, 0.3)
+	for k in 4: gun.hold(k, true); await get_tree().process_frame; await get_tree().process_frame
+	gun.hold(0, true); p.restore(); _park(p); fx.clear(); await get_tree().process_frame; warming = false; hud_name(); next_at = clock + 1.0; set_process(true)
+
+func _park(d: DemonView) -> void: d.visible = false; d.position = Vector3(0, 0, -60); d.rest()
+
+## Leaving: give back what is not in the scene any more, or Godot complains about every piece of it.
+func _exit_tree() -> void:
+	for h in halls: if h and is_instance_valid(h) and h.get_parent() == null: h.free()
+	halls = [null, null, null, null]
+
+# ---- slow frames, written down so the cause can be found: coach/frames.jsonl
+
+var _frame_at := 0; var _slow: FileAccess; var _parts := {}; var _slow_seen := 0; var _built := 0
+func _part(n: String, from: int) -> void: _parts[n] = _parts.get(n, 0.0) + (Time.get_ticks_usec() - from) / 1000.0
+func _frame() -> void:
+	var now := Time.get_ticks_usec(); var ms := (now - _frame_at) / 1000.0; _frame_at = now; var made := 0
+	for k in [RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_CANVAS, RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_MESH, RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_SURFACE, RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_DRAW, RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_SPECIALIZATION]: made += RenderingServer.get_rendering_info(k)
+	if ms > 28.0 and ms < 5000.0 and clock > 0.5 and _slow_seen < 400:
+		_slow_seen += 1
+		if _slow == null:
+			var dir := ProjectSettings.globalize_path("res://").path_join("../coach"); if DirAccess.dir_exists_absolute(dir): _slow = FileAccess.open(dir.path_join("frames.jsonl"), FileAccess.WRITE)
+		if _slow: _slow.store_line(JSON.stringify(_slow_line(ms, made))); _slow.flush()
+	_built = made; _parts.clear()
+func _slow_line(ms: float, made: int) -> Dictionary:
+	var q := {t = snappedf(clock, 0.1), ms = snappedf(ms, 0.1), bodies = demons.size(), standing = demons.filter(func(d): return not d.dead).size(), shaders_made = made - _built, loose = snappedf(Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0, 0.1)}
+	for n in _parts: q[n] = snappedf(_parts[n], 0.1)
+	return q
 
 # ---- looking and moving
 
@@ -226,7 +270,7 @@ func _enter(weapon: String, at = null) -> void:
 	was_up.erase(d); tries_seen.erase(d); hit_at.erase(d); gone_at.erase(d); seen[d] = clock; look_at.erase(d); idle_since.erase(d); nearest.erase(d); demons.append(d); if demon == null: demon = d
 
 func _leave(d: DemonView) -> void:
-	demons.erase(d); d.visible = false; d.position = Vector3(0, 0, -60); warn.drop(d.get_instance_id()); d.drop_pieces(); if held_by == d: held_by = null
+	demons.erase(d); warn.drop(d.get_instance_id()); d.drop_pieces(); _park(d); if held_by == d: held_by = null
 	if demon == d: demon = demons[0] if demons.size() else null
 
 func _kill(d: DemonView, how: String) -> void:
@@ -308,10 +352,11 @@ func _aimed(o: Vector3, d: Vector3, kind: int, hard: bool) -> void:
 		hit_at[who] = clock; demon = who; combo_until = clock + 2.4; hud.combo += 1 if w.pellets == 1 else 0; hud.score += 100 * maxi(1, hud.combo); _apply(best, d, kind, hard); if not who.dead and randf() < 0.5: who.say("pain")
 		return
 
+var _blood := 0
 func _burst(h: Dictionary, d: Vector3, chips: bool, size := 1.0) -> void:
 	var at := demon.to_global(h.point)
 	if chips: fx.throw("chips", at, (h.normal * 0.8 - d * 0.5).normalized(), Color(0.75, 0.66, 0.55), size)
-	else: fx.blood(at, h.normal, d, clampf(size, 0.4, 2.0), _wall)
+	elif _blood < 3: _blood += 1; fx.blood(at, h.normal, d, clampf(size, 0.4, 2.0), _wall)      # nine pellets don't each need their own cloud
 func _spray(at: Vector3, normal: Vector3, d: Vector3, col: Color, size: float, many: int, glow := 0.0) -> void:
 	if glow > 0.0: fx.throw("sparks", at, normal, null, size); fx.sound("metal%d" % (randi() % 3), at)
 	else: fx.blood(at, normal, d, 2.0, _wall); fx.mark("pool", Vector3(at.x, 0, at.z), Vector3.UP, 0.9)
@@ -371,7 +416,7 @@ func _again() -> void:
 # ---- each frame
 
 func _process(dt: float) -> void:
-	var s := 0.0 if frozen else 1.0; Engine.time_scale = scale_t; var t := dt * s; clock += t; shake = maxf(0.0, shake - dt * 7.0); climb = maxf(0.0, climb - dt * (2.0 if trigger and TOOLS[tool].rate > 0.0 else 9.0)); cool -= t; since_mouse += dt; tug = maxf(0.0, tug - t * 0.4)
+	_frame(); var s := 0.0 if frozen else 1.0; Engine.time_scale = scale_t; var t := dt * s; clock += t; shake = maxf(0.0, shake - dt * 7.0); climb = maxf(0.0, climb - dt * (2.0 if trigger and TOOLS[tool].rate > 0.0 else 9.0)); cool -= t; since_mouse += dt; tug = maxf(0.0, tug - t * 0.4)
 	if held_by and (not held_by.fighter.holding or held_by.dead): held_by = null
 	if trigger and TOOLS[tool].rate > 0.0 and cool <= 0.0 and not over: cool = 1.0 / TOOLS[tool].rate; _pull()
 	if reloading > 0.0:
@@ -386,8 +431,9 @@ func _crowd(dt: float) -> void:
 	_tell_minds()
 	var lumps := []
 	for d in demons:
-		d.gather(dt); d.eyes.look = cam.global_position; d.eyes.alive = not d.dead; d.eyes.step(dt); d.fighter.watch(); _drive(d, dt); var l := d.body.lumps(); for i in l.size(): if i != 2: lumps.append([d.to_global(l[i]), Crowd.SIZE[i]])
-	loose.wade(lumps); _between(); _direct()
+		var a0 := Time.get_ticks_usec(); d.gather(dt); _part("waiting", a0); a0 = Time.get_ticks_usec(); d.eyes.look = cam.global_position; d.eyes.alive = not d.dead; d.eyes.step(dt); d.fighter.watch(); _drive(d, dt); var l := d.body.lumps(); for i in l.size(): if i != 2: lumps.append([d.to_global(l[i]), Crowd.SIZE[i]])
+		_part("minds", a0)
+	var a1 := Time.get_ticks_usec(); loose.wade(lumps); _part("wade", a1); a1 = Time.get_ticks_usec(); _blood = 0; _between(); _part("shots", a1); a1 = Time.get_ticks_usec(); _direct(); _part("director", a1)
 	if demons.size() > 1 and dt > 0.0: Crowd.part(demons, maxf(0.01, dt))
 	for d in demons: d.launch(_pose)
 
@@ -509,4 +555,30 @@ func _looks(out: String) -> void:
 		for q in [Vector2(120, 200), Vector2(300, 260), Vector2(520, 210), Vector2(660, 150)]: left[0] = 6; _pull(q * get_viewport().get_visible_rect().size.x / 800.0); _between()
 		_count_rounds(); hud_name(); hud.settle(); RenderingServer.render_loop_enabled = true; for i in 5: _aim_cam(); fx.step(0.05); await get_tree().process_frame
 		await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(out + "/hall%d.png" % h); print("saved ", h)
+	get_tree().quit()
+
+## -- hitch : where the time goes when you shoot one (milliseconds, processor side)
+func _hitch() -> void:
+	next_at = 1e9; left_here = 99; owned = [true, true, true, true]; var us := func() -> float: return Time.get_ticks_usec() / 1000.0
+	for round_ in 2:
+		_enter("bare", Vector3(0, 0, 0)); var d := demons[0]; d.body.sync()
+		var tick := func(n: int) -> float: d.body.sync(); d.fighter.watch(); d.refresh(1.0); _pose(d, d.body.status().time); var t0: float = us.call(); d.body.advance(n); d.body.sync(); return us.call() - t0
+		for i in 60: tick.call(2)
+		var quiet := 0.0; for i in 20: quiet += tick.call(2) / 20.0
+		print("two ticks of physics, standing: %.1f ms" % quiet)
+		var h0 := {}; var o0 := cam.global_position; var to0: Vector3 = d.to_global(d.body.bone_middle(d._bone("femur_l"))); var dir0 := (to0 - o0).normalized()
+		var time := func(n: String, f: Callable) -> void: 
+			var t9: float = us.call()
+			for i in 5: f.call()
+			print("   %-14s %.2f ms" % [n, (us.call() - t9) / 5.0])
+		h0 = d.shoot(o0, dir0); time.call("shoot", func(): d.shoot(o0, dir0)); time.call("limb_on", func(): d.limb_on(o0, dir0, 40.0)); time.call("dock ray", func(): dock.ray(o0, dir0, 40.0)); time.call("loose hit", func(): loose.hit(o0, dir0, 40.0)); time.call("sees", func(): _sees(d)); time.call("crowd map", func(): Crowd.path(d.position, eye))
+		time.call("open part", func(): for i9 in range(100, 120): d._open(i9 + (7 * randi()) % 90))
+		if not h0.is_empty(): time.call("tell", func(): d.tear(h0, 0.001)); time.call("say", func(): d.say("pain")); time.call("limb", func(): _limb(o0, dir0, 3.0, 3)); time.call("face hurt", func(): d.face.hurt(0.01)); time.call("wound", func(): d.body.wound(h0.part, h0.rest, h0.s, 0.001)); time.call("level", func(): d.body.level(d._bone("femur_l"), Vector3.ZERO)); time.call("raycast_bone", func(): d.body.raycast_bone(d.to_local(o0), dir0)); time.call("abilities", func(): d.can()); time.call("health", func(): d.lost_flesh()); time.call("blood", func(): fx.blood(to0, Vector3.UP, dir0, 1.0, _wall))
+		for b in ["torso", "femur_r", "torso", "humerus_l", "tibia_l", "ulna_r", "ulna_r", "ulna_r", "tibia_l", "tibia_l", "femur_r", "femur_r", "femur_r", "head", "head"]:
+			tool = [0, 3, 1][randi() % 3]; left[tool] = 9; reloading = 0.0; var at: Vector3 = d.to_global(d.body.bone_middle(d._bone(b))); var cuts_was := d.cuts.size(); var own_was := d.own.size()
+			var t: float = us.call(); _pull(cam.unproject_position(at)); var shot: float = us.call() - t; t = us.call(); _between(); var between: float = us.call() - t; t = us.call(); d.body.sync(); d.refresh(1.0); var show_: float = us.call() - t; var after: float = tick.call(2); var next_: float = tick.call(2)
+			print("%-10s %-9s shot %.1f  between %.1f  refresh %.1f  physics after %.1f then %.1f   new parts %d cuts %d%s%s" % [TOOLS[tool].n.left(10), b, shot, between, show_, after, next_, d.own.size() - own_was, d.cuts.size() - cuts_was, " LIMP" if d.body.is_limp() else "", " DEAD" if d.dead else ""])
+			for i in 12: tick.call(2)
+		var lying := 0.0; for i in 20: lying += tick.call(2) / 20.0
+		print("two ticks of physics, on the floor: %.1f ms" % lying); var t2: float = us.call(); _leave(d); print("leave %.1f" % (us.call() - t2)); t2 = us.call(); _enter("bare", Vector3(0, 0, 0)); print("enter again %.1f" % (us.call() - t2)); _leave(demons[0])
 	get_tree().quit()

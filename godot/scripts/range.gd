@@ -148,8 +148,7 @@ func _hit(h: Dictionary, d: Vector3, kind: int, hard: bool) -> void:
 
 func _apply(h: Dictionary, d: Vector3, kind: int, hard: bool) -> void:
 	_wound(h, d, kind, hard); if kind >= SEIZE: return
-	var bit := demon.come_apart(d, TOOLS[kind].kick * TOOLS[kind].pellets)
-	if bit: _off_it(bit, d)
+	_torn[demon] = [d, TOOLS[kind].kick * TOOLS[kind].pellets]
 
 ## Something came off.
 func _off_it(bit: RigidBody3D, d: Vector3) -> void:
@@ -179,9 +178,14 @@ func _limb(o: Vector3, d: Vector3, far: float, kind: int, only: DemonView = null
 		var h: Dictionary = v.limb_on(o, d, far); if not h.is_empty() and (best.is_empty() or h.distance < best.distance): best = h; who = v
 	if who == null: return null
 	demon = who; var at := who.to_global(best.at); if who.limb_shot(best, d, w.bone, w.rip): _spray_bone(at, d); _note("Broke the %s" % best.name.replace("_r", ", right side").replace("_l", ", left side"))
-	who.eyes.hurt(0.3); var bit := who.come_apart(d, w.kick * w.pellets)
-	if bit: _off_it(bit, d)
+	who.eyes.hurt(0.3); _torn[who] = [d, w.kick * w.pellets]
 	return who
+
+## Once all the pellets are in, see whether anything comes off.
+var _torn := {}
+func _fall_off() -> void:
+	for v in _torn: if is_instance_valid(v): var bit: RigidBody3D = v.come_apart(_torn[v][0], _torn[v][1]); if bit: demon = v; _off_it(bit, _torn[v][0])
+	_torn.clear()
 func _spray_bone(at: Vector3, d: Vector3) -> void: _burst({point = demon.to_local(at), normal = -d}, d, true, 2.0)
 
 func _explode(h: Dictionary, d: Vector3, w: Dictionary) -> void:
@@ -256,7 +260,7 @@ func _count(dt: float) -> void:
 
 func _between() -> void:
 	for c in queue: c.call()
-	queue.clear(); if demon == null: return
+	queue.clear(); _fall_off(); if demon == null: return
 	var t: float = demon.body.status().time
 	while replay.size() > 0 and replay[0].t <= t + 0.001: var r = replay.pop_front(); demon = r.who; shots.append(r); _apply(r.h, r.d, r.k, r.x); flash.light_energy = 3.0; _play(["shot", "boom", "tick", "blast", "thump", "thump"][r.k])
 

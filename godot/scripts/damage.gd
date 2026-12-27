@@ -37,4 +37,4 @@ func _case(g: int, what: String, far: float, tries: int) -> void:
 	var rate := 0.0; for x in got.hit: rate += x / got.hit.size()
 	print("%s | %s | %.0f | %d%% | %s | %s | %s | %s | %s" % [TOOLS[g].n, what, far, roundi(100 * rate), mid.call("useless"), mid.call("broken"), mid.call("off"), mid.call("down"), mid.call("dead")])
 
-func _tick(d: DemonView) -> void: d.body.sync(); d.fighter.watch(); d.refresh(1.0); clock += 0.02; _pose(d, d.body.status().time); d.body.advance(2)
+func _tick(d: DemonView) -> void: _fall_off(); d.body.sync(); d.fighter.watch(); d.refresh(1.0); clock += 0.02; _pose(d, d.body.status().time); d.body.advance(2)

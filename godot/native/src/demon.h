@@ -16,6 +16,7 @@ struct Part { int v0, nv, f0, nf, sk, layer, orig; bool mirror, soft; double vol
 struct Anatomy {                                                        // shared by every demon, read only
 	mjModel *m = nullptr; std::vector<Part> parts; std::vector<float> V, bV; std::vector<uint32_t> F, bF; std::vector<uint8_t> S;
 	std::vector<int> body; std::vector<godot::Transform3D> bind; std::vector<std::array<int, 4>> bone; godot::Array info, bones; std::vector<double> stand;
+	struct Ball { int bone; godot::Vector3 c; float r; }; std::vector<std::vector<Ball>> reach; std::vector<Ball> boneReach;   // round each part, for every bone that moves it, and round each bone: what a bullet cannot be near, it need not be tested against
 };
 class Demon : public godot::RefCounted {
 	GDCLASS(Demon, godot::RefCounted)
@@ -24,7 +25,7 @@ class Demon : public godot::RefCounted {
 	struct State { double health = 1, seized = 0, act = 0, shownAct = -1; float bulge = 0; double cutAge = 9; godot::Vector3 x, v, at, vel; bool first = true; godot::Vector4 sent; };
 	struct Lost { int limb; godot::Vector3 at, dir; }; std::vector<Lost> lost; std::vector<int> limbOf; bool off(int limb, const godot::Vector3 &rest) const; void whole_again(); std::vector<double> carry; int bNeck = -1, bSkull = -1; std::vector<int> neckParts; double necks = 1, eager = 0; Eigen::Vector3d lookAt{0, -3, 1.6}, ang{0, 0, 0}, angV{0, 0, 0}; void turnHead(std::vector<godot::Transform3D> &t); void aimHead(); // the head's own turn against the chest: yaw, pitch, roll
 	 std::vector<State> st; std::vector<double> len0; std::vector<godot::RID> inst; std::vector<char> hidden; std::vector<std::vector<godot::Vector4>> holes; std::vector<godot::Vector2> cut;
-	std::thread th; std::mutex mu; std::condition_variable cv; int want = 0; bool busy = false, quit = false; double fell = -1; bool autofall = true; Abilities can{}; bool recheck = true;
+	std::thread th; std::mutex mu; std::condition_variable cv; int want = 0; bool busy = false, quit = false; double fell = -1; bool autofall = true; Abilities can{}; bool recheck = true; int checking = -1; Abilities partly{}; mutable std::vector<std::vector<godot::Vector3>> flesh; mutable std::vector<char> fleshed; mutable std::vector<godot::Transform3D> fleshPose; bool fresh = false, wantReset = false; void resetNow();
 	void loop(); void tickOnce(); void limp_gait(); Gait base, usual; void learn_crawl(const std::string &file, bool one = false); void learn_gaits(const std::string &dir); std::map<std::string, double> rate; std::map<std::string, Gait> gaits; RunGait runs; bool canRun = false, runs_ = false; std::string limping; bool lame = false; void grab(std::vector<godot::Transform3D> &t); void refresh();
 protected:
 	static void _bind_methods();
@@ -32,7 +33,7 @@ public:
 	~Demon();
 	bool setup(const godot::String &dir);
 	godot::Array parts() const; godot::Array bones() const; godot::Array part_mesh(int i) const; godot::Array merged_mesh(const godot::PackedInt32Array &ids) const; godot::Array merged_bones() const; godot::PackedByteArray state_bytes(bool glow) const; void set_instance(int part, const godot::RID &rid); godot::Transform3D bind(int i) const;
-	void reset(); void set_pose(const godot::Dictionary &degrees, double lower); void advance(int n); void sync();
+	void reset(); void reset_soon(); void set_pose(const godot::Dictionary &degrees, double lower); void advance(int n); void sync();
 	void show_on(godot::Skeleton3D *sk, double alpha); void push_state(double wobble, bool glow);
 	godot::Dictionary raycast(const godot::Vector3 &o, const godot::Vector3 &dir) const; double wound(int part, const godot::Vector3 &rest, double s, double radius); godot::Array blast(const godot::Vector3 &at, double radius) const; void seize(int part, bool on); void heal(int part);
 	void shove(int bone, const godot::Vector3 &point, const godot::Vector3 &force, double secs); void kick(int part, const godot::Vector3 &v); void set_hidden(int part, bool h);

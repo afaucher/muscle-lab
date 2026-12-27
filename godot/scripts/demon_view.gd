@@ -189,13 +189,20 @@ func come_apart(dir: Vector3, force: float) -> RigidBody3D:
 		b.off = true; return _off(b.bone, b.at, l, dir, force)
 	return null
 
+## The shaders for bodies with something missing. Made once, before the first shot: making them takes a while.
+static func ready_cuts() -> void:
+	if shared.has("merged_cut"): return
+	for q in [["merged_cut", shared.merged.code, "#define MERGED"], ["hurt_cut", shared.hurt.shader.code, "#define WOUNDS"]]: var sh := Shader.new(); sh.code = q[1].replace(q[2], q[2] + "\n#define SEVER"); shared[q[0]] = sh
+	var bs := Shader.new(); bs.code = shared.bone.code.replace("shader_type spatial;", "shader_type spatial;\n#define CRACK\n#define SEVER\nrender_mode cull_disabled;"); shared.bone_cut = bs
+
+## Let go of everything kept between demons, on the way out.
+static func forget_all() -> void: shared.clear(); sounds.clear(); recorded.clear()
+
 const FOLLOW := ["wound", "wound_2", "wound_3", "wound_age", "tear", "seized", "jaw", "head_x", "head_y", "head_z"]
 func _off(which: int, at: Vector3, l: Dictionary, dir: Vector3, force: float) -> RigidBody3D:
 	if l.limb < 3 and fighter.weapon != "bare" and body.arm_state().weapon_side == l.limb - 1: fighter.let_go()
 	cuts.append({limb = l.limb, at = at, dir = l.dir}); body.sever(which, at, l.dir)
-	if not shared.has("merged_cut"):
-		for q in [["merged_cut", shared.merged.code, "#define MERGED"], ["hurt_cut", shared.hurt.shader.code, "#define WOUNDS"]]: var sh := Shader.new(); sh.code = q[1].replace(q[2], q[2] + "\n#define SEVER"); shared[q[0]] = sh
-		var bs := Shader.new(); bs.code = shared.bone.code.replace("shader_type spatial;", "shader_type spatial;\n#define CRACK\n#define SEVER\nrender_mode cull_disabled;"); shared.bone_cut = bs
+	ready_cuts()
 	if hurt_mat == shared.hurt: hurt_mat = ShaderMaterial.new(); hurt_mat.shader = shared.hurt_cut; for i in own: own[i].material_override = hurt_mat
 	outer.material_override.shader = shared.merged_cut; bone.material_override.shader = shared.bone_cut; _tell_cuts([outer.material_override, hurt_mat, bone.material_override], -1)
 	# the piece: the same meshes, frozen in the pose they were in, showing only what is past the cut
@@ -241,6 +248,9 @@ func _rejoin() -> void:
 	cuts.clear(); hurt_mat = shared.hurt; outer.material_override.shader = shared.merged; bone.material_override.shader = shared.bone
 
 func cramp(i: int) -> void: flinch(i); body.seize(i, true); wounded[i] = true
+
+## Gone from sight: get everything ready for its next entrance now, on its own thread.
+func rest() -> void: fighter.hold("bare"); body.reset_soon()
 
 func restore() -> void:
 	dead = false; fallen = false; mind.forget(); fighter.hold("bare"); fighter.doing = ""; body.reset(); acc = 0.0; wounded.clear(); chips.clear(); chip(Vector3.ZERO, 0.0); chips.clear(); inner.visible = layer > 1

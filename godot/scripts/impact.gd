@@ -11,7 +11,7 @@ var _lines: Array[MeshInstance3D] = []; var _lights := []; var _sounds := {}; va
 
 func _init() -> void:
 	var q := QuadMesh.new(); q.size = Vector2.ONE; var m := ShaderMaterial.new(); m.shader = load("res://effects/mark.gdshader"); m.render_priority = 1; q.material = m
-	for i in MARKS: var o := MeshInstance3D.new(); o.mesh = q; o.visible = false; o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; o.layers = 2; add_child(o); _marks.append(o)
+	_mark_mesh = q; for i in MARKS: _marks.append(_new_mark())
 	var spark := _streak(Color(1.0, 0.62, 0.22), 9.0, 0.004, 0.07); var chip := BoxMesh.new(); chip.size = Vector3(0.012, 0.007, 0.016); var cm := StandardMaterial3D.new(); cm.vertex_color_use_as_albedo = true; cm.roughness = 0.9; chip.material = cm
 	var splinter := BoxMesh.new(); splinter.size = Vector3(0.006, 0.05, 0.004); splinter.material = cm; var drop := _streak(Color(0.16, 0.002, 0.003), 0.0, 0.006, 0.02)
 	_pool("sparks", 8, spark, 34, 0.45, [2.0, 9.0], 38, 9.8, [0.5, 1.4], true); _pool("chips", 8, chip, 16, 1.1, [0.8, 3.6], 40, 9.8, [0.4, 1.8]); _pool("splinters", 5, splinter, 14, 1.0, [0.8, 4.0], 36, 9.8, [0.4, 1.5])
@@ -21,6 +21,9 @@ func _init() -> void:
 	for i in 12: var c := CylinderMesh.new(); c.top_radius = 0.003; c.bottom_radius = 0.0016; c.height = 1.0; c.radial_segments = 5; c.rings = 1; c.material = lm; var o := MeshInstance3D.new(); o.mesh = c; o.visible = false; o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(o); _lines.append(o)
 	for i in 4: var l := OmniLight3D.new(); l.light_energy = 0.0; l.omni_range = 4.0; l.light_volumetric_fog_energy = 1.0; add_child(l); _lights.append([l, 0.0, 1.0])
 	for i in 14: var v := AudioStreamPlayer3D.new(); v.unit_size = 5.0; v.max_db = 2.0; add_child(v); _voices.append(v)
+
+var _mark_mesh: Mesh
+func _new_mark() -> MeshInstance3D: var o := MeshInstance3D.new(); o.mesh = _mark_mesh; o.visible = false; o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; o.layers = 2; add_child(o); return o
 
 func _streak(col: Color, glow: float, w: float, l: float) -> Mesh:
 	var b := BoxMesh.new(); b.size = Vector3(w, l, w); var m := StandardMaterial3D.new(); m.albedo_color = col; m.roughness = 0.15; if glow > 0.0: m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.emission_enabled = true; m.emission = col; m.emission_energy_multiplier = glow
@@ -42,7 +45,7 @@ func throw(n: String, at: Vector3, dir: Vector3, col = null, size := 1.0) -> voi
 	g.restart(); g.emitting = true
 
 func mark(kind: String, at: Vector3, normal: Vector3, size: float, on: Node3D = null) -> void:
-	var o := _marks[_next]; _next = (_next + 1) % MARKS; if not is_instance_valid(o): return
+	var o := _marks[_next]; _next = (_next + 1) % MARKS; if not is_instance_valid(o) or o.is_queued_for_deletion(): o = _new_mark(); _marks[(_next + MARKS - 1) % MARKS] = o
 	var home: Node = on if on else self
 	if o.get_parent() != home: o.reparent(home, false)
 	var up := Vector3.UP if absf(normal.y) < 0.9 else Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU); var b := Basis.looking_at(-normal, up)
@@ -53,6 +56,9 @@ func mark(kind: String, at: Vector3, normal: Vector3, size: float, on: Node3D = 
 func sound(n: String, at: Vector3, loud := 0.0, pitch := 1.0) -> void:
 	if not _sounds.has(n): _sounds[n] = load("res://sound/%s.wav" % n)
 	var v := _voices[_turn]; _turn = (_turn + 1) % _voices.size(); v.stream = _sounds[n]; v.volume_db = loud + randf_range(-2.0, 1.0); v.pitch_scale = pitch * randf_range(0.86, 1.15); v.global_position = at; v.play()
+
+func load_sounds() -> void:
+	for f in DirAccess.get_files_at("res://sound"): var n := f.trim_suffix(".import"); if n.ends_with(".wav") and not _sounds.has(n.get_basename()): _sounds[n.get_basename()] = load("res://sound/" + n)
 
 func light(at: Vector3, col: Color, energy: float, secs: float, reach := 4.0) -> void: var l = _lights.pop_front(); _lights.append(l); l[0].global_position = at; l[0].light_color = col; l[0].light_energy = energy; l[0].omni_range = reach; l[1] = energy; l[2] = secs
 
@@ -87,4 +93,9 @@ func step(dt: float, pace := 1.0) -> void:
 	_fresh = _fresh.filter(func(f): return f[1] < 12.0 and is_instance_valid(f[0]))
 	for n in _pools: for g in _pools[n]: g.speed_scale = maxf(0.001, pace)
 
-func clear() -> void: for o in _marks: o.visible = false
+func clear() -> void:   # a mark on something that has since broken went with it
+	for i in _marks.size():
+		if not is_instance_valid(_marks[i]) or _marks[i].is_queued_for_deletion(): _marks[i] = _new_mark()
+		elif _marks[i].get_parent() != self: _marks[i].reparent(self, false)
+		_marks[i].visible = false
+	_fresh.clear()
