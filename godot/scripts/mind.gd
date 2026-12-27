@@ -10,7 +10,7 @@ const NATURES := {
 	steady = {hide = 0.12, walk_on = 0.4, bad_leg = 0.15, care = 3.0, pace = 1.0, likes = {swipe = 1.4, jab = 1.2}},
 	cautious = {hide = 0.04, walk_on = 0.55, bad_leg = 0.35, care = 1.8, pace = 0.95, likes = {jab = 2.0, backhand = 1.3}}}
 
-var demon: DemonView; var falls := 0; var steady_at := 0.0; var covers := []; var hide_after := 0.0; var target := Vector3.ZERO; var feet := Vector3.ZERO; var nature: Dictionary = NATURES.steady; var nature_name := "steady"
+var demon: DemonView; var falls := 0; var steady_at := 0.0; var others := []; var covers := []; var hide_after := 0.0; var target := Vector3.ZERO; var feet := Vector3.ZERO; var nature: Dictionary = NATURES.steady; var nature_name := "steady"
 var no_shot_until := 0.0; var tree: BeehaveTree; var now := ""; var can := {};   # what it believes it can do
 var trail := []; var _pick := {}; var _until := 0.0
 

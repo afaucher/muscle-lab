@@ -97,11 +97,11 @@ func tick(actor: Node, board: Blackboard) -> int:
 			return RUNNING
 		"walk up":
 			if d.body.is_limp(): return FAILURE
-			var far: float = board.get_value("far"); var near := m.stand_off()
+			var spot := Crowd.turn(d, m.others, m.target, m.stand_off()); var near: float = spot.near; var far: float = f.distance(spot.at)
 			if far < near + 0.05: return SUCCESS
 			if far < last_far - 0.1: last_far = far; last_gain = t
 			if t - last_gain > 4.0: return FAILURE                  # getting nowhere
-			f.go(m.target, near); return RUNNING
+			var by := Crowd.way(d, m.others, spot.at); f.go(by, near); return RUNNING
 		"drop to the floor":                                        # it can stand but not walk: go down and crawl
 			d.body.limp(true); return SUCCESS
 		"get behind cover":

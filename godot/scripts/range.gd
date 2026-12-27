@@ -169,6 +169,7 @@ func _process(dt: float) -> void:
 	for p in spurts.duplicate(): p[0].speed_scale = maxf(0.0001, s); p[1] -= dt * s; if p[1] <= 0.0: p[0].queue_free(); spurts.erase(p)
 	for d in demons: d.gather(dt * s); d.eyes.look = cam.global_position; d.eyes.alive = not d.body.is_limp(); d.eyes.step(dt * s); d.fighter.watch(); _drive(d, dt * s)
 	_between()
+	if demons.size() > 1 and s > 0.0: Crowd.part(demons, maxf(0.01, dt * s))
 	for d in demons: d.launch(_pose)
 	sting = maxf(0.0, sting - dt * 1.8); ui.sting.color.a = sting * 0.45; _count(dt); _show()
 
@@ -183,7 +184,7 @@ func _eye() -> Vector3: return Vector3(0, 1.55, 4.3)
 
 func _drive(d: DemonView, dt: float) -> void:
 	if not coming or dt <= 0.0 or d.body.status().time < 1.0: return
-	d.mind.covers = BLOCKS.map(func(b): return Vector3(b[0].x, 0, b[0].z) + (Vector3(b[0].x, 0, b[0].z) - Vector3(_eye().x, 0, _eye().z)).normalized() * 0.75); d.mind.target = _eye() - Vector3(0, 0.16, 0); d.mind.feet = Vector3(_eye().x, 0, _eye().z); d.mind.think()
+	d.mind.others = demons; d.mind.covers = BLOCKS.map(func(b): return Vector3(b[0].x, 0, b[0].z) + (Vector3(b[0].x, 0, b[0].z) - Vector3(_eye().x, 0, _eye().z)).normalized() * 0.75); d.mind.target = _eye() - Vector3(0, 0.16, 0); d.mind.feet = Vector3(_eye().x, 0, _eye().z); d.mind.think()
 
 func _hooks(d: DemonView) -> void:
 	d.fighter.struck.connect(func(a: String, v: float, _at: Vector3): _note("%s hit you at %.1f m/s" % [a.capitalize(), v]); sting = clampf(v / 5.0, 0.3, 1.0); shake = 2.0; _play("thump"))
@@ -329,6 +330,20 @@ func _test(a: PackedStringArray) -> void:
 				if t > 2.0 and not hurt: hurt = true; for i in demon.parts.size(): if demon.title(i).contains("astus") or demon.title(i).contains("ectus femoris"): for q in 5: demon.body.wound(i, demon.centre(i), 0.0, HOLE)
 				if t > [2.7, 3.1, 4.0, 5.0, 6.0, 7.5, 9.0, 11.0, 12.0, 12.5, 13.0, 13.5][n]:
 					demon.refresh(1.0); var c: Vector3 = demon.to_global(demon.body.crawl_state().head); c.y = 0.25; cam.fov = 40; cam.look_at_from_position(c + Vector3(2.0, 1.3, 1.9), c); await _snap(out + "/crawl%d.png" % n); n += 1
+		"crowd":   # several coming at you: do they keep apart?
+			for i in 3: add_demon()
+			coming = true; carry = "bare"; var worst := 9.0; var falls := {}
+			for d in demons: d.position.z -= randf() * 1.2
+			while demon.body.status().time < 24.0:
+				for d in demons: d.body.sync(); d.refresh(0.01); _pose(d, d.body.status().time); _drive(d, 0.01)
+				Crowd.part(demons, 0.01)
+				for d in demons: d.body.advance(1)
+				var t: float = demon.body.status().time
+				for m in demons:
+					if m.body.is_limp(): falls[m] = true
+					for o in demons: if m != o: worst = minf(worst, m.to_global(m.body.position()).distance_to(o.to_global(o.body.position())))
+				if int(t * 100) % 300 == 0: print("%.0f s  " % t, demons.map(func(d): var p: Vector3 = d.to_global(d.body.position()); return "%.1f,%.1f %s" % [p.x, p.z, d.mind.now]))
+			print("closest two middles came: %.2f m; %d of %d went down" % [worst, falls.size(), demons.size()])
 		"impact":   # each weapon against a demon walking at you: does it notice?
 			var spots := {chest = "torso", hip = "sacrum", thigh = "femur_r", shin = "tibia_r", head = "head", arm = "humerus_r"}
 			for kind in 4:

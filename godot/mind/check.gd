@@ -31,5 +31,7 @@ func _yes(d: DemonView, board: Blackboard) -> bool:
 		"wants cover":
 			var c = m.nearest_cover(); if c == null or d.body.walking().lame or d.body.walking().limp != "" or board.get_value("strong_leg", 0.0) < 0.3 or d.body.status().time < m.hide_after: return false
 			return d.lost_flesh() > m.nature.hide and f.distance(c) < 3.5
-		"can move": return board.get_value("far", 0.0) > m.stand_off() + (0.05 if d.body.walking().phase != "stand" else 0.2) and board.get_value("strong_leg", 0.0) > m.nature.walk_on and not d.body.walking().lame and (d.body.walking().limp != "" or (minf(can.step_r, can.step_l) > 0.05 and board.get_value("weak_leg", 0.0) > m.nature.bad_leg))
+		"can move":
+			var spot := Crowd.turn(d, m.others, m.target, m.stand_off())
+			return f.distance(spot.at) > spot.near + (0.05 if d.body.walking().phase != "stand" else 0.2) and board.get_value("strong_leg", 0.0) > m.nature.walk_on and not d.body.walking().lame and (d.body.walking().limp != "" or (minf(can.step_r, can.step_l) > 0.05 and board.get_value("weak_leg", 0.0) > m.nature.bad_leg))
 	return false
