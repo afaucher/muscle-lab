@@ -11,7 +11,7 @@ static V3 turn(const M3 &R, const M3 &R0) { M3 E = R0 * R.transpose(); return .5
 
 void MuscleBody::prepare(mjModel *m, double mu) {
 	for (int g = 0; g < m->ngeom; g++) {
-		string gb = nameOf(m, mjOBJ_BODY, m->geom_bodyid[g]); bool grips = false; for (const char *t : {"ulna", "radius", "mc_", "thumb", "ph"}) grips |= gb.find(t) != string::npos && gb != "pelvis"; bool foot = isFoot(nameOf(m, mjOBJ_GEOM, g)), floor = m->geom_type[g] == mjGEOM_PLANE || (m->geom_bodyid[g] == 0 && m->geom_group[g] == 0), body = m->geom_group[g] == 4 && !foot;
+		string gb = nameOf(m, mjOBJ_BODY, m->geom_bodyid[g]); bool grips = false; for (const char *t : {"ulna", "radius", "mc_", "thumb", "ph"}) grips |= gb.find(t) != string::npos; bool foot = isFoot(nameOf(m, mjOBJ_GEOM, g)), floor = m->geom_type[g] == mjGEOM_PLANE || (m->geom_bodyid[g] == 0 && m->geom_group[g] == 0), body = m->geom_group[g] == 4 && !foot;
 		m->geom_contype[g] = foot || body; m->geom_conaffinity[g] = floor;
 		if (foot || floor || body) { m->geom_condim[g] = 3; m->geom_friction[3 * g] = floor ? .35 : body && !grips ? .35 : mu; }   // MuJoCo takes the larger of the two: feet, forearms and hands grip, the wet rest of it slides
 	}
@@ -85,8 +85,8 @@ VectorXd MuscleBody::start(VectorXd q) {
 		for (int g : foot) { string s = nameOf(m, mjOBJ_GEOM, g); if (s.substr(s.size() - 2) != z || m->geom_type[g] != mjGEOM_CAPSULE) continue; for (int e = -1; e < 2; e += 2) for (int j = 0; j < 2; j++) { double p = d->geom_xpos[3 * g + j] + e * d->geom_xmat[9 * g + 3 * j + 2] * m->geom_size[3 * g + 1]; a[j] = min(a[j], p); b[j] = max(b[j], p); } }
 		V2 c0(.5 * (a[0] + b[0]), .5 * (a[1] + b[1])); offC[k] = c0 - feetP[k].head<2>(); boxLo[k] = V2(a[0], a[1]) - c0; boxHi[k] = V2(b[0], b[1]) - c0; flatR[k] = feetR[k];
 	}
-	flatZ = .5 * (feetP[0][2] + feetP[1][2]); comZ = com0[2]; mode = STAND; heading = 0; clock = 0; steps = 0; going = moved = catching = false; tilt = 0; bare = 0; plant[0] = plant[1] = true; len = 0;
-	y.resize(0); lamF.resize(0); copWant.setZero(); cop0.setZero(); cop1.setZero(); clock = 0; worst = 0; active = true; pushes.clear(); comerr.setZero(); return q;
+	flatZ = .5 * (feetP[0][2] + feetP[1][2]); comZ = com0[2]; mode = STAND; heading = 0; clock = 0; steps = 0; going = moved = catching = false; tilt = swayed = bent = 0; bare = 0; plant[0] = plant[1] = true; len = 0;
+	y.resize(0); lamF.resize(0); yw.resize(0); copWant.setZero(); cop0.setZero(); cop1.setZero(); clock = 0; worst = 0; active = true; pushes.clear(); comerr.setZero(); return q;
 }
 MatrixXd MuscleBody::reduce(const vector<double> &jac, int rows) const { MatrixXd R = MatrixXd::Zero(rows, n); for (int j = 0; j < nv; j++) if (col[j] >= 0 && gv[j]) for (int r = 0; r < rows; r++) R(r, col[j]) += jac[r * nv + j] * gv[j]; return R; }
 void MuscleBody::addTask(const MatrixXd &K, const VectorXd &acc, double w) { H.noalias() += w * K.transpose() * K; rhs.noalias() += w * K.transpose() * acc; }
@@ -110,12 +110,16 @@ void MuscleBody::tick(const VectorXd &qt, double drop) {
 		double kh = mode == STAND ? 40 : now().heightHold; V3 acc(0, 0, clamp(kh * (tgt[2] - com[2]) - (mode == STAND ? 12 : 1.9 * sqrt(kh)) * vc[2], -5., 8.));
 		if (mode == STAND && !moved) for (int k = 0; k < 2; k++) { double cp = com[k] + vc[k] / sqrt(w2), cop = clamp(cp + kcp * (cp - tgt[k]), lo[k] + edge, hi[k] - edge); acc[k] = w2 * (com[k] - cop); }
 		else acc.head<2>() = w2 * (com.head<2>() - copWant);
-		addTask(Jcom, acc, mode == STAND ? 60 : now().balance);
-		M3 upright = turnR * Eigen::AngleAxisd(mode == STAND ? 0. : now().lean + tilt, V3::UnitX()).toRotationMatrix() * Eigen::AngleAxisd(mode == SWING ? (sw ? -1. : 1.) * now().hipDrop : 0., V3::UnitY()).toRotationMatrix() * torso0;
+		if (mode == STAND) addTask(Jcom, acc, 60); else { int on = mode == SWING ? 1 - sw : sw; double s = mode == SHIFT ? 0 : now().straight[on]; addTask(Jcom.topRows(2), acc.head<2>(), now().balance); addTask(Jcom.bottomRows(1), acc.tail<1>(), now().balance * (1 - .98 * s)); } // on a locked leg the body rides over it like a pole: its height is not a choice
+		M3 upright = turnR * Eigen::AngleAxisd(mode == STAND ? 0. : now().lean + tilt + bent, V3::UnitX()).toRotationMatrix() * Eigen::AngleAxisd((mode == SWING ? (sw ? -1. : 1.) * now().hipDrop : 0.) + swayed, V3::UnitY()).toRotationMatrix() * torso0;
 		mj_jacBody(m, d, nullptr, Jr.data(), bTorso); addTask(reduce(Jr, 3), 40 * turn(rot(d->xmat + 9 * bTorso), upright) - 12 * mul(Jr), mode == STAND ? 8 : now().upright);
-		if (mode != STAND) { mj_jacBody(m, d, nullptr, Jr.data(), bPelvis); addTask(reduce(Jr, 3), now().pelvisStiff * turn(rot(d->xmat + 9 * bPelvis), turnR * Eigen::AngleAxisd((now().lean + tilt) * .6, V3::UnitX()).toRotationMatrix() * Eigen::AngleAxisd(mode == SWING ? (sw ? -1. : 1.) * now().hipDrop : 0., V3::UnitY()).toRotationMatrix() * pelvis0) - 1.9 * sqrt(now().pelvisStiff) * mul(Jr), now().pelvisHold); }
+		if (mode != STAND) { mj_jacBody(m, d, nullptr, Jr.data(), bPelvis); addTask(reduce(Jr, 3), now().pelvisStiff * turn(rot(d->xmat + 9 * bPelvis), turnR * Eigen::AngleAxisd((now().lean + tilt + bent) * .6, V3::UnitX()).toRotationMatrix() * Eigen::AngleAxisd(mode == SWING ? (sw ? -1. : 1.) * now().hipDrop : 0., V3::UnitY()).toRotationMatrix() * pelvis0) - 1.9 * sqrt(now().pelvisStiff) * mul(Jr), now().pelvisHold); }
 		if (legJ.empty()) for (int k = 0; k < n; k++) { string s = nameOf(m, mjOBJ_JOINT, ind[k]); legJ.push_back(s.rfind("hip_", 0) == 0 || s.rfind("knee", 0) == 0 || s.rfind("ankle", 0) == 0 || s.rfind("subtalar", 0) == 0); }
-		for (int k = 0; k < n; k++) { double f = (isRoot[k] ? 0 : mode != STAND && legJ[k] ? now().legHold : 1) * hold[k]; H(k, k) += f + 9e-4; rhs[k] += f * (60 * (qt[k] - qi[k]) - 13 * vi[k]); }
+		if (knee[0] < 0) { knee[0] = jointIndex("knee_angle_r"); knee[1] = jointIndex("knee_angle_l"); }
+		int leg = mode == SWING ? 1 - sw : mode == DOUBLE ? sw : -1; { double s = leg < 0 ? 0 : 1; const Gait &g = now(); swayed += (s * (leg ? 1. : -1.) * (leg < 0 ? 0 : g.sway[leg]) - swayed) * .07; bent += (s * (leg < 0 ? 0 : g.bend[leg]) - bent) * .07; }   // leg: the one taking the weight
+		for (int k = 0; k < n; k++) { double f = (isRoot[k] ? 0 : mode != STAND && legJ[k] ? now().legHold : 1) * hold[k], q_ = qt[k];
+			if (mode != STAND) for (int z = 0; z < 2; z++) if (k == knee[z] && now().straight[z] > 0 && (leg == z || (mode == SWING && sw == z))) { double s = now().straight[z]; f = f * (1 - s) + 60 * s; q_ = q_ * (1 - s) - .04 * s; }   // a knee locked straight can carry weight without its thigh muscles
+			H(k, k) += f + 9e-4; rhs[k] += f * (60 * (q_ - qi[k]) - 13 * vi[k]); }
 		if (extra) extra->tasks(*this);
 		vector<double> M(nv * nv); mj_fullM(m, d, M.data()); Mr.setZero(); for (int i = 0; i < nv; i++) if (col[i] >= 0 && gv[i]) for (int j = 0; j < nv; j++) if (col[j] >= 0) Mr(col[i], col[j]) += gv[i] * M[i * nv + j] * gv[j];
 		mju_copy(x->qpos, d->qpos, m->nq); mju_zero(x->qvel, nv); for (int j = 0; j < nv; j++) if (col[j] >= 0 && wish[col[j]]) x->qvel[j] = gv[j] * wish[col[j]];   // muscles pull less when shortening: judge an arm at the speed it should be moving
@@ -126,7 +130,7 @@ void MuscleBody::tick(const VectorXd &qt, double drop) {
 			mj_jac(m, d, Jp.data(), nullptr, p, m->geom_bodyid[g]); MatrixXd K = reduce(Jp, 3); double e = mu * .7, E[4][2] = {{e, 0}, {-e, 0}, {0, e}, {0, -e}};
 			for (auto &t : E) { Col c; c.k = 0; for (int k = 0; k < n; k++) { double v = 100 * (K(0, k) * t[0] + K(1, k) * t[1] + K(2, k)); if (v && c.k < 64) { c.idx[c.k] = k; c.v[c.k++] = v; } } Fl.push_back(c); }
 		}
-		VectorXd qdd; if (mode == STAND && !moved) qdd = H.llt().solve(rhs); else { VectorXd bias = VectorXd::Zero(n); for (int j = 0; j < nv; j++) if (col[j] >= 0) bias[col[j]] += gv[j] * (d->qfrc_bias[j] - d->qfrc_passive[j]); qdd = grounded(bias, Fl); }
+		bool one = whole && now().whole > .5 && (mode != STAND || moved); VectorXd qdd; if (one) qdd = VectorXd::Zero(n); else if (mode == STAND && !moved) qdd = H.llt().solve(rhs); else { VectorXd bias = VectorXd::Zero(n); for (int j = 0; j < nv; j++) if (col[j] >= 0) bias[col[j]] += gv[j] * (d->qfrc_bias[j] - d->qfrc_passive[j]); qdd = grounded(bias, Fl); }
 		// what the joints need, and what each muscle could give, both judged at zero speed so natural damping stays in the loop
 		VectorXd Dr = VectorXd::Zero(n), need = Mr * qdd; for (int j = 0; j < nv; j++) if (col[j] >= 0) { Dr[col[j]] += gv[j] * gv[j] * m->dof_damping[j]; need[col[j]] += gv[j] * (x->qfrc_bias[j] - x->qfrc_passive[j]); }
 		C.resize(nu); double acc2[256];
@@ -138,12 +142,14 @@ void MuscleBody::tick(const VectorXd &qt, double drop) {
 			}
 			for (int p = 0; p < c.k; p++) { need[c.idx[p]] -= c.v[p] * f0[i]; if (seized[i] > 0) need[c.idx[p]] -= c.v[p] * g; c.v[p] *= seized[i] > 0 ? 0 : g; }
 		}
-		for (int k = 0; k < n; k++) if (!isRoot[k]) need[k] += .05 * Dr[k] * 60 * (qt[k] - qi[k]);
+		if (!one) for (int k = 0; k < n; k++) if (!isRoot[k]) need[k] += .05 * Dr[k] * 60 * (qt[k] - qi[k]);
 		for (Col &f : Fl) C.push_back(f);
+		if (mode != STAND) for (int k = 0; k < n; k++) if (m->jnt_limited[ind[k]] && !isRoot[k]) { double lo_ = m->jnt_range[2 * ind[k]], hi_ = m->jnt_range[2 * ind[k] + 1]; int s = qi[k] < lo_ + .035 ? 1 : qi[k] > hi_ - .035 ? -1 : 0; if (s) { Col c; c.k = 1; c.idx[0] = k; c.v[0] = s * 10; C.push_back(c); } } // a joint against its stop is held by bone and ligament for free: how a locked knee carries weight
+		if (one) { solveWhole(need, x->qfrc_bias); for (int i = 0; i < nu; i++) if (seized[i] > 0) a[i] = 1; } else {
 		VectorXd w(n); for (int k = 0; k < n; k++) w[k] = isRoot[k] ? .6 * guard : 1 / sqrt(Mr(k, k) * 20 + .4 * Dr[k] + 1e-3);
 		for (Col &c : C) for (int p = 0; p < c.k; p++) c.v[p] *= w[c.idx[p]];
 		int N = C.size(); VectorXd prev = VectorXd::Zero(N), ub = VectorXd::Constant(N, 30.), out; for (int i = 0; i < nu; i++) { prev[i] = d->act[i]; ub[i] = seized[i] > 0 ? 0 : health[i]; }
-		solve(need.cwiseProduct(w), prev, ub, nu, out); resid = need; asked = need; jointAcc = qdd; for (int i = 0; i < N; i++) for (int p = 0; p < C[i].k; p++) resid[C[i].idx[p]] -= C[i].v[p] * out[i] / w[C[i].idx[p]]; floorN = 100 * out.tail(N - nu).sum(); a = out.head(nu); for (int i = 0; i < nu; i++) if (seized[i] > 0) a[i] = 1;
+		solve(need.cwiseProduct(w), prev, ub, nu, out); resid = need; asked = need; jointAcc = qdd; for (int i = 0; i < N; i++) for (int p = 0; p < C[i].k; p++) resid[C[i].idx[p]] -= C[i].v[p] * out[i] / w[C[i].idx[p]]; floorN = 100 * out.segment(nu, Fl.size()).sum(); a = out.head(nu); for (int i = 0; i < nu; i++) if (seized[i] > 0) a[i] = 1; }
 		for (int i = 0; i < nu; i++) { if (tremor > 0) { shaky = (shaky * 1103515245u + 12345u) & 0x7fffffffu; noise[i] += .12 * (tremor * (2. * shaky / 0x7fffffff - 1) * 2.4 - noise[i]); a[i] = clamp(a[i] * (1 + 3 * noise[i]), 0., 1.); } double tau = a[i] > d->act[i] ? .015 : .05; d->ctrl[i] = clamp(d->act[i] + (a[i] - d->act[i]) * max(tau / dt, 1.), 0., 1.); }
 	}
 	drive();
@@ -186,7 +192,7 @@ void MuscleBody::walkTo(double x_, double y_, double v, double r) { goal = V2(x_
 void MuscleBody::stop() { going = false; }
 static double yawOf(const M3 &R, const M3 &R0) { M3 Q = R * R0.transpose(); return atan2(Q(1, 0) - Q(0, 1), Q(0, 0) + Q(1, 1)); }
 V2 MuscleBody::centre(int k) const { return feetP[k].head<2>() + spin(yawOf(feetR[k], flatR[k]), offC[k]); }
-void MuscleBody::corners(int k, vector<V2> &p, double mg) const { double a = yawOf(feetR[k], flatR[k]); V2 c0 = centre(k), l = boxLo[k] + V2(mg, mg + .01), h = boxHi[k] - V2(mg, mg + .01); for (V2 q : {V2(l[0], l[1]), V2(h[0], l[1]), V2(h[0], h[1]), V2(l[0], h[1])}) p.push_back(c0 + spin(a, q)); }
+void MuscleBody::corners(int k, vector<V2> &p, double mg) const { double a = yawOf(feetR[k], flatR[k]); V2 c0 = centre(k), l = boxLo[k] + V2(mg, mg + .01), h = boxHi[k] - V2(mg, mg + .01 + (mode == STAND ? 0. : now().noHeel[k])); for (V2 q : {V2(l[0], l[1]), V2(h[0], l[1]), V2(h[0], h[1]), V2(l[0], h[1])}) p.push_back(c0 + spin(a, q)); }
 static vector<V2> hull(vector<V2> p) { sort(p.begin(), p.end(), [](const V2 &a, const V2 &b) { return a[0] < b[0] || (a[0] == b[0] && a[1] < b[1]); }); vector<V2> h; auto cr = [](V2 a, V2 b, V2 c) { return (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]); }; for (int s = 0; s < 2; s++) { size_t t = h.size(); for (auto &q : p) { while (h.size() >= t + 2 && cr(h[h.size() - 2], h.back(), q) <= 0) h.pop_back(); h.push_back(q); } h.pop_back(); reverse(p.begin(), p.end()); } return h; }
 static V2 clip(const vector<V2> &h, const V2 &p, double *out = nullptr) {       // nearest point inside; out: how far outside it was
 	bool in = true; double best = 1e9; V2 q = p; int N = h.size(); for (int i = 0; i < N; i++) { V2 a = h[i], e = h[(i + 1) % N] - a; if (e[0] * (p[1] - a[1]) - e[1] * (p[0] - a[0]) < 0) in = false; double t = clamp((p - a).dot(e) / max(1e-12, e.squaredNorm()), 0., 1.); V2 r = a + t * e; double l = (p - r).norm(); if (l < best) { best = l; q = r; } }
@@ -208,12 +214,13 @@ bool MuscleBody::shouldStep(const V3 &com, const V3 &vc, double w) {
 }
 void MuscleBody::settle(const V3 &com) { mode = STAND; tilt = 0; catching = false; clock = 0; V2 c = .5 * (centre(0) + centre(1)); support = V3(c[0], c[1], 0); going = false; }
 void MuscleBody::plan(const V3 &com, const V3 &vc, double w) {
-	V2 xi = com.head<2>() + vc.head<2>() / w; const Gait &g = now(); double drops = g.crouch; com0[2] += (comZ - drops - com0[2]) * .06;
+	V2 xi = com.head<2>() + vc.head<2>() / w; const Gait &g = now(); double drops = g.crouch - (mode == SWING ? g.tall[1 - sw] : mode == DOUBLE ? g.tall[sw] : 0); com0[2] += (comZ - drops - com0[2]) * .06;
 	double want = heading; len = 0;
 	if (going) { V2 to = goal - com.head<2>(); double D = to.norm(); if (D < arrive) going = false; else { want = atan2(to[0], -to[1]); double e = wrap(want - heading); len = min(g.maxStep, speed * (.5 * (g.swing[0] + g.swing[1]) + g.both)) * max(0., cos(e)); if (fabs(e) > 1.) len = 0; len = min(len, max(.05, D - arrive + .1)); } }
 	double step = clamp(wrap(want - heading), -g.turn, g.turn); int st = 1 - sw; vector<V2> foot_; corners(st, foot_, g.copEdge); auto stance = hull(foot_); V2 pS = centre(st), f = fwdOf(aimYaw), sd = sideOf(aimYaw, sw);
 	double T = g.swing[1 - sw] + g.both, E = exp(w * T), dF = len / (E - 1), dS = g.width / (1 + E);              // where the capture point should sit when the next foot takes over
-	auto deadbeat = [&](double r) { V2 end = pS + f * (len + dF) + sd * (g.width - dS); double e = exp(w * r); V2 p = (end - xi * e) / (1 - e); return r < .06 ? V2(cop1) : p; };
+	double reach = len * g.reach[sw]; dF = len * g.reach[1 - sw] / (E - 1);
+	auto deadbeat = [&](double r) { V2 end = pS + f * (reach + dF) + sd * (g.width - dS); double e = exp(w * r); V2 p = (end - xi * e) / (1 - e); return r < .06 ? V2(cop1) : p; };
 	if (mode == SHIFT) {
 		aimYaw = heading; f = fwdOf(aimYaw); sd = sideOf(aimYaw, sw); double E1 = exp(w * (g.swing[sw] + g.both)); V2 at = pS + sd * (g.width / (1 + E1)) + f * (len / (E1 - 1)) * .6; double r = max(.18, .55 - clock), e = exp(w * r); vector<V2> p; corners(0, p, .012); corners(1, p, .012);
 		copWant = clip(hull(p), (at - xi * e) / (1 - e)); V2 miss = xi - at; if (!going && clock > .2) { settle(com); return; }
@@ -225,20 +232,20 @@ void MuscleBody::plan(const V3 &com, const V3 &vc, double w) {
 		double fs = footLoad(next), ft = footLoad(1 - next); bool ready = ft > g.loadFirst * (fs + ft + 1) || clock > g.both + .2; if (clock >= g.both && ready) {
 			vector<V2> q; corners(0, q, .025); corners(1, q, .025); double out; clip(hull(q), xi, &out); V2 gap = centre(0) - centre(1); bool square = fabs(gap.dot(fwdOf(heading))) < .16;
 			if (!going && out < 0 && square && vc.head<2>().norm() < .25) { settle(com); return; }
-			aimYaw = heading + clamp(wrap(want - heading), -g.turn, g.turn); lift(next); st = 1 - sw; foot_.clear(); corners(st, foot_, g.copEdge); stance = hull(foot_); pS = centre(st); f = fwdOf(aimYaw); sd = sideOf(aimYaw, sw); T = g.swing[1 - sw] + g.both; E = exp(w * T); dF = len / (E - 1); dS = g.width / (1 + E);
+			aimYaw = heading + clamp(wrap(want - heading), -g.turn, g.turn); lift(next); st = 1 - sw; foot_.clear(); corners(st, foot_, g.copEdge); stance = hull(foot_); pS = centre(st); f = fwdOf(aimYaw); sd = sideOf(aimYaw, sw); T = g.swing[1 - sw] + g.both; E = exp(w * T); reach = len * g.reach[sw]; dF = len * g.reach[1 - sw] / (E - 1); dS = g.width / (1 + E);
 		} else {
-			int keep = sw; sw = next; pS = centre(1 - next); f = fwdOf(heading); sd = sideOf(heading, next); T = g.swing[1 - next] + g.both; E = exp(w * T); dF = len / (E - 1); dS = g.width / (1 + E); vector<V2> q; corners(1 - next, q, g.copEdge); V2 p = clip(hull(q), deadbeat(max(0., g.both - clock) + g.swing[next] + .5 * g.both)); sw = keep; copWant = cop0 + (p - cop0) * (s * s * (3 - 2 * s)); return;
+			int keep = sw; sw = next; pS = centre(1 - next); f = fwdOf(heading); sd = sideOf(heading, next); T = g.swing[1 - next] + g.both; E = exp(w * T); reach = len * g.reach[sw]; dF = len * g.reach[1 - sw] / (E - 1); dS = g.width / (1 + E); vector<V2> q; corners(1 - next, q, g.copEdge); V2 p = clip(hull(q), deadbeat(max(0., g.both - clock) + g.swing[next] + .5 * g.both)); sw = keep; copWant = cop0 + (p - cop0) * (s * s * (3 - 2 * s)); return;
 		}
 	}
 	// SWING
 	double r = max(0., swT - clock), left = r + .5 * g.both; heading += clamp(wrap(aimYaw - heading), -.012, .012);
-	V2 p = clip(stance, deadbeat(left)); cop1 = p; double sm = clamp(clock / .06, 0., 1.); copWant = clock < .06 && steps > 1 ? V2(copWant + (p - copWant) * sm) : p;
+	V2 p = clip(stance, deadbeat(left)); if (g.toePress[st]) p = clip(stance, p + f * g.toePress[st]); cop1 = p; double sm = clamp(clock / .06, 0., 1.); copWant = clock < .06 && steps > 1 ? V2(copWant + (p - copWant) * sm) : p;
 	V2 xe = p + (xi - p) * exp(w * left), u = xe - f * dF * g.ahead[sw] + sd * dS * g.outward[sw], rel = u - pS; double lat = clamp(rel.dot(sd), .1, .62), fo = clamp(rel.dot(f), -g.backStep, max(.5, g.maxStep + .1)); u = pS + f * fo + sd * lat; if (clock <= dt * 1.5) footAim = u; else if (r > g.aimLock) footAim += (u - footAim) * min(1., g.aimRate); u = footAim;
 	feetR[sw] = Eigen::AngleAxisd(aimYaw, V3::UnitZ()).toRotationMatrix() * flatR[sw]; V2 heel = u - spin(aimYaw, offC[sw]);
 	double q = max(r, .05); for (int i = 0; i < 2; i++) { if (clock < g.unload) { sa[i] = 0; } else if (r > .05) { double D = heel[i] - sr[i], j = 60 * D / (q * q * q) - 36 * sv[i] / (q * q) - 9 * sa[i] / q; sa[i] = clamp(sa[i] + j * dt, -45., 45.); } else { sa[i] = -sv[i] / .05; } sv[i] += sa[i] * dt; sr[i] += sv[i] * dt; }
 	tilt += ((fo < -.05 ? g.backLean * min(-fo, g.backStep) : 0.) - tilt) * .08;                    // stepping backwards, bend forwards: hips only reach 30 degrees behind
 	double s = clamp(clock / swT, 0., 1.4), H = g.lift[sw], b = 16 * s * s * (1 - s) * (1 - s), db = 16 * (2 * s * (1 - s) * (1 - s) - 2 * s * s * (1 - s)) / swT, z0 = flatZ + (s >= 1 ? -.12 * (clock - swT) : 0); if (s >= 1) b = db = 0; sr[2] = z0 + H * b; sv[2] = s >= 1 ? -.12 : H * db; sa[2] = 0;
-	if (s > g.landing && footLoad(sw) > 40 && d->xpos[3 * bCal[sw] + 2] < flatZ + .025) land();
+	if (s > g.landing && footLoad(sw) > 40 && d->xpos[3 * bCal[sw] + 2] < flatZ + (s > 1.15 ? .07 : .025)) land();
 }
 
 // The accelerations asked for, traded off so that the floor, which can only push on planted feet, can really provide them.
@@ -253,4 +260,23 @@ VectorXd MuscleBody::grounded(const VectorXd &bias, const vector<Col> &Fl) {
 
 const GaitInfo gaitInfo[Gait::N] = {{"width", .1, .34, .03}, {"swing_r", .22, .8, .06}, {"swing_l", .22, .8, .06}, {"both", .04, .5, .05}, {"maxStep", .1, .7, .06}, {"crouch", 0, .15, .02}, {"lean", -.25, .5, .06}, {"lift_r", .01, .14, .015}, {"lift_l", .01, .14, .015}, {"turn", .05, .5, .05}, {"legHold", .003, 3, .08}, {"speed", .15, 1.2, .1},
 	{"swingPull", 5, 400, 30}, {"swingStiff", 80, 1200, 100}, {"balance", 8, 400, 20}, {"upright", .5, 80, 4}, {"aimRate", .02, 1, .12}, {"aimLock", .02, .25, .03}, {"unload", 0, .16, .02}, {"landing", .3, .95, .08}, {"ahead_r", -1, 3, .25}, {"ahead_l", -1, 3, .25}, {"outward_r", -.5, 3.5, .25}, {"outward_l", -.5, 3.5, .25}, {"copEdge", -.005, .03, .005}, {"heightHold", 8, 160, 10}, {"hipDrop", -.25, .35, .05}, {"footPush", 20, 260, 20},
-	{"pelvisHold", 1, 100, 5}, {"pelvisStiff", 10, 200, 15}, {"loadFirst", 0, .95, .1}, {"stepEdge", -.01, .04, .005}, {"backStep", .1, .6, .04}, {"backLean", 0, 2.5, .2}};
+	{"pelvisHold", 1, 100, 5}, {"pelvisStiff", 10, 200, 15}, {"loadFirst", 0, .95, .1}, {"stepEdge", -.01, .04, .005}, {"backStep", .1, .6, .04}, {"backLean", 0, 2.5, .2}, {"economy", .002, .6, .03}, {"straight_r", 0, 1, .2}, {"straight_l", 0, 1, .2}, {"tall_r", -.06, .04, .01}, {"tall_l", -.06, .04, .01}, {"sway_r", -.3, .5, .06}, {"sway_l", -.3, .5, .06}, {"bend_r", -.3, .6, .06}, {"bend_l", -.3, .6, .06}, {"toePress_r", -.06, .1, .015}, {"toePress_l", -.06, .1, .015}, {"whole", 0, 1, .25}, {"strict", .3, 20, .5}, {"reach_r", -.5, 2, .2}, {"reach_l", -.5, 2, .2}, {"noHeel_r", 0, .19, .03}, {"noHeel_l", 0, .19, .03}};
+
+// Movement and muscles chosen together: the accelerations asked for (H, rhs) are traded off knowing what each muscle has left and
+// that the floor only pushes, so a missing muscle changes how it moves instead of being discovered too late.
+void MuscleBody::solveWhole(VectorXd rest, const double *stillBias) {
+	int N = C.size(); for (int j = 0; j < nv; j++) if (col[j] >= 0) rest[col[j]] += gv[j] * (d->qfrc_bias[j] - stillBias[j]);   // the swing of moving limbs
+	VectorXd Dr = VectorXd::Zero(n); for (int j = 0; j < nv; j++) if (col[j] >= 0) Dr[col[j]] += gv[j] * gv[j] * m->dof_damping[j];
+	auto Lh = H.llt(); VectorXd need = Mr * Lh.solve(rhs) + rest; MatrixXd P = Mr * Lh.solve(Mr); P = .5 * (P + P.transpose()).eval(); for (int k = 0; k < n; k++) P(k, k) += (isRoot[k] ? 1 / .36 : Mr(k, k) * 20 + .4 * Dr[k] + 1e-3) / now().strict; // a missing newton-metre costs what it does to the movement
+	auto Lp = P.llt(); const double e0 = now().economy, s0 = e0 * .75;
+	vector<int> id; for (int i = 0; i < N; i++) if (i >= nu || (health[i] > 0 && seized[i] <= 0 && C[i].k)) id.push_back(i); int na = id.size(); MatrixXd Z = MatrixXd::Zero(n, na); VectorXd e(na), ub(na), off(na), v(na), u(na);
+	for (int j = 0; j < na; j++) { const Col &c = C[id[j]]; for (int p = 0; p < c.k; p++) Z(c.idx[p], j) = c.v[p]; bool mus = id[j] < nu; e[j] = mus ? e0 + s0 : 4e-3; ub[j] = mus ? health[id[j]] : 30; off[j] = mus ? s0 * d->act[id[j]] / e[j] : 0; }
+	Lp.matrixL().solveInPlace(Z); VectorXd b = Lp.matrixL().solve(need);
+	if (yw.size() != n) yw = VectorXd::Zero(n); v.noalias() = Z.transpose() * yw; v = v.cwiseQuotient(e) + off; double tol = 1e-4 * (1 + b.cwiseAbs().maxCoeff()); VectorXd t(na); MatrixXd K(n, n), Za(n, na);
+	for (iters = 0; iters < 30; iters++) {
+		t = v.cwiseMax(0.).cwiseMin(ub); VectorXd g = yw - b; g.noalias() += Z * t; if (g.cwiseAbs().maxCoeff() < tol) break; int k = 0; for (int j = 0; j < na; j++) if (v[j] > 0 && v[j] < ub[j]) Za.col(k++) = Z.col(j) / sqrt(e[j]);
+		if (getenv("DBG")) printf("  it %d g %.3g b %.3g active %d of %d\n", iters, g.cwiseAbs().maxCoeff(), b.cwiseAbs().maxCoeff(), k, na); K.setIdentity(); if (k) K.selfadjointView<Lower>().rankUpdate(Za.leftCols(k)); VectorXd dy = -K.selfadjointView<Lower>().llt().solve(g); u.noalias() = Z.transpose() * dy; double c0 = dy.dot(yw - b), c1 = dy.squaredNorm();
+		auto slope = [&](double q) { double s = c0 + q * c1; for (int j = 0; j < na; j++) s += u[j] * clamp(v[j] + q * u[j] / e[j], 0., ub[j]); return s; }; double q = 1; if (slope(1) > 0) { double l = 0, h = 1; for (int i = 0; i < 50; i++) { q = .5 * (l + h); if (slope(q) < 0) l = q; else h = q; } } if (getenv("DBG")) { int gi; g.cwiseAbs().maxCoeff(&gi); printf("     step %.3g row %d (%s) slope0 %.3g slope1 %.3g\n", q, gi, mj_id2name(m, mjOBJ_JOINT, ind[gi]), slope(0), slope(1)); } yw += q * dy; v += q * u.cwiseQuotient(e);
+	}
+	t = v.cwiseMax(0.).cwiseMin(ub); a.setZero(nu); VectorXd f = -rest; floorN = 0; for (int j = 0; j < na; j++) { const Col &c = C[id[j]]; for (int p = 0; p < c.k; p++) f[c.idx[p]] += c.v[p] * t[j]; if (id[j] < nu) a[id[j]] = t[j]; else floorN += 100 * t[j]; } jointAcc = Mr.llt().solve(f); asked = need; resid = need - rest - f;
+}

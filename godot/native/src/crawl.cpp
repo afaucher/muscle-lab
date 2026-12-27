@@ -10,18 +10,34 @@ Crawler::Crawler(MuscleBody &body) : b(body) {
 }
 void Crawler::set(VectorXd &q, int j, double deg) { if (j < 0) return; int J = b.ind[j]; double v = deg * D; if (b.m->jnt_limited[J]) v = min(max(v, b.m->jnt_range[2 * J] + .05), b.m->jnt_range[2 * J + 1] - .05); q[j] = v; }
 double Crawler::facing() const { const double *R = b.d->xmat + 9 * b.bTorso; Matrix3d T = Map<const Matrix<double, 3, 3, RowMajor>>(R) * b.torso0.transpose(); Vector3d up = T * Vector3d(0, 0, 1); return atan2(up[0], -up[1]); }
+double Crawler::chestDown() const { Matrix3d T = Map<const Matrix<double, 3, 3, RowMajor>>(b.d->xmat + 9 * b.bTorso) * b.torso0.transpose(); return -(T * Vector3d(0, -1, 0))[2]; }
+void Crawler::pickSide() { Matrix3d T = Map<const Matrix<double, 3, 3, RowMajor>>(b.d->xmat + 9 * b.bTorso) * b.torso0.transpose(); double lean = (T * Vector3d(1, 0, 0))[2]; rollSide = lean > 0 ? 0 : 1; }   // roll onto the shoulder that is already lower
+Vector2d Crawler::head() const { return Vector2d(b.d->xpos[3 * b.bHead], b.d->xpos[3 * b.bHead + 1]); }
+void Crawler::goTo(double x, double y, double r) { goal = Vector2d(x, y); within = r; }
+double Crawler::headingError() const { Vector2d d = goal - Vector2d(b.d->xpos[3 * b.bTorso], b.d->xpos[3 * b.bTorso + 1]); double e = atan2(d[0], -d[1]) - facing(); while (e > M_PI) e -= 2 * M_PI; while (e < -M_PI) e += 2 * M_PI; return e; }
 bool Crawler::faceDown() const { Matrix3d T = Map<const Matrix<double, 3, 3, RowMajor>>(b.d->xmat + 9 * b.bTorso) * b.torso0.transpose(); return (T * Vector3d(0, -1, 0))[2] < -.5; }
 void Crawler::lie(VectorXd &q) { q = b.qr; q[b.jointIndex("root_rx")] = 88 * D; q[b.jointIndex("root_z")] += -.75; for (int s = 0; s < 2; s++) { set(q, A[s][0], 60); set(q, A[s][1], 140); set(q, A[s][3], 50); set(q, L[s][4], -35); } b.full(q, b.d->qpos); mj_forward(b.m, b.d); double l = 1e9; for (int g = 0; g < b.m->ngeom; g++) if (b.m->geom_contype[g]) { double r = b.low(g); if (b.m->geom_type[g] == mjGEOM_CAPSULE || b.m->geom_type[g] == mjGEOM_ELLIPSOID || b.m->geom_type[g] == mjGEOM_SPHERE) l = min(l, b.d->geom_xpos[3 * g + 2] - r); } q[b.jointIndex("root_z")] -= l - .002; b.full(q, b.d->qpos); mju_zero(b.d->qvel, b.nv); mj_forward(b.m, b.d); }
-void Crawler::start() { on = true; phase = 0; t = 0; from.resize(b.n); for (int k = 0; k < b.n; k++) from[k] = b.d->qpos[b.ind[k]]; b.y.resize(0); }
+void Crawler::start() { what = chestDown() < .35 ? ROLL : CRAWL; rolls = 0; if (what == ROLL) pickSide(); phase = 0; t = 0; from.resize(b.n); for (int k = 0; k < b.n; k++) from[k] = b.d->qpos[b.ind[k]]; b.y.resize(0); }
 void Crawler::tick() {
-	mj_forward(b.m, b.d); VectorXd q = b.qr; double u = min(1., t / .8); u = u * u * (3 - 2 * u); if (u >= 1) phase += b.dt / g.beat; t += b.dt;
+	mj_forward(b.m, b.d);
+	if (what == ROLL) {
+		if (chestDown() > .75) { what = CRAWL; t = 0; phase = 0; for (int k = 0; k < b.n; k++) from[k] = b.d->qpos[b.ind[k]]; }
+		else {
+			t += b.dt; if (t > r.t0 + r.t1 + .5) { t = 0; rolls++; pickSide(); if (rolls % 3 == 2) rollSide ^= 1; for (int k = 0; k < b.n; k++) from[k] = b.d->qpos[b.ind[k]]; }
+			VectorXd q = b.qr; int i = t > r.t0; double x = min(1., i ? (t - r.t0) / r.t1 : t / r.t0); x = x * x * (3 - 2 * x); auto K = [&](int c) { return i ? (1 - x) * r.a[0][c] + x * r.a[1][c] : r.a[0][c]; }; int n = rollSide, f = 1 - n; double sg = n ? -1 : 1;
+			for (int c = 0; c < 4; c++) { set(q, A[n][c], K(c)); set(q, A[f][c], K(4 + c)); } set(q, S[0], K(8)); set(q, S[1], sg * K(9)); set(q, S[2], sg * K(10)); int li[3] = {0, 1, 3}; for (int c = 0; c < 3; c++) { set(q, L[n][li[c]], K(11 + c)); set(q, L[f][li[c]], K(14 + c)); }
+			if (!i) q = (1 - x) * from + x * q; follow(q, r.k); b.drive(); return;
+		}
+	}
+ VectorXd q = b.qr; double u = min(1., t / .8); u = u * u * (3 - 2 * u); if (u >= 1) phase += b.dt / g.beat; t += b.dt;
 	auto wave = [&](double at) { return sin(2 * M_PI * (phase - at)); };
+	double tu = steer ? min(1., max(-1., headingError() / (g.turnFull * D))) : 0;                      // + is to its left
 	for (int s = 0; s < 2; s++) {
 		double p = phase + (s ? .5 : 0); p -= floor(p); static const double at[5] = {0, .2, .62, .82, 1}; int i = 0; while (i < 3 && p >= at[i + 1]) i++; double x = (p - at[i]) / (at[i + 1] - at[i]); x = x * x * (3 - 2 * x);
-		for (int c = 0; c < 4; c++) set(q, A[s][c], (1 - x) * g.arm[i][c] + x * g.arm[(i + 1) % 4][c]); set(q, A[s][4], g.palm); set(q, A[s][5], 0); set(q, A[s][6], 0);
+		{ double in = max(0., s ? tu : -tu), out = max(0., s ? -tu : tu); for (int c = 0; c < 4; c++) set(q, A[s][c], (1 - in) * ((1 - x) * g.arm[i][c] + x * g.arm[(i + 1) % 4][c] + (c ? 0 : out * g.wide)) + in * g.hold[c]); } set(q, A[s][4], g.palm); set(q, A[s][5], 0); set(q, A[s][6], 0);
 		double w = wave(g.legAt + (s ? .5 : 0)); set(q, L[s][0], g.hip + g.hipSwing * max(0., w)); set(q, L[s][1], -g.spread - .5 * g.hipSwing * max(0., w)); set(q, L[s][3], g.knee + g.kneeSwing * w); set(q, L[s][4], -30);
 	}
-	set(q, S[0], g.arch); set(q, S[1], g.sway * wave(g.swayAt) + turn); set(q, S[2], g.twist * wave(g.twistAt));
+	set(q, S[0], g.arch); set(q, S[1], g.sway * wave(g.swayAt) + tu * g.turnBend); set(q, S[2], g.twist * wave(g.twistAt) + tu * g.turnTwist);
 	if (u < 1) q = (1 - u) * from + u * q;
 	follow(q); b.drive();
 }
