@@ -13,6 +13,7 @@ double Crawler::facing() const { const double *R = b.d->xmat + 9 * b.bTorso; Mat
 double Crawler::chestDown() const { Matrix3d T = Map<const Matrix<double, 3, 3, RowMajor>>(b.d->xmat + 9 * b.bTorso) * b.torso0.transpose(); return -(T * Vector3d(0, -1, 0))[2]; }
 void Crawler::pickSide() { Matrix3d T = Map<const Matrix<double, 3, 3, RowMajor>>(b.d->xmat + 9 * b.bTorso) * b.torso0.transpose(); double lean = (T * Vector3d(1, 0, 0))[2]; rollSide = lean > 0 ? 0 : 1; }   // roll onto the shoulder that is already lower
 Vector2d Crawler::head() const { return Vector2d(b.d->xpos[3 * b.bHead], b.d->xpos[3 * b.bHead + 1]); }
+bool Crawler::getUp() { if (what != CRAWL && what != SHOOT) return false; what = UP; t = 0; stood = false; for (int k = 0; k < b.n; k++) from[k] = b.d->qpos[b.ind[k]]; return true; }
 bool Crawler::shoot(int s) { if (what != CRAWL && what != SHOOT) return false; if (what == CRAWL) { what = SHOOT; gunSide = s; t = 0; for (int k = 0; k < b.n; k++) from[k] = b.d->qpos[b.ind[k]]; } return true; }
 bool Crawler::grab(int s) { if (what != CRAWL) return false; what = GRAB; arm = s; t = 0; nearest = 9; grabbed = false; for (int k = 0; k < b.n; k++) from[k] = b.d->qpos[b.ind[k]]; return true; }
 void Crawler::goTo(double x, double y, double r) { goal = Vector2d(x, y); within = r; }
@@ -34,6 +35,17 @@ void Crawler::tick() {
 	}
  VectorXd q = b.qr; double u = min(1., t / .8); u = u * u * (3 - 2 * u); if (u >= 1) phase += b.dt / g.beat; t += b.dt;
 	auto wave = [&](double at) { return sin(2 * M_PI * (phase - at)); };
+	if (what == UP) {
+		double at = 0; int i = 0; while (i < 3 && t >= at + up.t[i]) at += up.t[i++]; double x = min(1., (t - at) / up.t[i]); x = x * x * (3 - 2 * x); VectorXd q = b.qr, p(10); static const int al[5] = {0, 1, 2, 3, 4};
+		auto put = [&](VectorXd &z, const double *v) { for (int s = 0; s < 2; s++) { for (int c = 0; c < 5; c++) set(z, A[s][al[c]], v[c]); set(z, L[s][0], v[6]); set(z, L[s][3], v[7]); set(z, L[s][4], v[8]); set(z, L[s][1], -v[9]); } set(z, S[0], v[5]); };
+		put(q, up.a[i]); if (i) { VectorXd w = b.qr; put(w, up.a[i - 1]); q = (1 - x) * w + x * q; } else q = (1 - x) * from + x * q; double kl = g.kLeg; g.kLeg = up.kLeg; follow(q, up.k); g.kLeg = kl; b.drive(); t += b.dt;
+		if (t > up.t[0] + up.t[1] + up.t[2] + up.t[3]) { knee0 = min(2., .5 * (b.d->qpos[b.ind[L[0][3]]] + b.d->qpos[b.ind[L[1][3]]])); b.adopt(); what = RISE; t = 0; } return;
+	}
+	if (what == RISE) {
+		double x = min(1., t / up.rise); x = x * x * (3 - 2 * x); double p, h, kn = max(.08, knee0 * (1 - x)); VectorXd q = b.squat(kn, p, h); b.pitch = p * min(1., kn / .5) + up.lean * (1 - x); b.tall = x >= 1 ? 0 : h; b.tick(x >= 1 ? b.qr : q, 0); t += b.dt; double head_ = b.d->xpos[3 * b.bHead + 2];
+		if (t > .4 && head_ < .45) { b.pitch = b.tall = 0; b.active = false; what = CRAWL; if (chestDown() < .35) { what = ROLL; pickSide(); } t = 0; phase = 0; for (int k = 0; k < b.n; k++) from[k] = b.d->qpos[b.ind[k]]; return; }   // didn't make it
+		if (x >= 1 && head_ > 1.3 && t > up.rise + .3) { b.pitch = b.tall = 0; stood = true; what = OFF; } return;
+	}
 	if (what == SHOOT) {
 		static const double prop[4] = {80, 75, 40, 100}; double x = min(1., t / .6); x = x * x * (3 - 2 * x); t += b.dt; VectorXd q = b.qr; for (int s = 0; s < 2; s++) { if (s != gunSide) { for (int c = 0; c < 4; c++) set(q, A[s][c], prop[c]); set(q, A[s][4], g.palm); } else if (gunArm.size() == 7) for (int c = 0; c < 7; c++) set(q, A[s][c], gunArm[c] / D); set(q, L[s][1], -g.spread - 8); set(q, L[s][3], g.knee); set(q, L[s][4], -30); }
 		set(q, S[0], g.arch - 6); set(q, S[1], 0); set(q, S[2], 0); q = (1 - x) * from + x * q; follow(q, 1.6); b.drive(); return;

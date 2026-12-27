@@ -63,6 +63,9 @@ struct MuscleBody {
 	bool down() const { return d->subtree_com[2] < .55; }                 // on the floor (weight below 55 cm); use this rather than comerr once it can step
 	double footLoad(int k) const; Eigen::Vector2d footCentre(int k) const { return centre(k); }
 	V3 footPath() const { return sr; }
+	double pitch = 0, tall = 0;                                          // standing: trunk leans forward by this (rad); height of the weight if not 0 (m). For getting up out of a squat
+	Vec squat(double knee, double &pitchOut, double &height);            // a balanced squat with this much knee bend (rad)
+	void adopt();                                                        // take over from wherever the body is now: feet stay where they are and it stands on them
 	void drive();                                                        // run the physics for one tick on the activations already chosen
 private:
 	using V2 = Eigen::Vector2d; V2 offC[2], boxLo[2], boxHi[2]; M3 flatR[2]; double swayed = 0, bent = 0; int knee[2] = {-1, -1}; int bare = 0, caught = 0; double tilt = 0, flatZ = 0, comZ = 0, len = 0, swT = 0, copT = 0; V3 sr, sv, sa; V2 cop0{0, 0}, cop1{0, 0}; double aimYaw = 0;

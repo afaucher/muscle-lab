@@ -14,8 +14,15 @@ struct CrawlGait {                                                         // al
 struct RollGait {                                                          // getting from its back to its front: two poses, tuned offline. In each: near arm (4), far arm (4), trunk bend, side bend, twist, near leg hip, spread, knee, far leg the same. Near is the side it rolls onto
 	double t0 = 0.3306, a[2][17] = {{77.58, 83.15, 10.92, 52.45, 8.951, 87.53, -18.53, -0.1388, 54.28, 14.09, 0.5468, -25.79, -57.77, -40.9, 12.21, 72.74, 36.56}, {-10.24, 77.74, 22.75, 49.24, 168.9, 155.9, -59.07, 9.071, 47.82, -43.55, 23.87, -58.8, 56.61, -12.13, 127, 28.13, 83.25}}, t1 = 0.7913, k = 2.298; static const int N = 37; double *data() { return &t0; }
 };
+struct UpGait {                                                            // from its front to its feet: push up, draw the knees in, feet under, then stand. Both sides alike. Tuned offline
+	double t[4] = {.6, .6, .5, .4};                                         // seconds to each pose
+	double a[4][10] = {{40, 60, 20, 110, 60, 0, 0, 20, 20, 8}, {80, 80, 20, 20, 60, 15, 70, 90, 20, 12}, {80, 90, 20, 10, 60, 30, 115, 115, 28, 14}, {80, 100, 20, 10, 60, 30, 118, 110, 28, 14}}; // arm: plane, raise, turn, elbow, palm; back bend; hip, knee, ankle, spread
+	double k = 2.2, rise = 1.6, lean = 0, kLeg = 1.4;                        // firmness; seconds to stand up; extra forward lean while rising (rad); firmness of the legs
+	static const int N = 48; double *data() { return t; }
+};
 struct Crawler {
-	enum Phase { OFF, ROLL, CRAWL, GRAB, SHOOT }; Eigen::VectorXd gunArm; int gunSide = 0;   // SHOOT: prop itself up and point the gun; gunArm is set from outside every tick
+	enum Phase { OFF, ROLL, CRAWL, GRAB, SHOOT, UP, RISE }; UpGait up; double knee0 = 0; bool stood = false; bool getUp();  // UP, RISE: getting to its feet; stood: it made it, and the ordinary balance can take over
+	 Eigen::VectorXd gunArm; int gunSide = 0;   // SHOOT: prop itself up and point the gun; gunArm is set from outside every tick
 	bool shoot(int side); Phase what = OFF; RollGait r; int rollSide = 0, rolls = 0; double chestDown() const; Eigen::Vector2d head() const; double headingError() const; bool steer = true;
 	using Vec = Eigen::VectorXd; MuscleBody &b; CrawlGait g; double phase = 0, t = 0, flipped = 0; Eigen::Vector2d goal{0, 0}; double within = .8; Vec from;
 	Crawler(MuscleBody &body); void start(); void stop() { what = OFF; } bool grab(int side); double nearest = 9; Eigen::Vector2d reachFor{0, 0}; bool atSpot = false; int arm = 0; bool grabbed = false;                 // lash out along the floor at the goal; nearest: how close the hand came (m)
