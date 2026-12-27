@@ -137,6 +137,7 @@ func _unhandled_input(e: InputEvent) -> void:
 # ---- the director
 
 ## How much danger one demon is, 0..1: whether it can still hurt you, and how soon. Asked of the body, not of a health bar.
+var look_at := {}; var seen := {}      # when it last had you in sight
 var nearest := {}   # demon -> [closest it has come, when]
 func _threat(d: DemonView) -> float:
 	if d.dead: return 0.0
@@ -201,7 +202,7 @@ func _enter(weapon: String, at = null) -> void:
 		var spots := _spots(); var free := spots.filter(func(e): return demons.all(func(o): return o.to_global(o.body.position()).distance_to(e) > 1.2)); at = (free if free.size() else spots).pick_random()
 	d.position = at + Vector3(randf_range(-0.05, 0.05), 0, 0); var out: Array = Crowd.path(d.position, eye); var first: Vector3 = (out[0] if out.size() else Vector3(eye.x, 0, eye.z)) - d.position; d.rotation.y = atan2(first.x, first.z); d.visible = true; _bump(d); d.due = 0; d.beat = randf() * 20.0; d.manner = Menace.Gait.new(); d.gait_mix = 0.0
 	d.mind.nature_name = ["reckless", "steady", "steady", "cautious"].pick_random(); d.mind.nature = Mind.NATURES[d.mind.nature_name]; d.mind.walk_to_shoot = randf_range(5.5, 8.5); d.set_eyes("smoky" if randf() < 0.2 else "frantic"); d.eyes.fear = 0.2; d.fighter.hold(weapon)
-	gone_at.erase(d); idle_since.erase(d); nearest.erase(d); demons.append(d); if demon == null: demon = d
+	gone_at.erase(d); seen[d] = clock; look_at.erase(d); idle_since.erase(d); nearest.erase(d); demons.append(d); if demon == null: demon = d
 
 func _leave(d: DemonView) -> void:
 	demons.erase(d); d.visible = false; d.position = Vector3(0, 0, -60); warn.drop(d.get_instance_id()); d.drop_pieces(); if held_by == d: held_by = null
@@ -216,11 +217,15 @@ func _brained(d: DemonView) -> void: _kill(d, "brain")
 
 # ---- on to the next hall
 
-var moving := []; var leg := 0; var fade := 0.0; var arriving := false
+var slide := 0.0; var moving := []; var leg := 0; var fade := 0.0; var arriving := false
 func _set_off() -> void:
 	moving = Crowd.path(Vector3(eye.x, 0, eye.z), Dockyard.EXIT + Vector3(-0.8, 0, 0)); moving.append(Dockyard.EXIT + Vector3(-0.8, 0, 0)); moving.append(Dockyard.EXIT + Vector3(1.0, 0, 0)); arriving = false; _say("Go on"); if left[tool] < ROUNDS[tool]: _reload()
 
+const SIDE := 1.35      # how far you can step to either side
 func _walk_on(dt: float) -> void:
+	if moving.is_empty() and not over and not watching:
+		var go_ := float(Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT)) - float(Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT)); if held_by: go_ *= 0.35
+		slide = move_toward(slide, go_ * 2.4, dt * 14.0); var x := clampf(eye.x + slide * dt, STAND.x - SIDE, STAND.x + SIDE); bob += absf(x - eye.x) * 3.0; eye.x = x
 	if moving.is_empty(): fade = maxf(0.0, fade - dt * 2.0); return
 	var to: Vector3 = moving[0]; var gap := Vector3(to.x - eye.x, 0, to.z - eye.z); var l := gap.length(); var go := 3.1 * dt; bob += dt * 8.0
 	if since_mouse > 0.35 and l > 0.1: var want := atan2(-gap.x, -gap.z); face_yaw = wrapf(face_yaw + clampf(angle_difference(face_yaw, want), -2.4 * dt, 2.4 * dt), -PI, PI); face_pitch = move_toward(face_pitch, -0.03, dt * 0.5)     # it looks where it is going unless you do
@@ -313,8 +318,17 @@ func _hooks(d: DemonView) -> void:
 	d.fighter.struck.connect(func(a: String, v: float, _at: Vector3): if not d.dead: _hurt(0.07 if a == "grab" else 0.16 if a == "bite" else clampf(0.05 + 0.025 * v, 0.07, 0.22), d.to_global(d.body.position())); _play("thump"))
 	d.fighter.fired.connect(_shot_at.bind(d))
 
+## Can this one see you, from its head or from over its gun? And you it.
+func _sees(d: DemonView) -> bool:
+	for p in [d.to_global(d.body.bone_middle(d.head_bone)), d.to_global(d.body.bone_middle(d._bone("torso"))) + Vector3.UP * 0.12]:
+		var to: Vector3 = eye - p; if not _wall(p, to.normalized(), to.length() - 0.15).is_empty(): return false
+	return true
+
 func _shot_at(from: Vector3, dir: Vector3, _e: float, _d: DemonView) -> void:
-	var to := eye - from; var by := (to - dir * to.dot(dir)).length(); var w := _wall(from + dir * 0.1, dir, 30.0); fx.tracer(from, w.position if not w.is_empty() else from + dir * 20.0); fx.sound("pistol", from, 0.0, 0.92); fx.light(from + dir * 0.1, Color(1, 0.75, 0.4), 4.0, 0.07, 3.5); fx.throw("sparks", from + dir * 0.05, dir, null, 0.25)
+	var to := eye - from; var by := (to - dir * to.dot(dir)).length(); var chest := _d.to_global(_d.body.bone_middle(_d._bone("torso"))) + Vector3.UP * 0.2; var out := from - chest; var w := _wall(chest, out.normalized(), out.length())      # a gun poked into a pillar shoots the pillar
+	if w.is_empty(): w = _wall(from, dir, 30.0)
+	else: w.distance = 0.0
+	fx.tracer(from, w.position if not w.is_empty() else from + dir * 20.0); fx.sound("pistol", from, 0.0, 0.92); fx.light(from + dir * 0.1, Color(1, 0.75, 0.4), 4.0, 0.07, 3.5); fx.throw("sparks", from + dir * 0.05, dir, null, 0.25)
 	if by < 0.24 and to.dot(dir) > 0.0 and (w.is_empty() or w.distance > to.length() - 0.2): _hurt(0.16, from)
 	elif not w.is_empty(): fx.hit(w.material, w.position, w.normal, dir, 0.8)
 
@@ -346,7 +360,7 @@ func _process(dt: float) -> void:
 	_crowd(t); _warnings()
 
 func _crowd(dt: float) -> void:
-	Mind.you = {eye = eye, look = -cam.global_basis.z, busy = reloading > 0.0 or left[tool] == 0, held = held_by, moving = moving.size() > 0, clock = clock}
+	_tell_minds()
 	var lumps := []
 	for d in demons:
 		d.gather(dt); d.eyes.look = cam.global_position; d.eyes.alive = not d.dead; d.eyes.step(dt); d.fighter.watch(); _drive(d, dt); var l := d.body.lumps(); for i in l.size(): if i != 2: lumps.append([d.to_global(l[i]), Crowd.SIZE[i]])
@@ -354,11 +368,15 @@ func _crowd(dt: float) -> void:
 	if demons.size() > 1 and dt > 0.0: Crowd.part(demons, maxf(0.01, dt))
 	for d in demons: d.launch(_pose)
 
+func _tell_minds() -> void: Mind.you = {eye = eye, look = -cam.global_basis.z, busy = reloading > 0.0 or left[tool] == 0, held = held_by, moving = moving.size() > 0, clock = clock}
+
 func _drive(d: DemonView, dt: float) -> void:
 	if d.dead:
 		d.body.look_at_point(Vector3.ZERO, 0.0); return
 	if dt <= 0.0 or d.body.status().time < 0.35 or over and d.fighter.doing == "": return
-	d.mind.others = demons; d.mind.covers = _covers(); d.mind.target = eye - Vector3(0, 0.16, 0); d.mind.feet = Vector3(eye.x, 0, eye.z); d.mind.think()
+	d.mind.others = demons; d.mind.covers = _covers(); d.mind.target = eye - Vector3(0, 0.16, 0); d.mind.feet = Vector3(eye.x, 0, eye.z)
+	if clock > look_at.get(d, 0.0): look_at[d] = clock + 0.15; d.mind.sees = _sees(d); if d.mind.sees: seen[d] = clock
+	d.mind.flushed = clock - seen.get(d, clock) > 9.0; d.mind.think()
 
 func _warnings() -> void:
 	var on := false; var f := -cam.global_basis.z
@@ -376,7 +394,7 @@ func _warnings() -> void:
 func _watch(a: PackedStringArray) -> void:
 	var out: String = a[1]; var secs := float(a[2]) if a.size() > 2 else 20.0; var shoot := a.size() > 3; var pics := [3.0, 7.0, 10.0, 14.0, 20.0, 28.0, 36.0]; var n := 0; var next := 1.0; var seen := 0
 	while clock < secs:
-		clock += 0.02; for d in demons: d.body.sync(); d.due = 0
+		_tell_minds(); clock += 0.02; for d in demons: d.body.sync(); d.due = 0
 		for d in demons: d.refresh(1.0); d.eyes.step(0.02); d.fighter.watch(); _drive(d, 0.02)
 		_between(); _direct(); if demons.size() > 1: Crowd.part(demons, 0.02)
 		for d in demons:
@@ -389,7 +407,7 @@ func _watch(a: PackedStringArray) -> void:
 			if shoot and demons.size():
 				var d: DemonView = demons.pick_random(); d.body.sync(); if left[tool] <= 0: left[tool] = ROUNDS[tool]; tool = (tool + 1) % 4; gun.hold(tool, true)
 				_pull(cam.unproject_position(d.to_global(d.body.bone_middle(randi() % d.body.bones().size()))))
-			if seen % 4 == 0: print("%.0f s danger %.1f left %d life %.2f score %d  " % [clock, danger, left_here, life, hud.score], demons.map(func(d): d.body.sync(); var p: Vector3 = d.to_global(d.body.position()); return "%s %.1f,%.1f %s%s" % [d.fighter.weapon, p.x, p.z, d.mind.now, " DEAD" if d.dead else ""]))
+			if seen % 4 == 0: print("%.0f s danger %.1f left %d life %.2f score %d  " % [clock, danger, left_here, life, hud.score], demons.map(func(d): d.body.sync(); var p: Vector3 = d.to_global(d.body.position()); return "%s %s%s %.1f,%.1f %s%s" % [d.fighter.weapon, d.mind.nature_name.left(1), "!" if d.manner.hurry else "?" if d.manner.fast else "", p.x, p.z, d.mind.now, " DEAD" if d.dead else ""]))
 		if out != "-" and n < pics.size() and clock > pics[n]:
 			for d in demons: d.body.sync(); d.refresh(1.0)
 			_warnings(); await _snap(out + "/stage%d.png" % n); n += 1
@@ -400,7 +418,7 @@ func _watch(a: PackedStringArray) -> void:
 func _routes(secs: float) -> void:
 	var said := {}; var from := {}; next_at = 1e9; left_here = 99
 	while clock < secs:
-		clock += 0.02; for d in demons: d.body.sync(); d.due = 0
+		_tell_minds(); clock += 0.02; for d in demons: d.body.sync(); d.due = 0
 		while demons.size() < 4: var had := demons.duplicate(); _enter(["bare", "bare", "club", "gun"].pick_random()); for d in demons: if not had.has(d): from[d] = [clock, d.position, d.fighter.weapon]
 		for d in demons.duplicate():
 			d.refresh(1.0); d.fighter.watch(); _drive(d, 0.02); var p: Vector3 = d.to_global(d.body.position()); var far: float = d.fighter.distance(d.mind.target); var end := ""

@@ -51,6 +51,7 @@ func tick(actor: Node, board: Blackboard) -> int:
 			return RUNNING if t - began < 1.5 else SUCCESS           # then see whether anything has changed
 		"shoot from there":
 			if not d.body.prone_aim(d.to_local(m.target)): return FAILURE
+			if not m.sees: return FAILURE
 			var held := t - began; var off: float = d.body.arm_state().aim_error
 			m.threat = clampf(held / 1.6, 0.05, 1.0) if off < 12.0 else 0.0
 			if held > 1.6 and off < m.nature.care + 2.0: f.shoot(); began = t - 1.0; last_gain = t; return RUNNING
@@ -102,6 +103,7 @@ func tick(actor: Node, board: Blackboard) -> int:
 				f.lower(); d.body.turn_to(d.to_local(m.target)); turning = true; began = t; return RUNNING
 			var can: Dictionary = board.get_value("can"); var off := f.aim(m.target, can.reach_r > 0.3 and can.reach_l > 0.3); var held := t - began
 			m.threat = clampf(held / (1.4 if off < m.nature.care else 3.0), 0.05, 1.0)
+			if not m.sees: return FAILURE                           # something is in the way: go and find a clear line
 			if held > 1.4 and off < m.nature.care: f.shoot(); began = t - 0.5; return RUNNING
 			if held > 3.0: f.shoot(); began = t - 0.5              # tired of waiting for a steady aim
 			return RUNNING

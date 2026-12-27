@@ -24,6 +24,7 @@ $inv = [Globalization.CultureInfo]::InvariantCulture
 # what can be practised: file with the result, and how much it matters for the game
 $skills = [ordered]@{
     usual = @{ file = "gaits/usual.txt"; weight = 4.0; what = "walking round corners, arms held any way" }
+    rush = @{ file = "gaits/rush.txt"; weight = 3.0; what = "running at you" }
     up = @{ file = "gaits/up.txt"; weight = 3.0; what = "getting up after a fall and walking on" }
     crawl = @{ file = "gaits/crawl.txt"; weight = 2.0; what = "rolling over and crawling to you" }
     quads_r = @{ file = "gaits/quads_r.txt"; weight = 1.5; what = "limping, front of one thigh gone" }

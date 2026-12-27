@@ -10,7 +10,7 @@ const NATURES := {
 	steady = {hide = 0.12, walk_on = 0.4, bad_leg = 0.15, care = 3.0, pace = 1.0, likes = {swipe = 1.4, jab = 1.2}},
 	cautious = {hide = 0.04, walk_on = 0.55, bad_leg = 0.35, care = 1.8, pace = 0.95, likes = {jab = 2.0, backhand = 1.3}}}
 
-var demon: DemonView; var falls := 0; var steady_at := 0.0; var threat := 0.0; var up_after := 0.0; var last_blow := ""; var last_spot := -1; var walk_to_shoot := 14.0; var others := []; var covers := []; var hide_after := 0.0; var target := Vector3.ZERO; var feet := Vector3.ZERO; var nature: Dictionary = NATURES.steady; var nature_name := "steady"
+var demon: DemonView; var falls := 0; var steady_at := 0.0; var threat := 0.0; var up_after := 0.0; var last_blow := ""; var last_spot := -1; var walk_to_shoot := 14.0; var sees := true; var flushed := false; var others := []; var covers := []; var hide_after := 0.0; var target := Vector3.ZERO; var feet := Vector3.ZERO; var nature: Dictionary = NATURES.steady; var nature_name := "steady"
 var no_shot_until := 0.0; var tree: BeehaveTree; var now := ""; var can := {};   # what it believes it can do
 var trail := []; var _pick := {}; var _until := 0.0
 
@@ -22,7 +22,7 @@ func think() -> void:   # only while the body's physics is idle
 	if demon.body.walking().phase == "stand": demon.settled += 0.016
 	else: demon.settled = 0.0
 	if demon.body.walking().steps > 6: falls = 0   # walking again: it may try getting up afresh next time
-	demon.body.look_at_point(demon.to_local(target), 0.0 if demon.dead else 1.0); _mouth(); threat = 0.0; var was := now; tree.tick(); if now != was: trail.push_front(now); if trail.size() > 6: trail.pop_back()
+	demon.body.look_at_point(demon.to_local(target), 0.0 if demon.dead else 1.0); _mouth(); demon.manner.fast = wants_run(); threat = 0.0; var was := now; tree.tick(); if now != was: trail.push_front(now); if trail.size() > 6: trail.pop_back()
 
 var _cry := 0.0
 func _call() -> void:   # a scream, and the ones near enough take it up
@@ -58,7 +58,7 @@ func wants_run() -> bool:
 		"steady": go = you.busy or off > 32.0 or hers or t - heard < 5.0
 		_: go = you.busy and off > 12.0 or off > 100.0
 	if go != _go and t - _go_since > 0.9: _go = go; _go_since = t
-	return _go and demon.fighter.weapon != "gun"
+	return _go and demon.fighter.weapon != "gun" and demon.body.knows("rush")
 
 func no_arms() -> bool: return maxf(minf(can.get("reach_r", 1.0), can.get("swing_r", 1.0)), minf(can.get("reach_l", 1.0), can.get("swing_l", 1.0))) < 0.3
 func floor_distance() -> float: return to_floor(feet)
@@ -97,4 +97,4 @@ func choose_attack(far: float) -> Dictionary:
 	return best
 
 func brace() -> void: if demon.fighter.doing == "" and demon.fighter.weapon == "bare": var side := 0 if demon.body.abilities().reach_r >= demon.body.abilities().reach_l else 1; demon.body.strike(Fighter.attacks.brace, side, Vector3.ZERO, 1.0)
-func forget() -> void: now = ""; trail.clear(); eyed = 0.0; heard = -9.0; _go = false; _go_since = -9.0; _path_at = 1e9; _cry = 0.0; _pick = {}; can = {}; no_shot_until = 0.0; hide_after = 0.0; falls = 0; steady_at = 0.0; up_after = 0.0; tree.blackboard.erase_value("can"); tree.interrupt()
+func forget() -> void: now = ""; trail.clear(); sees = true; flushed = false; eyed = 0.0; heard = -9.0; _go = false; _go_since = -9.0; _path_at = 1e9; _cry = 0.0; _pick = {}; can = {}; no_shot_until = 0.0; hide_after = 0.0; falls = 0; steady_at = 0.0; up_after = 0.0; tree.blackboard.erase_value("can"); tree.interrupt()
