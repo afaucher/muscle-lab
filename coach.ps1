@@ -24,9 +24,11 @@ $inv = [Globalization.CultureInfo]::InvariantCulture
 # what can be practised: file with the result, and how much it matters for the game
 $skills = [ordered]@{
     usual = @{ file = "gaits/usual.txt"; weight = 4.0; what = "walking round corners, arms held any way" }
+    run = @{ file = "gaits/run.txt"; weight = 6.0; what = "really running: springing from foot to foot" }
     rush = @{ file = "gaits/rush.txt"; weight = 3.0; what = "running at you" }
     up = @{ file = "gaits/up.txt"; weight = 3.0; what = "getting up after a fall and walking on" }
     crawl = @{ file = "gaits/crawl.txt"; weight = 2.0; what = "rolling over and crawling to you" }
+    crawl1 = @{ file = "gaits/crawl1.txt"; weight = 1.5; what = "crawling to you on one arm" }
     quads_r = @{ file = "gaits/quads_r.txt"; weight = 1.5; what = "limping, front of one thigh gone" }
     glutes_r = @{ file = "gaits/glutes_r.txt"; weight = 1.5; what = "limping, side of one hip gone" }
     shin_r = @{ file = "gaits/shin_r.txt"; weight = 1.5; what = "limping, one shin gone" }
@@ -37,7 +39,7 @@ $skills = [ordered]@{
 }
 function Rate($name) {   # share of tries that succeed, from the result file; 0 if there is none yet
     $f = Join-Path $here $skills[$name].file; if (-not (Test-Path -LiteralPath $f)) { return 0.0 }
-    $n = Select-String -LiteralPath $f -Pattern '^n (\d+)' | Select-Object -First 1; if ($n -and [int]$n.Matches[0].Groups[1].Value -lt 51) { return 0.0 }   # from the first trainer, which marked its own homework
+    $n = Select-String -LiteralPath $f -Pattern '^n (\d+)' | Select-Object -First 1; if ($n -and [int]$n.Matches[0].Groups[1].Value -lt 51 -and $name -ne "run") { return 0.0 }   # from the first trainer, which marked its own homework
     $hit = Select-String -LiteralPath $f -Pattern '^arrived (\d+) of (\d+)' | Select-Object -Last 1
     if (-not $hit) { return 0.0 }; $of = [double]$hit.Matches[0].Groups[2].Value; if ($of -lt 1) { return 0.0 }
     return [double]$hit.Matches[0].Groups[1].Value / $of
@@ -111,11 +113,11 @@ while ($true) {
     $threads = if ($plan.threads -gt 0) { [Math]::Min($plan.threads, $cores) } else { [Math]::Max(1, $cores - 6) }
     if (@(Get-Process -Name "Godot*" -ErrorAction SilentlyContinue).Count -gt 0 -and $plan.threads -le 0) { $threads = [Math]::Max(1, [int]($cores / 2) - 2) }   # the game is open: leave it room
     $before = Rate $pick; $turn++; $m = $minutes.ToString("0.##", $inv); $seed = ($turn * 97) % 4000
-    foreach ($v in "FALLS", "GOOD", "SEEDS", "SEED", "JUDGES", "EACH", "SIGMA", "PER", "THREADS") { [Environment]::SetEnvironmentVariable($v, $null) }
-    if ($pick -eq "up" -or $pick -eq "crawl") {
+    foreach ($v in "FALLS", "GOOD", "SEEDS", "SEED", "JUDGES", "EACH", "SIGMA", "PER", "THREADS", "ONE") { [Environment]::SetEnvironmentVariable($v, $null) }
+    if ($pick -eq "up" -or $pick -like "crawl*") {
         $exe = Newest "crawl" $plan.crawl; $env:THREADS = "$threads"; $env:SEED = "$seed"
         if ($pick -eq "up") { $env:FALLS = "1"; $env:GOOD = "150"; $env:SEEDS = "12"; $env:JUDGES = "100"; $env:EACH = "2"; $env:SIGMA = "0.3"; $a = "godot/data/demon.mjb", "godot/native/stand.txt", "up", $m, "gaits/up.txt" }
-        else { $env:JUDGES = "1"; $env:PER = "8"; $a = "godot/data/demon.mjb", "godot/native/stand.txt", "whole", $m, "gaits" }
+        else { $env:JUDGES = "1"; $env:PER = $(if ($pick -eq "crawl1") { "20" } else { "8" }); if ($pick -eq "crawl1") { $env:ONE = "1" }; $a = "godot/data/demon.mjb", "godot/native/stand.txt", "whole", $m, "gaits" }
     } else {
         $exe = Newest "walk" $plan.walk; $have = Join-Path $here $skills[$pick].file; $given = Join-Path $here "godot/data/gaits/$pick.txt"
         if ($memory[$pick].slices -eq 0 -and (Test-Path -LiteralPath $given)) { Copy-Item -LiteralPath $given -Destination $have -Force }   # begin from the best limp known so far
