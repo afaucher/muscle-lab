@@ -1,0 +1,8 @@
+mujoco==4.2.0
+myo-sim
+numpy
+scipy
+fast-simplification
+imageio
+embreex
+lxml

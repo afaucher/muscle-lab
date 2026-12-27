@@ -1,0 +1,57 @@
+# Muscle lab
+
+Muscle-driven pose matching: give it a target pose, and it works out which of 416 muscles to
+activate, then simulates the body moving under those muscle forces alone.
+
+| File | What it does |
+|---|---|
+| `muscle_pose.py` | The body, the poses and the controller. Add poses to `POSES`. |
+| `attach.py` | Continues tendons that stop in mid-air on to the bone. Drawing only; forces are unchanged. |
+| `live.py` | Plays the poses in MuJoCo's 3D window; you can shove the body with the mouse. |
+| `strength_check.py` | How much weight each pose can hold before muscles run out. |
+| `export.py` | Reruns every situation and rebuilds the data in `site/`. |
+| `site/` | The web viewer. Run `python -m http.server -d site` and open localhost:8000. |
+| `atlas/` | Muscle damage atlas: peel, shoot, seize, break. Serve it the same way as `site/`. |
+| `muscles.csv` | All 232 muscles: attachments, layer, cover, connective tissue, strength per movement. |
+| `breakbone.py` | Splits a bone mid-shaft with a loose joint. |
+| `legtest.py` | What a leg loses when each muscle is shot out or seized. |
+| `refit.py` | Fits the detailed BodyParts3D bones to the simulated skeleton. |
+| `read_zanatomy.py`, `catalog*.py`, `atlasexport.py` | Build the atlas from Z-Anatomy. They were run in a Linux workspace and have its paths written in. |
+| `stand.py` | Standing with the pelvis free: muscles and floor contact solved together. |
+| `trials.py` | Shoves, squats and shot-out muscles while standing. |
+| `gym.py` | 21 exercises: does the body use the muscle each one is known to work? |
+| `strengths.py`, `strengths.csv` | Published muscle strengths, and the corrections to the supplied body. |
+| `slack_check.py` | Finds relaxed muscles that are over-stretched and pulling. |
+| `fetch_prior_art.py` | Downloads the open-source projects this builds on. |
+
+## Setup (Windows, Python 3.10+)
+
+    python -m venv .venv
+    .venv\Scripts\activate
+    pip install -r requirements.txt
+    python live.py
+
+## Known limits
+
+- The posing viewer still holds the pelvis in place. `stand.py` frees it: the body stands and squats, but cannot step, so a shove topples it.
+- The supplied body has over-stretched abs and some weak arm muscles; `strengths.tune` corrects both. The posing viewer's recordings were made before that fix.
+- Collisions are off: limbs can pass through each other and the floor.
+- Fingers and thumbs drift; large joints land within about 2 degrees.
+- When a pose needs more strength than the body has, the controller can go unstable. With 2 kg in
+  each hand, the bend and the kick do this and are left out.
+- The torso and leg models have mismatched pelvises, so 316 tendon ends are extended to reach bone in the
+  web viewer. `live.py` shows the raw model, where they still float.
+- The spine half of the psoas stops at the pelvis instead of carrying on to the thigh; the source model splits it.
+- Muscles are cables. The bulging shapes in the viewer are drawn from volume and length, not simulated.
+
+## Prior art
+
+| Project | Use | Licence |
+|---|---|---|
+| MyoSim | The body used here | Apache 2.0 |
+| MuscleMimic | Trained walking and motion controllers for this family of body | Apache 2.0 code; check each checkpoint |
+| RLMuscle V2 | Volumetric muscles, 4 trained moves | None stated, so keep it to private experiments |
+| MASS | The 284-muscle body RLMuscle builds on | Apache 2.0 |
+| MS-Human-700 | Alternative 700-muscle body | Apache 2.0 |
+| human-atlas (BodyParts3D) | Organs, vessels, real muscle shapes | MIT code, CC BY 4.0 meshes |
+| Z-Anatomy | Muscle shapes, fascia and attachment areas in `atlas/` | CC BY-SA 4.0: anything built from it must carry the same licence. Its authors ask commercial users to contact them |

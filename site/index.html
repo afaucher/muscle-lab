@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Muscle-driven posing</title>
+<meta name="claude:search" content="Interactive 3D viewer of a human skeleton moved into poses by 416 simulated muscles. Pick a pose, orbit the body, peel muscles back layer by layer, compare holding weights or switching off the biceps, and see a leg with its quads shot out, its hamstrings seized or its thigh bone broken, cut all the muscles to watch it go limp, or switch the bones between living, museum and X-ray looks. Deep teal stage, bone and red muscle. A muscle inverse kinematics or musculoskeletal simulation demo.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#0c3a40;--ink:#f6efe2;--dim:#b4cfcc;--line:#ffffff2e;--hot:#ff7a4d}
+*{box-sizing:border-box;min-width:0}html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Figtree,system-ui,sans-serif;overflow:hidden}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid #ffd98a;outline-offset:2px}
+#app{height:100%;display:grid;grid-template:auto minmax(0,1fr) auto/minmax(0,1fr) 290px}
+header{grid-area:1/1;padding:20px 20px 0;z-index:2;pointer-events:none}
+h1{font-size:clamp(26px,4vw,38px);line-height:1.05;margin:0 0 6px;font-weight:700;letter-spacing:-.01em}
+header p{margin:0;max-width:46ch;color:var(--dim)}
+#stage{grid-area:1/1/3/2;position:relative;touch-action:none}
+#stage canvas{display:block;width:100%;height:100%}
+#tip{position:absolute;padding:6px 10px;background:#062529;border-radius:6px;font-size:14px;pointer-events:none;transform:translate(-50%,-130%);white-space:nowrap}
+#load{position:absolute;inset:auto 0 45%;text-align:center;color:var(--dim)}
+aside{grid-area:1/2/3/3;padding:20px 20px 0 8px;overflow:auto;display:flex;flex-direction:column;gap:18px}
+aside h2{font-size:15px;margin:0 0 8px;font-weight:700}
+.seg{display:grid;gap:4px}.seg button{min-height:40px}.seg button{text-align:left}
+button{min-height:44px;border:1px solid var(--line);background:#ffffff0f;border-radius:8px;padding:0 12px;cursor:pointer}
+button:hover{background:#ffffff22}button[aria-pressed=true]{background:var(--ink);color:#0b3035;border-color:var(--ink);font-weight:700}
+#looks{display:flex;gap:4px}#looks button{flex:1;padding:0 6px}
+.bar{display:grid;grid-template-columns:1fr 38px;font-size:14px;margin-bottom:7px;gap:0 6px}
+.bar i{grid-column:1/3;height:5px;background:#ffffff1f;border-radius:3px;overflow:hidden}.bar b{display:block;height:100%;background:var(--hot)}
+.bar em{font-style:normal;text-align:right;color:var(--dim);font-variant-numeric:tabular-nums}
+label{display:block;font-size:15px}input[type=range]{width:100%;height:32px;accent-color:var(--hot);margin:0}
+.chk{display:flex;align-items:center;gap:10px;min-height:44px}.chk input{width:20px;height:20px;accent-color:var(--hot)}
+footer{grid-column:1/3;padding:12px 20px 16px;border-top:1px solid var(--line);z-index:2;background:var(--bg)}
+#poses{display:flex;gap:6px;overflow-x:auto;padding:3px 3px 8px}#poses button{flex:none}
+.time{display:flex;gap:14px;align-items:center}.time button{flex:none;width:84px}.time input{flex:1}#err{flex:none;font-size:15px;min-width:150px;text-align:right;font-variant-numeric:tabular-nums}
+small{font-size:13px;color:var(--dim)}small a{color:inherit}
+@media(max-width:640px){body{overflow:auto}#app{height:auto;grid-template:auto 58vh auto auto/minmax(0,1fr)}#stage{grid-area:2/1}header{padding:16px 16px 4px}aside{grid-area:4/1;padding:16px;overflow:visible}footer{grid-area:3/1;padding:10px 16px}#err{min-width:0;width:100%;text-align:left}.time{flex-wrap:wrap}.time input{min-width:120px}}
+</style></head><body><div id="app">
+<header><h1>Muscle-driven posing</h1><p>416 muscles pull this skeleton into each pose. There are no joint motors; only the pelvis is held in place.</p></header>
+<div id="stage"><div id="load" role="status">Loading the body</div><div id="tip" hidden></div></div>
+<aside>
+<section><h2>Situation</h2><div class="seg" id="runs"></div></section>
+<section><h2>Working hardest now</h2><div id="top"></div></section>
+<section><h2>Bone</h2><div id="looks"><button data-k="fresh">Living</button><button data-k="dry">Museum</button><button data-k="xray">X-ray</button></div></section>
+<section><label for="peel">Peel back muscles</label><input id="peel" type="range" min="0" max="100" value="0">
+<label class="chk"><input id="ghost" type="checkbox" checked>Show the target pose</label></section>
+<small>Brighter means working harder. Bulge is estimated from each muscle's volume and length. The pale sheet on the belly is the tissue the obliques pull on. Tap a muscle to name it. Body model: <a href="https://github.com/MyoHub/myo_sim">MyoSim</a>, Apache 2.0. Bones: BodyParts3D, © The Database Center for Life Science, CC BY 4.0, reshaped to fit.</small>
+</aside>
+<footer><div id="poses"></div><div class="time"><button id="play">Pause</button><input id="t" type="range" min="0" max="1" step="0.001" value="0" aria-label="Time"><div id="err"></div></div></footer>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i),stage=$('stage');
+const GROUPS=[[/^IL_/,'Lower back, outer (iliocostalis)'],[/^LTp/,'Lower back, inner (longissimus)'],[/^MF_/,'Deep spine (multifidus)'],[/^QL_/,'Side of the waist (quadratus lumborum)'],[/^(Ps_|psoas|iliacus)/,'Hip flexors (iliopsoas)'],[/^EO/,'Outer obliques'],[/^IO/,'Inner obliques'],[/^rect_abd/,'Abs (rectus abdominis)'],[/^DELT1/,'Front shoulder (deltoid)'],[/^DELT2/,'Side shoulder (deltoid)'],[/^DELT3/,'Rear shoulder (deltoid)'],[/^(SUPSP|INFSP|SUBSC|TMIN)/,'Rotator cuff'],[/^TMAJ/,'Teres major'],[/^PECM/,'Chest (pectoralis)'],[/^LAT/,'Lats'],[/^CORB/,'Coracobrachialis'],[/^BIC/,'Biceps'],[/^BRA/,'Brachialis (under the biceps)'],[/^BRD/,'Brachioradialis'],[/^(TRI|ANC)/,'Triceps'],[/^(SUP|PT|PQ)/,'Forearm rotators'],[/^(ECR|ECU|FCR|FCU|PL)/,'Wrist'],[/^(ED|EI|FD|FP|EP|AP|OP|RI|LU|UI)/,'Fingers and thumb'],[/^gl(max)/,'Glutes, large'],[/^gl(med|min)/,'Glutes, side of hip'],[/^add/,'Inner thigh (adductors)'],[/^recfem/,'Front of thigh (rectus femoris)'],[/^vas/,'Quads (vasti)'],[/^(bf|semi)/,'Hamstrings'],[/^(sart|grac|tfl|piri)/,'Hip, long and deep'],[/^gas/,'Calf (gastrocnemius)'],[/^soleus/,'Calf, deep (soleus)'],[/^tibant/,'Shin (tibialis anterior)'],[/./,'Lower leg and foot']];
+const RUNS=[['normal','Nothing in hand'],['weights','2 kg in each hand'],['nobiceps','Biceps switched off'],['quads','Right quads shot out'],['seized','Right hamstrings seized'],['broken','Right thigh bone broken']];
+const NOTE={weights:{'Arms out':'Too heavy for these shoulders'},quads:{'High kick':'Knee dangles'},seized:{'High kick':'Locked hamstrings hold the leg down'},broken:{'High kick':'Thigh folds at the break'}};
+let S,run,data={},t=0,playing=!matchMedia('(prefers-reduced-motion:reduce)').matches,seq=0;
+const ren=new THREE.WebGLRenderer({antialias:true,alpha:true});ren.setPixelRatio(Math.min(devicePixelRatio,2));ren.outputEncoding=THREE.sRGBEncoding;stage.prepend(ren.domElement);
+const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(32,1,.05,30);cam.up.set(0,0,1);cam.position.set(-2.7,-2.9,1.35);cam.position.set(3.4,-2.2,1.5);
+const ctl=new THREE.OrbitControls(cam,ren.domElement);ctl.target.set(0,0,1.03);ctl.enableDamping=true;ctl.minDistance=.4;ctl.maxDistance=8;
+scene.add(new THREE.HemisphereLight(0xfff4e0,0x0c3a40,.42));const key=new THREE.DirectionalLight(0xfff1dc,1.05);cam.add(key);key.position.set(1.5,2,1);scene.add(cam);
+const floor=new THREE.Mesh(new THREE.CircleGeometry(1.1,64),new THREE.MeshBasicMaterial({color:new THREE.Color(0x0a3036).convertSRGBToLinear()}));scene.add(floor);
+const fit=()=>{const w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return;ren.setSize(w,h,false);cam.aspect=w/h;cam.fov=w/h<.62?42:32;cam.updateProjectionMatrix()};
+const ro=new ResizeObserver(fit);ro.observe(stage);
+async function get(u,note){const r=await fetch(u);if(!r.ok)throw Error(u);if(!note||!r.body)return r.arrayBuffer();const rd=r.body.getReader(),c=[];let n=0;for(;;){const{done,value}=await rd.read();if(done)break;c.push(value);n+=value.length;$('load').textContent=note+' '+(n/1e6).toFixed(1)+' MB'}const o=new Uint8Array(n);let p=0;for(const x of c){o.set(x,p);p+=x.length}return o.buffer}
+const bones=[],ghosts=[],balls=[];let sheet;const halves=[];let mus,geo,pos,nor,col,ringOf,mesh,order;const SIDES=8;
+const ghostM=new THREE.MeshBasicMaterial({color:0x9fe6ff,transparent:true,opacity:.2,depthWrite:false,polygonOffset:true,polygonOffsetFactor:2,polygonOffsetUnits:8});
+/* Bone shader. Baked per vertex: crevice shading (aB.x) and thickness (aB.y). Computed per pixel: mottled colour,
+   pores, uneven gloss, and light bleeding through thin bone (after Barre-Brisebois, GDC 2011). */
+const LOOK={fresh:{a:[.60,.45,.30],b:[.50,.25,.15],c:[.25,.04,.03],s:[1,.32,.16],k:[1,.7,.9]},
+ dry:{a:[.80,.66,.44],b:[.52,.35,.18],c:[.10,.055,.03],s:[.9,.55,.25],k:[.35,.8,1.5]},
+ xray:null};
+const U={uA:{value:new THREE.Color},uB:{value:new THREE.Color},uC:{value:new THREE.Color},uS:{value:new THREE.Color},uK:{value:new THREE.Vector3}};
+const NOISE=`float h3(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+float vn(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}
+float fbm(vec3 p){return .5*vn(p)+.25*vn(p*2.03+7.)+.125*vn(p*4.1+3.)+.0625*vn(p*8.3);}`;
+const PIT=`float pit(vec3 p){vec3 i=floor(p),f=fract(p),o=step(.5,f)-1.;float d=9.;for(int a=0;a<2;a++)for(int b=0;b<2;b++)for(int c=0;c<2;c++){vec3 g=o+vec3(a,b,c),q=i+g;
+  float r=h3(q+3.7);if(r<.62)continue;vec3 z=g+.5+.42*(vec3(h3(q),h3(q+11.3),h3(q+23.1))-.5)-f;d=min(d,length(z)/(.16+.34*fract(r*17.)));}return 1.-smoothstep(.45,1.,d);}
+float relief(vec3 p,float w){return .00030*fbm(p*vec3(300.,300.,150.))-.00042*w*pit(p*430.);}`;
+const boneM=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.5,envMapIntensity:.55});
+boneM.onBeforeCompile=q=>{Object.assign(q.uniforms,U);
+ q.vertexShader=q.vertexShader.replace('#include <common>','#include <common>\nattribute vec2 aB;varying vec2 vB;varying vec3 vO;').replace('#include <begin_vertex>','#include <begin_vertex>\nvB=aB;vO=position;');
+ q.fragmentShader=q.fragmentShader.replace('#include <common>','#include <common>\nuniform vec3 uA,uB,uC,uS,uK;uniform mat3 normalMatrix;varying vec2 vB;varying vec3 vO;\n'+NOISE+PIT)
+ .replace('#include <color_fragment>',`float fw=length(fwidth(vO)),big=fbm(vO*38.),fine=fbm(vO*vec3(260.,260.,120.)),cav=smoothstep(.2,.95,vB.x);
+  float lod=1.-smoothstep(.00035,.0011,fw),pw=uK.z*smoothstep(.36,.62,big),pore=lod>0.?pit(vO*430.)*lod*pw:0.;
+  vec3 alb=mix(uA,uB,clamp(smoothstep(.3,.72,big)*.6+(fine-.45)*.6*uK.y,0.,1.));
+  alb=mix(uC,alb,mix(1.,cav,.9));alb*=1.-.4*pore;diffuseColor.rgb=alb;`)
+ .replace('#include <roughnessmap_fragment>','float roughnessFactor=clamp(mix(.82,.42,uK.x)+(fine-.45)*.4+(1.-cav)*.25+pore*.25,.22,1.);')
+ .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+  if(lod>0.){float e=.00022,h0=relief(vO,pw);vec3 gr=vec3(relief(vO+vec3(e,0,0),pw)-h0,relief(vO+vec3(0,e,0),pw)-h0,relief(vO+vec3(0,0,e),pw)-h0)/e*lod*.55*uK.y;
+   gr=normalMatrix*gr;normal=normalize(normal-(gr-dot(gr,normal)*normal));}`)
+ .replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
+  reflectedLight.indirectDiffuse*=mix(.25,1.,vB.x);reflectedLight.indirectSpecular*=cav;reflectedLight.directSpecular*=cav;reflectedLight.directDiffuse*=mix(.5,1.,cav);
+  {vec3 L=directionalLights[0].direction,V=normalize(vViewPosition),lc=directionalLights[0].color;float nl=dot(normal,L),thin=1.-smoothstep(.05,.5,vB.y);
+  float wrap=max(0.,(nl+.45)/1.45)-max(0.,nl);
+  float back=pow(clamp(dot(V,-normalize(L+normal*.35)),0.,1.),2.)*.6+.12*clamp(-nl+.3,0.,1.);
+  reflectedLight.directDiffuse+=lc*alb*uS*(wrap*.55+back*thin*1.2)*uK.x*mix(.4,1.,cav);}`)};
+const xrayM=new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide,
+ vertexShader:'attribute vec2 aB;varying vec3 n,v;varying vec2 b;void main(){vec4 p=modelViewMatrix*vec4(position,1.);n=normalMatrix*normal;v=-p.xyz;b=aB;gl_Position=projectionMatrix*p;}',
+ fragmentShader:'varying vec3 n,v;varying vec2 b;void main(){float f=1.-abs(dot(normalize(n),normalize(v)));float d=pow(f,2.4)*.34+.025+.09*b.y;gl_FragColor=vec4(vec3(.55,.86,1.)*d,1.);}'});
+let look='fresh';function setLook(k){look=k;const l=LOOK[k];if(l){U.uA.value.setRGB(...l.a);U.uB.value.setRGB(...l.b);U.uC.value.setRGB(...l.c);U.uS.value.setRGB(...l.s);U.uK.value.set(...l.k)}
+ for(const b of [...bones,...halves]){b.material=l?boneM:xrayM;b.renderOrder=l?0:3}[...$('looks').children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===k))}
+{/* small studio for soft reflections: warm key above, cool teal around */
+ const e=new THREE.Scene,c=(col,x,y,z,r)=>{const m=new THREE.Mesh(new THREE.SphereGeometry(r,24,16),new THREE.MeshBasicMaterial({color:col}));m.position.set(x,y,z);e.add(m)};
+ e.background=new THREE.Color(.05,.13,.145);c(new THREE.Color(9,8,6.6),4,-3,6,1.7);c(new THREE.Color(2.2,3.4,3.8),-6,-2,2,1.6);c(new THREE.Color(2.4,1.5,1),1,7,1,1.4);
+ const g=new THREE.PMREMGenerator(ren);scene.environment=g.fromScene(e,.05).texture}
+function bone(b,V,F,N){const g=new THREE.BufferGeometry(),v=new Float32Array(b.v[1]*3),no=new Float32Array(v.length),ab=new Float32Array(b.v[1]*2);for(let i=0;i<b.v[1];i++){const k=(b.v[0]+i)*5;for(let c=0;c<3;c++){v[i*3+c]=V[(b.v[0]+i)*3+c]/20000;no[i*3+c]=N[k+c]/127}ab[i*2]=N[k+3]/127;ab[i*2+1]=N[k+4]/127}
+ for(const[n,a,z]of[['position',v,3],['normal',no,3],['aB',ab,2]])g.setAttribute(n,new THREE.BufferAttribute(a,z));g.setIndex(new THREE.BufferAttribute(F.slice(b.f[0]*3,(b.f[0]+b.f[1])*3),1));const m=new THREE.Mesh(g,boneM);m.userData.b=b.b;m.userData.n=b.n;return m}
+function build(V,F,N){
+ for(const b of S.bones){const m=bone(b,V,F,N),h=new THREE.Mesh(m.geometry,ghostM);h.userData.b=b.b;bones.push(m);ghosts.push(h);scene.add(m,h)}
+ S.split=x=>{const[sv,sf,sn]=x;S.half=S.runs.broken.swap.add.map(b=>{const m=bone(b,sv,sf,sn);m.visible=false;halves.push(m);scene.add(m)})};
+ for(const h of S.hands){const m=new THREE.Mesh(new THREE.SphereGeometry(.042,24,16),new THREE.MeshStandardMaterial({color:0x23272b,roughness:.35,metalness:.5}));m.userData={b:h,s:balls.length?-1:1};balls.push(m);scene.add(m)}
+ mus=S.muscles;let k=0,r=0;for(const m of mus){m.a=k;m.r=r;m.R=2*m.k-1;k+=m.k;r+=m.R;m.g=GROUPS.findIndex(x=>x[0].test(m.n))}
+ S.k=k;pos=new Float32Array(r*SIDES*3);nor=new Float32Array(r*SIDES*3);col=new Float32Array(r*SIDES*3);
+ geo=new THREE.BufferGeometry();for(const[n,a]of[['position',pos],['normal',nor],['color',col]]){const x=new THREE.BufferAttribute(a,3);x.setUsage(THREE.DynamicDrawUsage);geo.setAttribute(n,x)}
+ mesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.5,envMapIntensity:.6,side:THREE.DoubleSide}));mesh.frustumCulled=false;scene.add(mesh);
+ {const [R,L,top,bot]=S.sheet,ix=[],n=R.length;sheet=new THREE.Mesh(new THREE.BufferGeometry(),new THREE.MeshStandardMaterial({color:new THREE.Color(.6,.38,.27),roughness:.5,envMapIntensity:.4,side:THREE.DoubleSide,transparent:true,opacity:.88}));
+  sheet.geometry.setAttribute('position',new THREE.BufferAttribute(new Float32Array((n+2)*5*3),3).setUsage(THREE.DynamicDrawUsage));for(let r=0;r<n+1;r++)for(let c=0;c<4;c++){const a=r*5+c;ix.push(a,a+5,a+1,a+1,a+5,a+6)}sheet.geometry.setIndex(ix);sheet.frustumCulled=false;scene.add(sheet)}
+ order=mus.map((m,i)=>i).sort((a,b)=>mus[b].d-mus[a].d);peel()}
+function drape(at){const [R,L,top,bot]=S.sheet,n=R.length,p=sheet.geometry.attributes.position,q=[0,0,0],w=[0,0,0];sheet.visible=+$('peel').value<20;if(!sheet.visible)return;
+ for(let r=0;r<n+2;r++){const a=r?r>n?bot[0]:R[r-1]:top[0],b=r?r>n?bot[1]:L[r-1]:top[1];at(a,q);at(b,w);if(q[0]>w[0]){const t=q.slice();q.splice(0,3,...w);w.splice(0,3,...t)}
+  for(let c=0;c<5;c++){const u=c/4,k=4*u*(1-u)*.012;p.setXYZ(r*5+c,q[0]*(1-u)+w[0]*u,q[1]*(1-u)+w[1]*u-k,q[2]*(1-u)+w[2]*u)}}p.needsUpdate=true;sheet.geometry.computeVertexNormals()}
+function peel(){const cut=Math.round($('peel').value/100*mus.length),ix=[];ringOf=[];
+ order.forEach((i,j)=>{if(j<cut)return;const m=mus[i];for(let r=0;r<m.R-1;r++)for(let s=0;s<SIDES;s++){const a=(m.r+r)*SIDES+s,b=(m.r+r)*SIDES+(s+1)%SIDES;ix.push(a,b,a+SIDES,b,b+SIDES,a+SIDES);ringOf.push(i,i)}});geo.setIndex(ix)}
+const qa=new THREE.Quaternion,qb=new THREE.Quaternion,pa=new THREE.Vector3;
+function place(o,D,f0,f1,u,off){const n=S.runs[run].nb||S.nbody,W=n*14,b=o.userData.b,P=off,Q=off+n*3,a=f0*W,c=f1*W;
+ const p=i=>(D[a+P+b*3+i]*(1-u)+D[c+P+b*3+i]*u)/5000,q=(z,k)=>[D[z+Q+b*4+1],D[z+Q+b*4+2],D[z+Q+b*4+3],D[z+Q+b*4]].map(v=>v/32000);
+ o.position.set(p(0),p(1),p(2));qa.fromArray(q(a)).normalize();qb.fromArray(q(c)).normalize();o.quaternion.copy(qa.slerp(qb,u))}
+const C=[[.2,.035,.045],[.95,.13,.04],[1,.8,.2]],T=[.62,.5,.36];
+const buf=new Float32Array(64*3);let act;
+function pose(){const d=data[run],n=S.runs[run].frames,f0=Math.min(n-1,Math.floor(t)),f1=Math.min(n-1,f0+1),u=t-f0;
+ const sw=S.runs[run].swap;for(const o of bones){place(o,d.body,f0,f1,u,0);o.visible=!(sw&&o.userData.n===sw.hide)}for(const o of halves){o.visible=!!sw;if(sw)place(o,d.body,f0,f1,u,0)}const gh=$('ghost').checked&&!limp();ghosts.forEach((o,i)=>{o.visible=gh;if(gh){place(o,d.body,f0,f1,u,(S.runs[run].nb||S.nbody)*7);const r=bones[i];o.visible=o.position.distanceTo(r.position)>.006||o.quaternion.angleTo(r.quaternion)>.035||!r.visible}})
+ for(const o of balls){o.visible=run==='weights';if(o.visible){place(o,d.body,f0,f1,u,0);o.position.add(pa.set(0,-.05,.03*o.userData.s).applyQuaternion(o.quaternion))}}
+ const A=d.path,o0=f0*S.k*3,o1=f1*S.k*3;act=act||new Float32Array(mus.length);
+ const off=S.runs[run].offS||(S.runs[run].offS=new Set(S.runs[run].off||[]));
+ mus.forEach((m,mi)=>{const a=act[mi]=(d.act[f0*mus.length+mi]*(1-u)+d.act[f1*mus.length+mi]*u)/255,K=m.k,g=(i,c)=>{const j=(m.a+Math.max(0,Math.min(K-1,i)))*3+c;return(A[o0+j]*(1-u)+A[o1+j]*u)/10000};
+  let L=0;for(let i=0;i<K;i++)for(let c=0;c<3;c++)buf[i*6+c]=g(i,c);
+  for(let i=0;i<K-1;i++){let q=0;for(let c=0;c<3;c++){const p1=buf[i*6+c],p2=buf[i*6+6+c];buf[i*6+3+c]=(p1+p2)*.5625-(g(i-1,c)+g(i+2,c))*.0625;q+=(p2-p1)**2}L+=Math.sqrt(q)}
+  const b0=Math.max(m.f,.5*m.l),bl=Math.max(.3*L,Math.min(.97*L,b0+L-m.l)),R=Math.min(.036,Math.sqrt(m.v/2*1e-6/(2.2*bl)));
+  let nx=0,ny=0,nz=0;const c0=a<.5?C[0]:C[1],c1=a<.5?C[1]:C[2],w=a<.5?a*2:a*2-1;
+  for(let r=0;r<m.R;r++){const i0=Math.max(0,r-1)*3,i1=Math.min(m.R-1,r+1)*3;let x=buf[i1]-buf[i0],y=buf[i1+1]-buf[i0+1],z=buf[i1+2]-buf[i0+2],l=Math.hypot(x,y,z)||1;x/=l;y/=l;z/=l;
+   if(!r){if(Math.abs(z)<.8){nx=y;ny=-x;nz=0}else{nx=0;ny=z;nz=-y}}const dt=nx*x+ny*y+nz*z;nx-=dt*x;ny-=dt*y;nz-=dt*z;l=Math.hypot(nx,ny,nz)||1;nx/=l;ny/=l;nz/=l;
+   const bx=y*nz-z*ny,by=z*nx-x*nz,bz=x*ny-y*nx,s=(r/(m.R-1)-.5)*L/bl,e=Math.abs(s)<.5?Math.cos(Math.PI*s)**.6:0,gap=off.has(mi)?Math.min(1,Math.max(0,(Math.abs(s-.05)-.13)/.12)):1,rad=gap?Math.max(.0016,R*e*Math.sqrt(gap)):0,mix=Math.min(1,e*1.7);
+   for(let k=0;k<SIDES;k++){const h=k/SIDES*6.28319,co=Math.cos(h),si=Math.sin(h),j=((m.r+r)*SIDES+k)*3,X=nx*co+bx*si,Y=ny*co+by*si,Z=nz*co+bz*si;
+    nor[j]=X;nor[j+1]=Y;nor[j+2]=Z;pos[j]=buf[r*3]+X*rad;pos[j+1]=buf[r*3+1]+Y*rad;pos[j+2]=buf[r*3+2]+Z*rad;
+    for(let c=0;c<3;c++)col[j+c]=T[c]*(1-mix)+(c0[c]*(1-w)+c1[c]*w)*mix}}});
+ drape((x,o)=>{const m=mus[x.i],j=(m.a+(x.e?m.k-1:0))*3;for(let c=0;c<3;c++)o[c]=(A[o0+j+c]*(1-u)+A[o1+j+c]*u)/10000});
+ for(const n of['position','normal','color'])geo.attributes[n].needsUpdate=true}
+const segNow=()=>S.runs[run].seg.find(s=>t<s.end)||S.runs[run].seg.slice(-1)[0],limp=()=>segNow().name==='Muscles off';
+let lastUi=0;function ui(force){const now=performance.now();if(!force&&now-lastUi<120)return;lastUi=now;
+ const s=segNow();[...$('poses').children].forEach(b=>b.setAttribute('aria-pressed',b.textContent===s.name));
+ if(document.activeElement!==$('t')||playing)$('t').value=t/(S.runs[run].frames-1);
+ const e=S.runs[run].err[Math.round(t)]||0,n=NOTE[run]?.[s.name];$('err').textContent=limp()?'No muscle force':(n&&e>1?n+', ':'')+e.toFixed(1)+'° off target';
+ const G=GROUPS.map(()=>[0,0]);mus.forEach((m,i)=>{G[m.g][0]+=act[i]*m.F;G[m.g][1]+=m.F});
+ $('top').innerHTML=G.map((g,i)=>[g[1]?g[0]/g[1]:0,GROUPS[i][1]]).sort((a,b)=>b[0]-a[0]).slice(0,6).map(([v,n])=>`<div class="bar"><span>${n}</span><em>${Math.round(v*100)}%</em><i><b style="width:${v*100}%"></b></i></div>`).join('')}
+async function setRun(r){const me=++seq;if(!data[r]){$('load').hidden=false;if(r==='broken')S.split(await Promise.all([get('break-v.bin').then(b=>new Int16Array(b)),get('break-f.bin').then(b=>new Uint32Array(b)),get('break-n.bin').then(b=>new Int8Array(b))])),setLook(look);const[b,a,p]=await Promise.all([get(r+'-body.bin'),get(r+'-act.bin'),get(r+'-path.bin','Loading movement')]);data[r]={body:new Int16Array(b),act:new Uint8Array(a),path:new Int16Array(p)}}
+ if(me!==seq)return;$('load').hidden=true;const was=run&&segNow().name,off=run?t-segNow().start:0;run=r;const s=S.runs[r].seg.find(x=>x.name===was);t=s?s.start+off:0;
+ [...$('runs').children].forEach((b,i)=>b.setAttribute('aria-pressed',RUNS[i][0]===r));
+ $('poses').replaceChildren(...S.runs[r].seg.map(s=>{const b=document.createElement('button');b.textContent=s.name;b.onclick=()=>{t=s.start;playing=true;until=s.name==='Muscles off'?s.end-1:s.end-2;label();pose();ui(true)};return b}));pose();ui(true)}
+let until=null,last=0;const label=()=>$('play').textContent=playing?'Pause':'Play';
+function tick(now){requestAnimationFrame(tick);const dt=Math.min(.1,(now-last)/1000);last=now;
+ if(run&&playing){t+=dt*S.fps;const end=S.runs[run].frames-1;if(until!==null&&t>=until){t=until;playing=false;until=null;label()}else if(t>=end)t=0;pose();ui()}
+ ctl.update();ren.render(scene,cam)}
+$('play').onclick=()=>{playing=!playing;until=null;label();ui(true)};$('t').oninput=e=>{playing=false;until=null;t=e.target.value*(S.runs[run].frames-1);label();pose();ui(true)};
+$('peel').oninput=()=>{peel();if(run)pose()};$('looks').onclick=e=>{const b=e.target.closest('button');if(b)setLook(b.dataset.k)};$('ghost').onchange=()=>{pose()};
+$('runs').replaceChildren(...RUNS.map(([k,n])=>{const b=document.createElement('button');b.textContent=n;b.onclick=()=>setRun(k).catch(fail);return b}));
+const ray=new THREE.Raycaster();let down;ren.domElement.addEventListener('pointerdown',e=>down=[e.clientX,e.clientY]);
+ren.domElement.addEventListener('pointerup',e=>{$('tip').hidden=true;if(!run||!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>5)return;const b=stage.getBoundingClientRect(),x=e.clientX-b.left,y=e.clientY-b.top;
+ ray.setFromCamera({x:x/b.width*2-1,y:1-y/b.height*2},cam);geo.computeBoundingSphere();const h=ray.intersectObject(mesh)[0];if(!h)return;const i=ringOf[h.faceIndex];$('tip').hidden=false;$('tip').textContent=GROUPS[mus[i].g][1]+', '+Math.round(act[i]*100)+'%';$('tip').style.left=Math.max(120,Math.min(b.width-120,x))+'px';$('tip').style.top=Math.max(50,y)+'px'});
+const fail=e=>{console.error(e);$('load').hidden=false;$('load').textContent='The body could not be loaded. Reload the page to try again.'};
+label();fit();requestAnimationFrame(tick);
+(async()=>{S=await(await fetch('scene.json')).json();const[v,f,n]=await Promise.all([get('bones-v.bin'),get('bones-f.bin'),get('bones-n.bin')]);build(new Int16Array(v),new Uint32Array(f),new Int8Array(n));setLook('fresh');await setRun('normal')})().catch(fail);
+window.view={setLook,ghosts:()=>ghosts.filter(g=>g.visible).length,seek:(n,k=.95)=>{const s=S.runs[run].seg.find(x=>x.name===n);playing=false;t=s.start+(s.end-1-s.start)*k;label();pose();ui(true)},ready:()=>!!run,setRun,cam,ctl};
+}
+</script></body></html>
