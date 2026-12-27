@@ -11,9 +11,9 @@ static V3 turn(const M3 &R, const M3 &R0) { M3 E = R0 * R.transpose(); return .5
 
 void MuscleBody::prepare(mjModel *m, double mu) {
 	for (int g = 0; g < m->ngeom; g++) {
-		bool foot = isFoot(nameOf(m, mjOBJ_GEOM, g)), floor = m->geom_type[g] == mjGEOM_PLANE || (m->geom_bodyid[g] == 0 && m->geom_group[g] == 0), body = m->geom_group[g] == 4 && !foot;
+		string gb = nameOf(m, mjOBJ_BODY, m->geom_bodyid[g]); bool grips = false; for (const char *t : {"ulna", "radius", "mc_", "thumb", "ph"}) grips |= gb.find(t) != string::npos && gb != "pelvis"; bool foot = isFoot(nameOf(m, mjOBJ_GEOM, g)), floor = m->geom_type[g] == mjGEOM_PLANE || (m->geom_bodyid[g] == 0 && m->geom_group[g] == 0), body = m->geom_group[g] == 4 && !foot;
 		m->geom_contype[g] = foot || body; m->geom_conaffinity[g] = floor;
-		if (foot || floor || body) { m->geom_condim[g] = 3; m->geom_friction[3 * g] = body ? .7 : mu; }
+		if (foot || floor || body) { m->geom_condim[g] = 3; m->geom_friction[3 * g] = floor ? .35 : body && !grips ? .35 : mu; }   // MuJoCo takes the larger of the two: feet, forearms and hands grip, the wet rest of it slides
 	}
 }
 MuscleBody::~MuscleBody() { if (d) mj_deleteData(d); if (x) mj_deleteData(x); }
@@ -146,6 +146,9 @@ void MuscleBody::tick(const VectorXd &qt, double drop) {
 		solve(need.cwiseProduct(w), prev, ub, nu, out); resid = need; asked = need; jointAcc = qdd; for (int i = 0; i < N; i++) for (int p = 0; p < C[i].k; p++) resid[C[i].idx[p]] -= C[i].v[p] * out[i] / w[C[i].idx[p]]; floorN = 100 * out.tail(N - nu).sum(); a = out.head(nu); for (int i = 0; i < nu; i++) if (seized[i] > 0) a[i] = 1;
 		for (int i = 0; i < nu; i++) { if (tremor > 0) { shaky = (shaky * 1103515245u + 12345u) & 0x7fffffffu; noise[i] += .12 * (tremor * (2. * shaky / 0x7fffffff - 1) * 2.4 - noise[i]); a[i] = clamp(a[i] * (1 + 3 * noise[i]), 0., 1.); } double tau = a[i] > d->act[i] ? .015 : .05; d->ctrl[i] = clamp(d->act[i] + (a[i] - d->act[i]) * max(tau / dt, 1.), 0., 1.); }
 	}
+	drive();
+}
+void MuscleBody::drive() {
 	for (int k = 0; k < sub; k++) {
 		mju_zero(d->qfrc_applied, nv);
 		for (size_t p = 0; p < pushes.size();) { Push &q = pushes[p]; double t[3] = {0, 0, 0}, at[3]; mju_mulMatVec3(at, d->xmat + 9 * q.body, q.at.data()); mju_addTo3(at, d->xpos + 3 * q.body); mj_applyFT(m, d, q.f.data(), t, at, q.body, d->qfrc_applied); if ((q.left -= m->opt.timestep) <= 1e-9) pushes.erase(pushes.begin() + p); else p++; }

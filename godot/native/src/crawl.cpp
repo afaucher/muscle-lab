@@ -1,0 +1,40 @@
+#include "crawl.h"
+#include <algorithm>
+#include <cmath>
+using namespace std; using namespace Eigen;
+static const double D = M_PI / 180;
+Crawler::Crawler(MuscleBody &body) : b(body) {
+	const char *z[2] = {"_r", "_l"}, *an[7] = {"elv_angle", "shoulder_elv", "shoulder_rot", "elbow_flexion", "pro_sup", "deviation", "flexion"}, *ln[5] = {"hip_flexion", "hip_adduction", "hip_rotation", "knee_angle", "ankle_angle"}, *sn[3] = {"flex_extension", "lat_bending", "axial_rotation"};
+	for (int s = 0; s < 2; s++) { for (int i = 0; i < 7; i++) A[s][i] = b.jointIndex(string(an[i]) + z[s]); for (int i = 0; i < 5; i++) L[s][i] = b.jointIndex(string(ln[i]) + z[s]); } for (int i = 0; i < 3; i++) S[i] = b.jointIndex(sn[i]);
+	kp = VectorXd::Constant(b.n, 3); for (int s = 0; s < 2; s++) { const double ka[7] = {160, 200, 90, 140, 14, 14, 14}, kl[5] = {220, 180, 60, 160, 40}; for (int i = 0; i < 7; i++) if (A[s][i] >= 0) kp[A[s][i]] = ka[i]; for (int i = 0; i < 5; i++) if (L[s][i] >= 0) kp[L[s][i]] = kl[i]; } for (int i = 0; i < 3; i++) if (S[i] >= 0) kp[S[i]] = 350;
+}
+void Crawler::set(VectorXd &q, int j, double deg) { if (j < 0) return; int J = b.ind[j]; double v = deg * D; if (b.m->jnt_limited[J]) v = min(max(v, b.m->jnt_range[2 * J] + .05), b.m->jnt_range[2 * J + 1] - .05); q[j] = v; }
+double Crawler::facing() const { const double *R = b.d->xmat + 9 * b.bTorso; Matrix3d T = Map<const Matrix<double, 3, 3, RowMajor>>(R) * b.torso0.transpose(); Vector3d up = T * Vector3d(0, 0, 1); return atan2(up[0], -up[1]); }
+bool Crawler::faceDown() const { Matrix3d T = Map<const Matrix<double, 3, 3, RowMajor>>(b.d->xmat + 9 * b.bTorso) * b.torso0.transpose(); return (T * Vector3d(0, -1, 0))[2] < -.5; }
+void Crawler::lie(VectorXd &q) { q = b.qr; q[b.jointIndex("root_rx")] = 88 * D; q[b.jointIndex("root_z")] += -.75; for (int s = 0; s < 2; s++) { set(q, A[s][0], 60); set(q, A[s][1], 140); set(q, A[s][3], 50); set(q, L[s][4], -35); } b.full(q, b.d->qpos); mj_forward(b.m, b.d); double l = 1e9; for (int g = 0; g < b.m->ngeom; g++) if (b.m->geom_contype[g]) { double r = b.low(g); if (b.m->geom_type[g] == mjGEOM_CAPSULE || b.m->geom_type[g] == mjGEOM_ELLIPSOID || b.m->geom_type[g] == mjGEOM_SPHERE) l = min(l, b.d->geom_xpos[3 * g + 2] - r); } q[b.jointIndex("root_z")] -= l - .002; b.full(q, b.d->qpos); mju_zero(b.d->qvel, b.nv); mj_forward(b.m, b.d); }
+void Crawler::start() { on = true; phase = 0; t = 0; from.resize(b.n); for (int k = 0; k < b.n; k++) from[k] = b.d->qpos[b.ind[k]]; b.y.resize(0); }
+void Crawler::tick() {
+	mj_forward(b.m, b.d); VectorXd q = b.qr; double u = min(1., t / .8); u = u * u * (3 - 2 * u); if (u >= 1) phase += b.dt / g.beat; t += b.dt;
+	auto wave = [&](double at) { return sin(2 * M_PI * (phase - at)); };
+	for (int s = 0; s < 2; s++) {
+		double p = phase + (s ? .5 : 0); p -= floor(p); static const double at[5] = {0, .2, .62, .82, 1}; int i = 0; while (i < 3 && p >= at[i + 1]) i++; double x = (p - at[i]) / (at[i + 1] - at[i]); x = x * x * (3 - 2 * x);
+		for (int c = 0; c < 4; c++) set(q, A[s][c], (1 - x) * g.arm[i][c] + x * g.arm[(i + 1) % 4][c]); set(q, A[s][4], g.palm); set(q, A[s][5], 0); set(q, A[s][6], 0);
+		double w = wave(g.legAt + (s ? .5 : 0)); set(q, L[s][0], g.hip + g.hipSwing * max(0., w)); set(q, L[s][1], -g.spread - .5 * g.hipSwing * max(0., w)); set(q, L[s][3], g.knee + g.kneeSwing * w); set(q, L[s][4], -30);
+	}
+	set(q, S[0], g.arch); set(q, S[1], g.sway * wave(g.swayAt) + turn); set(q, S[2], g.twist * wave(g.twistAt));
+	if (u < 1) q = (1 - u) * from + u * q;
+	follow(q); b.drive();
+}
+void Crawler::follow(const VectorXd &qt, double effort) {
+	MuscleBody &m = b; int n = m.n, nv = m.nv; VectorXd tmp(nv), qi(n), vi(n), need = VectorXd::Zero(n), w(n); for (int k = 0; k < n; k++) { qi[k] = m.d->qpos[m.ind[k]]; vi[k] = m.d->qvel[m.ind[k]]; } m.full(qi, tmp.data());
+	mju_copy(m.x->qpos, m.d->qpos, m.m->nq); mju_zero(m.x->qvel, nv); mju_zero(m.x->act, m.m->na); mj_forward(m.m, m.x); VectorXd f0 = Map<VectorXd>(m.x->actuator_force, m.nu); mju_fill(m.x->act, 1, m.m->na); mj_fwdActuation(m.m, m.x);
+	for (int j = 0; j < nv; j++) if (m.col[j] >= 0) need[m.col[j]] -= m.gv[j] * m.x->qfrc_passive[j];
+	for (int k = 0; k < n; k++) { bool arm = false, leg = false, back = false; for (int s = 0; s < 2; s++) { for (int i = 0; i < 7; i++) arm |= A[s][i] == k; for (int i = 0; i < 5; i++) leg |= L[s][i] == k; } for (int i = 0; i < 3; i++) back |= S[i] == k; double K = kp[k] * effort * (arm ? g.kArm : leg ? g.kLeg : back ? g.kBack : 1); double e = min(.6, max(-.6, qt[k] - qi[k])); need[k] += K * e - .06 * g.damp * K * vi[k]; if (m.isRoot[k]) need[k] = 0; w[k] = m.isRoot[k] ? 0 : 1 / sqrt(kp[k]) * .6; }
+	m.C.resize(m.nu); for (int i = 0; i < m.nu; i++) {
+		MuscleBody::Col &c = m.C[i]; c.k = 0; double f = m.x->actuator_force[i] - f0[i]; int ad = m.d->moment_rowadr[i];
+		for (int r = 0; r < m.d->moment_rownnz[i]; r++) { int j = m.d->moment_colind[ad + r], q = m.col[j]; double v = m.d->actuator_moment[ad + r] * m.gv[j]; if (q < 0 || !v || m.isRoot[q]) continue; int p = 0; while (p < c.k && c.idx[p] != q) p++; if (p == c.k) { if (c.k == 64) continue; c.idx[c.k] = q; c.v[c.k++] = 0; } c.v[p] += v; }
+		for (int p = 0; p < c.k; p++) { need[c.idx[p]] -= c.v[p] * f0[i]; if (m.seized[i] > 0) need[c.idx[p]] -= c.v[p] * f; c.v[p] *= m.seized[i] > 0 ? 0 : f * w[c.idx[p]]; }
+	}
+	VectorXd prev = Map<VectorXd>(m.d->act, m.nu), ub(m.nu), out; for (int i = 0; i < m.nu; i++) ub[i] = m.seized[i] > 0 ? 0 : m.health[i];
+	m.solve(need.cwiseProduct(w), prev, ub, m.nu, out); m.a = out; for (int i = 0; i < m.nu; i++) { if (m.seized[i] > 0) m.a[i] = 1; double tau = m.a[i] > m.d->act[i] ? .015 : .05; m.d->ctrl[i] = min(1., max(0., m.d->act[i] + (m.a[i] - m.d->act[i]) * max(tau / m.dt, 1.))); }
+}

@@ -47,7 +47,7 @@ struct MuscleBody {
 	void walkTo(double x, double y, double metresPerSecond = 0, double stopWithin = .4); void stop(); Eigen::Vector2d where() const; const char *phase() const;
 
 	// ---- arms and anything else that wants a say in the plan
-	struct Extra { virtual ~Extra() {} virtual void tasks(MuscleBody &b) = 0; }; Extra *extra = nullptr; Vec hold; double tremor = 0, guard = 1; Vec noise, wish; unsigned shaky = 7; friend struct Arms; // hold: per joint, how strongly it keeps to the target pose (1 = as usual)
+	struct Extra { virtual ~Extra() {} virtual void tasks(MuscleBody &b) = 0; }; Extra *extra = nullptr; Vec hold; double tremor = 0, guard = 1; Vec noise, wish; unsigned shaky = 7; friend struct Arms; friend struct Crawler; // hold: per joint, how strongly it keeps to the target pose (1 = as usual)
 
 	static void prepare(mjModel *m, double mu = .9);                    // collision set-up, once per model
 	bool init(const mjModel *model); ~MuscleBody();
@@ -57,6 +57,7 @@ struct MuscleBody {
 	int jointIndex(const std::string &name) const;                      // position among the independent joints, or -1
 	bool down() const { return d->subtree_com[2] < .55; }                 // on the floor (weight below 55 cm); use this rather than comerr once it can step
 	double footLoad(int k) const; Eigen::Vector2d footCentre(int k) const { return centre(k); }
+	void drive();                                                        // run the physics for one tick on the activations already chosen
 private:
 	using V2 = Eigen::Vector2d; V2 offC[2], boxLo[2], boxHi[2]; M3 flatR[2]; int bare = 0, caught = 0; double tilt = 0, flatZ = 0, comZ = 0, len = 0, swT = 0, copT = 0; V3 sr, sv, sa; V2 cop0{0, 0}, cop1{0, 0}; double aimYaw = 0;
 	V2 centre(int k) const; void corners(int k, std::vector<V2> &p, double margin) const; V2 capture(const V3 &com, const V3 &vc, double w) const;
