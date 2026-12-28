@@ -100,3 +100,7 @@ Start `coach.cmd` and leave it. It practises in slices of a few minutes and pick
 | MS-Human-700 | Alternative 700-muscle body | Apache 2.0 |
 | human-atlas (BodyParts3D) | Organs, vessels, real muscle shapes | MIT code, CC BY 4.0 meshes |
 | Z-Anatomy | Muscle shapes, fascia and attachment areas in `atlas/` | CC BY-SA 4.0: anything built from it must carry the same licence. Its authors ask commercial users to contact them |
+
+## Report card
+
+Every movement is graded by the same test, in the game's own code. See [grades/README.md](grades/README.md).

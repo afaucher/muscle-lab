@@ -95,14 +95,14 @@ func aim_point() -> Vector3:
 ## Where a hand takes hold of you: your collar or shoulder on that side.
 func hold_point(side: int) -> Vector3:
 	var from := demon.to_global(demon.body.position()); from.y = target.y; var dir := (target - from).normalized(); return target - dir * 0.13 + Vector3(-dir.z, 0, dir.x) * (0.14 if side == 0 else -0.14) - Vector3.UP * 0.2
-func stand_off() -> float: return 0.42 if no_arms() and demon.fighter.weapon == "bare" else 0.93 if demon.fighter.weapon == "club" else 0.58
+func stand_off() -> float: return 0.42 if no_arms() and demon.fighter.weapon == "bare" else 0.72 if demon.fighter.weapon == "club" else 0.5
 
 ## The best blow this body can still manage from here: what it is able to do, weighted by its nature. Kept for a moment so it doesn't flicker.
 func choose_attack(far: float) -> Dictionary:
 	var t: float = demon.body.status().time; if t < _until and _pick.size(): return _pick
 	var best := {}; var top := 0.0
 	for a in Fighter.attacks:
-		if (a == "grab") != (far < 0.5) or a == "brace" or far > demon.fighter.reach(a) + 0.1: continue
+		if (a == "grab") != (far < 0.5) or a == "brace" or far > demon.fighter.reach(a) + (-0.18 if a == "club" else 0.02): continue
 		if demon.fighter.weapon == "club" and a != "club": continue
 		for side in 2:
 			if not demon.fighter.able(a, side): continue

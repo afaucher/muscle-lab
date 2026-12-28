@@ -154,6 +154,7 @@ void MuscleBody::tick(const VectorXd &qt, double drop) {
 			if (run) for (int z = 0; z < 2; z++) if (k == knee[z]) {               // the leg coming through folds, or its foot drags; it opens again to land on a soft knee
 				const RunGait &g = stride; double s = clamp(since[z] / (g.stance + 2 * g.flight), 0., 1.), u = s < .4 ? s / .4 : (1 - s) / .6; u = u * u * (3 - 2 * u); if (!plant[z]) { f = g.foldHold * (.3 + .7 * min(1., 4 * min(s + .05, 1.))); q_ = g.landKnee + (g.fold - g.landKnee) * u; } else { q_ = max(q_, g.landKnee); f = max(f, .1 * g.foldHold); } }
 			if (run && !legJ[k] && !isRoot[k] && k > 8) f *= stride.armHold;
+			if (mode == STAND && vigour.size() == n && !legJ[k] && !isRoot[k]) f *= vigour[k];              // a dead arm hangs: asking it to be anywhere only throws the rest of the body about
 			H(k, k) += f + 9e-4; rhs[k] += f * (60 * (q_ - qi[k]) - 13 * vi[k]); }
 		}
 		if (extra) extra->tasks(*this);
@@ -180,6 +181,7 @@ void MuscleBody::tick(const VectorXd &qt, double drop) {
 			}
 			for (int p = 0; p < c.k; p++) { need[c.idx[p]] -= c.v[p] * f0[i]; if (seized[i] > 0) need[c.idx[p]] -= c.v[p] * g; c.v[p] *= seized[i] > 0 ? 0 : g; }
 		}
+		{ VectorXd has = VectorXd::Zero(n), had = VectorXd::Constant(n, 1e-6); for (int i = 0; i < nu; i++) { double h_ = seized[i] > 0 ? 0 : health[i]; for (int p = 0; p < C[i].k; p++) { double t_ = fabs(C[i].v[p]); had[C[i].idx[p]] += t_; has[C[i].idx[p]] += t_ * h_; } } if (vigour.size() != n) vigour = VectorXd::Ones(n); for (int k = 0; k < n; k++) vigour[k] += .1 * (min(1., has[k] / had[k] / .2) - vigour[k]); }
 		if (!one) for (int k = 0; k < n; k++) if (!isRoot[k]) need[k] += .05 * Dr[k] * 60 * (qt[k] - qi[k]);
 		for (Col &f : Fl) C.push_back(f);
 		if (mode != STAND || track.on) for (int k = 0; k < n; k++) if (m->jnt_limited[ind[k]] && !isRoot[k]) { double lo_ = m->jnt_range[2 * ind[k]], hi_ = m->jnt_range[2 * ind[k] + 1]; int s = qi[k] < lo_ + .035 ? 1 : qi[k] > hi_ - .035 ? -1 : 0; if (s) { Col c; c.k = 1; c.idx[0] = k; c.v[0] = s * 10; C.push_back(c); } } // a joint against its stop is held by bone and ligament for free: how a locked knee carries weight
@@ -187,7 +189,7 @@ void MuscleBody::tick(const VectorXd &qt, double drop) {
 			Track &t = track; if (t.lack.size() != n) t.lack = VectorXd::Zero(n); if (t.was.size() == n && jointAcc.size() == n) { VectorXd got(n); for (int k = 0; k < n; k++) got[k] = (vi[k] - t.was[k]) / dt - jointAcc[k]; for (int k = 0; k < n; k++) got[k] = clamp(got[k], -60., 60.); t.lack += min(1., dt * t.learn) * (Mr * got) - .3 * dt * t.lack; for (int k = 0; k < n; k++) { double top = isRoot[k] ? (k < 3 ? 80 : 40) : Mr(k, k) * 20 + 1; t.lack[k] = clamp(t.lack[k], -top, top); } }
 			t.was = vi; need -= t.lack; }
 		if (one) { solveWhole(need, x->qfrc_bias); for (int i = 0; i < nu; i++) if (seized[i] > 0) a[i] = 1; } else {
-		VectorXd w(n); for (int k = 0; k < n; k++) w[k] = isRoot[k] ? .6 * guard : 1 / sqrt(Mr(k, k) * 20 + .4 * Dr[k] + 1e-3);
+		VectorXd w(n); for (int k = 0; k < n; k++) w[k] = isRoot[k] ? .6 * guard : (vigour.size() == n && legJ.size() == (size_t)n && !legJ[k] ? .05 + .95 * vigour[k] : 1.) / sqrt(Mr(k, k) * 20 + .4 * Dr[k] + 1e-3);
 		for (Col &c : C) for (int p = 0; p < c.k; p++) c.v[p] *= w[c.idx[p]];
 		int N = C.size(); VectorXd prev = VectorXd::Zero(N), ub = VectorXd::Constant(N, 30.), out; for (int i = 0; i < nu; i++) { prev[i] = d->act[i]; ub[i] = seized[i] > 0 ? 0 : health[i] * (1 - stun[i]); }
 		solve(need.cwiseProduct(w), prev, ub, nu, out); resid = need; asked = need; jointAcc = qdd; for (int i = 0; i < N; i++) for (int p = 0; p < C[i].k; p++) resid[C[i].idx[p]] -= C[i].v[p] * out[i] / w[C[i].idx[p]]; floorN = 100 * out.segment(nu, Fl.size()).sum(); a = out.head(nu); for (int i = 0; i < nu; i++) if (seized[i] > 0) a[i] = 1; }
@@ -260,7 +262,7 @@ void MuscleBody::trackTasks(const V3 &com, const V3 &vc, const MatrixXd &Jcom) {
 		// the floor only pushes on what stays put on it: a point it counts on must not be planned to lift or slide
 		V3 at(p[0], p[1], p[2]); auto f = t.anchor.find(id); if (f == t.anchor.end() || (f->second - at).head<2>().norm() > .06) f = t.anchor.insert_or_assign(id, at).first; mj_jac(m, d, Jp.data(), nullptr, p, b); MatrixXd K = reduce(Jp, 3); V3 pull = 60 * (f->second - at); pull[2] = 0; addTask(K, pull - 25 * mul(Jp), t.stick); }
 	for (auto i = t.anchor.begin(); i != t.anchor.end();) i = seen.count(i->first) ? next(i) : t.anchor.erase(i);                                              // it stays where it leans
-	if (t.foot >= 0) { int b = bCal[t.foot]; mj_jacBody(m, d, Jp.data(), Jr.data(), b); V3 e = 160 * (t.footAt - V3(Map<V3>(d->xpos + 3 * b))) + 22 * (t.footVel - mul(Jp)); double l = e.norm(); if (l > 60) e *= 60 / l; addTask(reduce(Jp, 3), e, t.footPull); }      // the foot that comes through is put down where it is needed
+	if (t.foot >= 0) { int b = t.foot < 2 ? bCal[t.foot] : bHandB[t.foot - 2]; mj_jacBody(m, d, Jp.data(), Jr.data(), b); V3 e = 160 * (t.footAt - V3(Map<V3>(d->xpos + 3 * b))) + 22 * (t.footVel - mul(Jp)); double l = e.norm(); if (l > 60) e *= 60 / l; addTask(reduce(Jp, 3), e, t.footPull); }      // the foot that comes through is put down where it is needed
 	addTask(Jcom.bottomRows(1), Eigen::Matrix<double, 1, 1>(clamp(40 * (t.height - com[2]) - 11 * vc[2], -5., 7.)), t.up);
 	if (P.size() >= 3) { double w2 = 9.81 / max(.25, com[2]), w = sqrt(w2); V2 xi = com.head<2>() + vc.head<2>() / w, c = V2::Zero(); for (auto &p : P) c += p / P.size(); support = V3(t.target[0], t.target[1], 0); auto h = hull(P); vector<V2> in; for (auto &p : h) { V2 r = p - c; double l = r.norm(); in.push_back(c + r * max(.1, 1 - t.edge / max(l, .02))); }
 		copWant = clipHull(in, xi + kcp * (xi - V2(support[0], support[1]))); addTask(Jcom.topRows(2), w2 * (com.head<2>() - copWant), t.across); }
