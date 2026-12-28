@@ -3,10 +3,10 @@ extends ActionLeaf
 ## One thing to do. Each reports what really happened: a blow that misses or a walk that ends in a fall has FAILED, and the tree chooses again.
 
 @export_enum("stay down", "brace", "get up", "crawl", "grab at ankle", "lie and glare", "switch hands", "let go of weapon", "attack", "aim and fire", "walk up", "scream", "drop to the floor", "shoot from there", "pick it up", "get behind cover") var what := "walk up"
-var began := 0.0; var landed := 0; var last_far := 99.0; var last_gain := 0.0; var lashed := false; var turning := false; var lately := -1; var with_hand := 0; var dragged := false; var grabbing_at := 0.0; var reach_with := 0
+var began := 0.0; var landed := 0; var last_far := 99.0; var last_gain := 0.0; var lashed := false; var turning := false; var lately := -1; var with_hand := 0; var dragged := false; var grabbing_at := 0.0; var reach_with := 0; var on_at := 0.0; var squared := 0
 
 func before_run(actor: Node, board: Blackboard) -> void:
-	var d: DemonView = actor; began = d.body.status().time; landed = 0; lashed = false; turning = false; grabbing_at = 0.0; last_far = board.get_value("far", 99.0); last_gain = began; d.mind.now = what
+	var d: DemonView = actor; began = d.body.status().time; on_at = began; squared = 0; landed = 0; lashed = false; turning = false; grabbing_at = 0.0; last_far = board.get_value("far", 99.0); last_gain = began; d.mind.now = what
 	if what == "attack" and not d.fighter.struck.is_connected(_hit): d.fighter.struck.connect(_hit)
 func after_run(actor: Node, _b: Blackboard) -> void:
 	if what == "walk up" and not actor.body.is_limp(): actor.fighter.halt()
@@ -109,14 +109,17 @@ func tick(actor: Node, board: Blackboard) -> int:
 				began = t
 				if d.body.walking().going: return RUNNING
 				turning = false
-			if absf(d.body.off_heading(d.to_local(m.target))) > 0.6 and d.body.walking().phase == "stand":
-				f.lower(); d.body.turn_to(d.to_local(m.target)); turning = true; began = t; return RUNNING
+			var long_: bool = Fighter.GUNS[f.kind].fore > 0.0; var sg := -1.0 if d.body.arm_state().weapon_side == 1 else 1.0; var you := d.to_local(m.target); var side_on: float = d.body.off_heading(you) * sg
+			if (side_on > 0.6 or side_on < (0.12 if long_ else -0.6)) and d.body.walking().phase == "stand" and squared < 3:      # a long gun is held part side-on, as anyone does: its own arm is in the way otherwise
+				if long_: var o: Vector3 = d.body.position(); you = o + (you - o).rotated(Vector3.UP, -0.32 * sg)
+				f.lower(); d.body.turn_to(you); turning = true; squared += 1; began = t; return RUNNING
 			var can: Dictionary = board.get_value("can"); var off := f.aim(m.target, can.reach_r > 0.3 and can.reach_l > 0.3); var held := t - began
-			var gun: Dictionary = Fighter.GUNS[f.kind]; var ok: bool = off < minf(m.nature.care, gun.care); m.threat = clampf(held / (gun.first if ok else 3.0), 0.05, 1.0)
+			var gun: Dictionary = Fighter.GUNS[f.kind]; if off > minf(m.nature.care, gun.care): on_at = t
+			var ok: bool = t - on_at > (0.1 if gun.fore > 0.0 else 0.2); m.threat = clampf(held / (gun.first if ok else 3.0), 0.05, 1.0)
 			if not m.sees: return FAILURE                           # something is in the way: go and find a clear line
 			if held > gun.first and ok: f.shoot(); began = t - gun.again; return RUNNING
 			if held > 3.0 and off > 10.0: f.lower(); return FAILURE          # it won't come: put it down and start again
-			if held > 3.0: f.shoot(); began = t - gun.again              # tired of waiting for a steady aim
+			if held > (4.5 if off < 12.0 else 3.0): f.shoot(); began = t - gun.again              # tired of waiting for a steady aim
 			return RUNNING
 		"walk up":
 			if d.body.is_limp(): return FAILURE

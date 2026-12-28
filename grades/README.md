@@ -32,3 +32,10 @@ Standard procedure: **look at the failures before giving it more practice.**
 2. If most of them happen at one moment, that moment is the job, and it is usually not the thing being practised. Two examples: running never failed while running, it failed at the stop, because the controller braked to a dead halt from a run; the limp on one quadriceps never fails when he starts out hurt, only when the shot lands in mid-stride.
 3. Build a short course that is nothing but that moment and try fixes there (minutes, not hours). Then put the fix in the controller and let practice polish it.
 4. Two slices without a gain is stuck.
+
+## The plan, checked line by line
+
+`audit.txt` is the printout of two checks. Both put the demon in each situation and print what it did; a line that fails starts with `NO`.
+
+- `godot --headless --path godot res://audit.tscn -- test audit`: the shooting range, three demons side by side, and the abilities worked out from the muscles left.
+- `godot --headless --path godot res://audit_tree.tscn -- tree`: every branch of the behaviour tree, from dead to screaming.

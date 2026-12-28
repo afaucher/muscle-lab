@@ -72,7 +72,7 @@ struct MuscleBody {
 	void walkTo(double x, double y, double metresPerSecond = 0, double stopWithin = .4); void turnTo(double x, double y); bool onSpot = false; void stop(); Eigen::Vector2d where() const; const char *phase() const;
 
 	// ---- arms and anything else that wants a say in the plan
-	struct Extra { virtual ~Extra() {} virtual void tasks(MuscleBody &b) = 0; }; Extra *extra = nullptr; Vec hold; double tremor = 0, guard = 1; Vec noise, wish; unsigned shaky = 7; friend struct Arms; friend struct Crawler; // hold: per joint, how strongly it keeps to the target pose (1 = as usual)
+	struct Extra { virtual ~Extra() {} virtual void tasks(MuscleBody &b) = 0; }; Extra *extra = nullptr; Vec hold; double tremor = 0, guard = 1, limpArm = .013; Vec noise, wish; unsigned shaky = 7; friend struct Arms; friend struct Crawler; // hold: per joint, how strongly it keeps to the target pose (1 = as usual)
 
 	static void prepare(mjModel *m, double mu = .9);                    // collision set-up, once per model
 	bool init(const mjModel *model); ~MuscleBody();

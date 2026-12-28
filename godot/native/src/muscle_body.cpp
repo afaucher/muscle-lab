@@ -154,11 +154,14 @@ void MuscleBody::tick(const VectorXd &qt, double drop) {
 			if (run) for (int z = 0; z < 2; z++) if (k == knee[z]) {               // the leg coming through folds, or its foot drags; it opens again to land on a soft knee
 				const RunGait &g = stride; double s = clamp(since[z] / (g.stance + 2 * g.flight), 0., 1.), u = s < .4 ? s / .4 : (1 - s) / .6; u = u * u * (3 - 2 * u); if (!plant[z]) { f = g.foldHold * (.3 + .7 * min(1., 4 * min(s + .05, 1.))); q_ = g.landKnee + (g.fold - g.landKnee) * u; } else { q_ = max(q_, g.landKnee); f = max(f, .1 * g.foldHold); } }
 			if (run && !legJ[k] && !isRoot[k] && k > 8) f *= stride.armHold;
-			if (mode == STAND && vigour.size() == n && !legJ[k] && !isRoot[k]) f *= vigour[k];              // a dead arm hangs: asking it to be anywhere only throws the rest of the body about
+			if (!run && vigour.size() == n && !legJ[k] && !isRoot[k]) f *= vigour[k];              // a dead arm hangs: asking it to be anywhere only throws the rest of the body about
 			H(k, k) += f + 9e-4; rhs[k] += f * (60 * (q_ - qi[k]) - 13 * vi[k]); }
 		}
 		if (extra) extra->tasks(*this);
 		vector<double> M(nv * nv); mj_fullM(m, d, M.data()); Mr.setZero(); for (int i = 0; i < nv; i++) if (col[i] >= 0 && gv[i]) for (int j = 0; j < nv; j++) if (col[j] >= 0) Mr(col[i], col[j]) += gv[i] * M[i * nv + j] * gv[j];
+		if (limpArm > 0 && !track.on && vigour.size() == n && legJ.size() == (size_t)n) {              // a joint with nothing left to move it swings as its weight and the rest of the body make it: plan with that, or the body is thrown about by an arm that isn't where the plan has it
+			VectorXd bias = VectorXd::Zero(n); bool any = false; for (int k = 0; k < n; k++) any |= !legJ[k] && !isRoot[k] && vigour[k] < .95; if (any) { for (int j = 0; j < nv; j++) if (col[j] >= 0) bias[col[j]] += gv[j] * (d->qfrc_bias[j] - d->qfrc_passive[j]); for (int k = 0; k < n; k++) if (!legJ[k] && !isRoot[k] && vigour[k] < .95) { double M = Mr(k, k); addTask(Mr.row(k) / M, Eigen::Matrix<double, 1, 1>(clamp(-bias[k] / M, -200., 200.)), limpArm * (1 - vigour[k])); } }
+		}
 		mju_copy(x->qpos, d->qpos, m->nq); mju_zero(x->qvel, nv); for (int j = 0; j < nv; j++) if (col[j] >= 0) { if (run) x->qvel[j] = stride.quick * d->qvel[j]; else if (wish[col[j]]) x->qvel[j] = gv[j] * wish[col[j]]; }   // muscles pull less when shortening: judge an arm at the speed it should be moving
 		 mju_zero(x->act, m->na); mj_forward(m, x); VectorXd f0 = Map<VectorXd>(x->actuator_force, nu); mju_fill(x->act, 1, m->na); mj_fwdActuation(m, x);
 		vector<Col> Fl;

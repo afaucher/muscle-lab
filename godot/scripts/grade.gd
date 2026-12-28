@@ -126,7 +126,7 @@ func _live(q: Dictionary, t: Array, c: float) -> void:
 	var d: DemonView = q.d; var far: float = t[9]; if c < 0.1: q.held = -1.0; q.back = 0.0; q.you._begun = false
 	if q.kind == "haul" and d.fighter.holding and q.held < 0.0: q.held = c; q.from = c
 	if q.kind == "haul" and q.held > 0.0 and c > q.held + 0.5: q.back += 0.02 * 0.55
-	var feet: Vector3 = q.at + Vector3(sin(q.turn), 0, cos(q.turn)) * (far + q.back); d.mind.yours = q.you; q.you.stand(feet + Vector3(0, 1.55, 0), q.turn, 0.02); d.mind.feet = feet; d.mind.target = feet + Vector3(0, 1.17 if d.fighter.weapon == "gun" else 1.39, 0); d.mind.others = [d]; d.mind.covers = []; d.mind.sees = true
+	var feet: Vector3 = q.at + Vector3(sin(q.turn), 0, cos(q.turn)) * (far + q.back); d.mind.yours = q.you; q.you.stand(feet + Vector3(0, 1.55, 0), q.turn, 0.02); d.mind.feet = feet; d.mind.target = feet + Vector3(0, 1.17 if d.fighter.weapon == "gun" else 1.39, 0); d.mind.others = [d]; d.mind.covers = q.get("covers", []); d.mind.sees = true
 	if d.fighter.lost_kind != "" and is_instance_valid(d.fighter.lost) and d.fighter.lost.global_position.y > 0.05: var l_: RigidBody3D = d.fighter.lost; l_.freeze = true; var yaw_ := l_.global_rotation.y; l_.global_transform = Transform3D(Basis(Vector3.UP, yaw_) * Basis(Vector3.RIGHT, 0.0), Vector3(l_.global_position.x, 0.03, l_.global_position.z))
 	if c > 0.3 and not q.hurt: q.hurt = true; if not t[6].ends_with("+"): _cripple(d, t[6], "right"); _cripple(d, t[7], "left")
 	if c > 1.5 and t[6].ends_with("+") and q.hurt and not q.pushed: q.pushed = true; _cripple(d, t[6], "right"); q.from = c

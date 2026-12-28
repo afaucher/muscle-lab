@@ -1,0 +1,56 @@
+-- The range
+yes One demon stands on its own muscles, crouching                 effort 6%
+yes It sways and swipes its arms                                   right hand ranges over 0.26 m
+yes The first shot tears the outer muscle, later ones go on through the hole Right vastus medialis > Right adductor longus > Right vastus medialis > Right adductor brevis > Right adductor magnus > Right long head of biceps femoris
+yes Seize: a muscle cramps                                         Right rectus femoris
+yes Shove: pushes without hurting                                  chest moved 42 mm
+yes Slow motion                                                    0.12 of full speed
+yes Freeze                                                         
+yes Peel a layer                                                   
+yes Glow with effort                                               
+yes Repeat the same shot at the same moment, for a fair comparison head ends up 0.03 mm apart
+yes Readout: which muscles are gone, and whether it still stands   "Standing", "Right vastus medialis  gone"
+-- Three side by side
+yes Three stand at once, five seconds                              3.1 s of work on 2 cores; 3.6 ms per 10 ms step each
+yes A counter for how many a PC can run                            
+-- Abilities, from the muscles that are left
+yes Unhurt leg holds nearly twice its weight or more               3.28 body weights
+yes Quads gone: that leg holds far less                            0.61, other leg 3.29
+yes Hip flexors gone: can't swing the leg                          0.06, other leg 1.00
+yes Hamstrings seized: the step suffers too                        0.00
+yes Side of the shoulder gone: can't raise the arm                 0.00, other arm 1.00
+yes Forearm gone: it drops the weapon                              grip 0.14
+yes Back cut: it can no longer hold itself upright                 0.08
+20 of 20
+-- Dead or limp, falling
+yes Dead: stays down                                           walk up > stay down
+yes Knocked over: throws out an arm                            walk up > brace
+yes Legs shot out from under it: throws out an arm             aim and fire > brace
+-- On the ground
+yes Legs good: gets up                                         walk up > get up
+yes Legs gone: crawls at you                                   drop to the floor > crawl
+yes Legs gone, still has its gun: shoots from there            aim and fire > brace > crawl > shoot from there
+yes At your feet: grabs your ankle                             drop to the floor > crawl > grab at ankle
+-- Weapon arm useless
+yes Gun arm gone: switches hands                               switch hands
+yes Gun knocked away: picks it up                              aim and fire > drop to the floor > crawl > pick it up
+yes Both arms gone: drops the weapon, goes at you bare         let go of weapon > walk up > attack
+-- Can attack here
+yes Bare hands: attacks                                        walk up > attack
+yes Iron bar: swings                                           walk up > attack
+yes Gun: aims and fires                                        aim and fire
+-- Can move
+yes Whole: walks                                               walk up
+yes One shin gone: limps                                       limp chosen: shin
+yes Badly hurt and cautious: goes for cover                    walk up > get behind cover
+yes Just as hurt and reckless: keeps coming                    walk up > attack > walk up > attack
+yes Can't walk: ends up crawling                               drop to the floor > crawl > grab at ankle
+-- Nothing left
+yes Arms and legs all useless: screams, then lies and glares   scream > brace > lie and glare
+yes Too much flesh gone: bleeds out and stays down             stay down
+yes A scream alerts the others                                 heard at 0.0
+-- How it decides
+yes Small changes don't change its mind, big ones do           0.08 ignored, 0.30 believed
+yes A walk that ends in a fall reports failure                 
+yes So does a blow                                             
+24 of 24
