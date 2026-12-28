@@ -43,7 +43,7 @@ func via(goal: Vector3) -> Vector3:
 	if _corners.size(): return _corners[0]
 	# nobody walks straight down a gun barrel: it comes at you in a weaving line, from the side it likes
 	var gap := goal - at; gap.y = 0.0; var far := gap.length(); if t > _tack_at: _tack_at = t + randf_range(1.1, 2.4); _tack = -signf(_tack) * randf_range(0.5, 1.0) if _tack != 0.0 else randf_range(-1.0, 1.0)
-	var wide := weave * _tack * clampf((far - 2.0) * 0.4, 0.0, 0.8)
+	var wide := (0.0 if demon.manner.hurry else weave) * _tack * clampf((far - 2.0) * 0.4, 0.0, 0.8)
 	if absf(wide) < 0.05: return goal
 	var on := at + gap * minf(1.0, 1.8 / far) + Vector3(-gap.z, 0, gap.x) / far * wide; return on if absf(on.x) < 4.6 and Crowd.open(at, on) else goal
 
@@ -58,7 +58,7 @@ func _dodge(t: float) -> void:
 	bob = sin(t * 4.3 * _sway + _sway * 40.0) * 0.6 + sin(t * 2.6 * _sway) * 0.4
 
 ## Nothing between it and you, and already facing you: it can come at a run.
-func clear_run() -> bool: return _corners.is_empty() and _path_to != Vector3.INF and demon.fighter.distance(target) > (1.4 if demon.manner.hurry else 2.0) and absf(demon.body.off_heading(demon.to_local(target))) < (0.95 if demon.manner.hurry else float(OS.get_environment("NEAR")) if OS.has_environment("NEAR") else 0.5)
+func clear_run() -> bool: return _corners.is_empty() and _path_to != Vector3.INF and demon.fighter.distance(target) > (1.4 if demon.manner.hurry else 2.0) and absf(demon.body.off_heading(demon.to_local(target))) < (0.95 if demon.manner.hurry else 0.5)
 
 ## What it knows about you: {eye, look, busy (reloading or empty), held (who has hold of you), moving}. Set by the game.
 static var you := {}; var yours: PlayerBody = null      # tests give each demon a person of its own
@@ -104,7 +104,7 @@ func aim_point() -> Vector3:
 ## Where a hand takes hold of you: your collar or shoulder on that side.
 func hold_point(side: int) -> Vector3:
 	var from := demon.to_global(demon.body.position()); from.y = target.y; var dir := (target - from).normalized(); return target - dir * 0.13 + Vector3(-dir.z, 0, dir.x) * (0.14 if side == 0 else -0.14) - Vector3.UP * 0.2
-func stand_off() -> float: return 0.42 if no_arms() and demon.fighter.weapon == "bare" else 0.72 if demon.fighter.weapon == "club" else (float(OS.get_environment("NEAR")) if OS.has_environment("NEAR") else 0.5)
+func stand_off() -> float: return 0.42 if no_arms() and demon.fighter.weapon == "bare" else 0.72 if demon.fighter.weapon == "club" else 0.5
 
 ## The best blow this body can still manage from here: what it is able to do, weighted by its nature. Kept for a moment so it doesn't flicker.
 func choose_attack(far: float) -> Dictionary:
@@ -116,7 +116,7 @@ func choose_attack(far: float) -> Dictionary:
 		if OS.has_environment("ATT") and a != OS.get_environment("ATT"): continue
 		for side in 2:
 			if not demon.fighter.able(a, side): continue
-			var z := "_r" if side == 0 else "_l"; var s: float = nature.likes.get(a, 1.0) * (0.3 + 0.7 * minf(can["swing" + z], can["reach" + z])) * randf_range(0.5, 1.0) * (0.35 if a == last_blow else 1.0); if s > top: top = s; best = {name = a, side = side}
+			var z := "_r" if side == 0 else "_l"; var s: float = nature.likes.get(a, 1.0) * (1.0 if a in ["club", "grab"] or Fighter.attacks[a].has("learned") else 0.3) * (0.3 + 0.7 * minf(can["swing" + z], can["reach" + z])) * randf_range(0.5, 1.0) * (0.35 if a == last_blow else 1.0); if s > top: top = s; best = {name = a, side = side}
 	if far < 0.66 and demon.fighter.weapon == "bare" and demon.face.alive and (best.is_empty() or demon.fighter.holding and randf() < 0.35): best = {name = "bite", side = 0}     # teeth: when the arms are gone, or once it has hold of you
 	_pick = best; _until = t + 0.6; if best.size(): last_blow = best.name
 	return best

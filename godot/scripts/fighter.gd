@@ -35,7 +35,7 @@ static func _learned() -> void:
 			var f: String = at + q[1] + ".txt"; var good := 0.0; if not FileAccess.file_exists(f): continue
 			for l in FileAccess.get_file_as_string(f).split("\n"):
 				if l.begins_with("arrived "): var w := l.split(" "); good = float(w[1]) / maxf(1.0, float(w[3]))
-				if l.begins_with("json ") and good > 0.75: var m = JSON.parse_string(l.substr(5)); if m: attacks[q[0]].merge({keys = m.keys, strong = m.strong, fast = m.fast, strike = 2}, true); print("learned blow: ", q[0], " ", good)
+				if l.begins_with("json ") and good > 0.75: var m = JSON.parse_string(l.substr(5)); if m: attacks[q[0]].merge({keys = m.keys, strong = m.strong, fast = m.fast, strike = 2, learned = true}, true); print("learned blow: ", q[0], " ", good)
 			if good > 0.75: break
 func can_do() -> Dictionary: return demon.mind.can if demon.mind and demon.mind.can.size() else demon.can()
 

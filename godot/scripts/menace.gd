@@ -67,7 +67,7 @@ class Gait extends RefCounted:
 			var z3 := "r" if d.fighter.grip_side == 0 else "l"; var shut := 78.0 if d.fighter.holding else 4.0
 			for f in ["2", "3", "4", "5"]: q["mcp%s_flexion_%s" % [f, z3]] = shut * 0.8; q["pm%s_flexion%s" % [f, "" if (f == "4" and z3 == "r") else "_" + z3]] = shut
 		q["axial_rotation"] += share * float(s.twist) * beat * 0.8; q["lat_bending"] += share * (float(s.get("side", 0.0)) * m + 2.0 * sin(tw * 0.7))
-		var m2: Mind = d.mind; var lively := share * (1.0 - near) * (0.35 if weapon == "gun" else 1.0)      # the head never stays where you aimed
+		var m2: Mind = d.mind; var lively := share * (1.0 - near) * (0.0 if hurry else 0.35 if weapon == "gun" else 1.0)      # the head never stays where you aimed
 		q["lat_bending"] += lively * 11.0 * m2.bob + share * 20.0 * m2.duck; q["axial_rotation"] += lively * 5.0 * m2.bob; q["flex_extension"] -= share * 16.0 * absf(m2.duck)
 		var bite := d.fighter.lunge(); if bite > 0.0: q["flex_extension"] = lerpf(q["flex_extension"], -34.0, bite)
 		return changed
