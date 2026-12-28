@@ -91,6 +91,8 @@ function Worth($k, $plan) {   # what a slice on this is worth: importance x how 
 function Show($plan, $doing) {
     $t = @("Muscle lab coach, $(Get-Date -Format 'yyyy-MM-dd HH:mm')   $doing", "", ("{0,-22}{1,10}{2,9}{3,9}{4,17}   {5}" -f "skill", "succeeds", "slices", "worth", "failed in play", "what it is"))
     foreach ($k in $skills.Keys) { $t += ("{0,-22}{1,9:0}%{2,9}{3,9:0.000}{4,17:0}   {5}" -f $k, (100 * (Rate $k)), $memory[$k].slices, (Worth $k $plan), $seen[$k], $skills[$k].what) }
+    $t += ""; $t += "How they fail, lately (read this before giving a stuck one more time):"
+    foreach ($k in $skills.Keys) { $f = Join-Path $here $skills[$k].file; if (Test-Path -LiteralPath $f) { $h = Select-String -LiteralPath $f -Pattern "^falls (.+)" | Select-Object -Last 1; if ($h) { $t += ("{0,-22}{1}" -f $k, $h.Matches[0].Groups[1].Value) } } }
     try { Set-Content -LiteralPath $statusFile -Value $t } catch { }
 }
 if (Test-Path -LiteralPath $lockFile) { $old = 0; [void][int]::TryParse((Get-Content -LiteralPath $lockFile -TotalCount 1), [ref]$old); if ($old -and $old -ne $PID -and (Get-Process -Id $old -ErrorAction SilentlyContinue)) { Write-Host "The coach is already running."; return } }
