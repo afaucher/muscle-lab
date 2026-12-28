@@ -43,6 +43,9 @@ void Arms::strike(const Move &m, int s, const V3 &at, double pc) {
 	mv = m; act = STRIKE; side = s; target = at; pace = pc; t = 0; topSpeed = hitSpeed = behind = 0; nearest = 9; hit = false; touch = -1; haveTip = false; b.guard = 2; for (int o = 0; o < 2; o++) { from[o].resize(7); for (int i = 0; i < 7; i++) from[o][i] = armJ[o][i] >= 0 ? b.d->qpos[b.ind[armJ[o][i]]] : 0; }
 	if (mv.seek && mv.strike >= 0 && mv.strike < (int)mv.keys.size()) { Move::Key &h = mv.keys[mv.strike]; double sg = s ? -1 : 1; VectorXd q(7), q1; for (int i = 0; i < 7; i++) q[i] = h.arm[i] * D; q1 = q; V3 sh = Map<const V3>(b.d->xpos + 3 * bShoulder[s]), past = at + (at - sh).normalized() * mv.far + V3(0, 0, mv.up); short_ = max(0., (at - sh).norm() - (weapon == CLUB && s == armed ? 1.05 : .72)); reach(s, q1, past, 0, nullptr, 30, sg * h.twist, h.lean); for (int i = 0; i < 7; i++) h.arm[i] += min(50., max(-50., (q1[i] - q[i]) / D)); }
 }
+VectorXd Arms::handTo(int s, const V3 &at) {
+	VectorXd q(7); for (int i = 0; i < 7; i++) q[i] = armJ[s][i] >= 0 ? b.d->qpos[b.ind[armJ[s][i]]] : 0; Act was = act; act = STRIKE; reach(s, q, at, 1, nullptr, 6, 0, 0); act = was; return q;
+}
 VectorXd Arms::point(const V3 &at) {
 	target = at; int s = armed; V3 sh = Map<const V3>(b.d->xpos + 3 * bShoulder[s]), dir = (at - sh).normalized(); if (goalQ[s].size() != 7 || t < 0) { goalQ[s].resize(7); goalQ[s] << 80, 110, 15, 30, 10, 0, 0; goalQ[s] *= D; nudge.setZero(); t = 0; }
 	for (int i = 0; i < 7; i++) goalQ[s][i] += .06 * (b.d->qpos[b.ind[armJ[s][i]]] - goalQ[s][i]);          // the floor and tired muscles stop it reaching some poses: work from where the arm really is

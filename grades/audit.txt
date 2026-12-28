@@ -8,10 +8,10 @@ yes Slow motion                                                    0.12 of full 
 yes Freeze                                                         
 yes Peel a layer                                                   
 yes Glow with effort                                               
-yes Repeat the same shot at the same moment, for a fair comparison head ends up 0.03 mm apart
+yes Repeat the same shot at the same moment, for a fair comparison head ends up 0.01 mm apart
 yes Readout: which muscles are gone, and whether it still stands   "Standing", "Right vastus medialis  gone"
 -- Three side by side
-yes Three stand at once, five seconds                              3.1 s of work on 2 cores; 3.6 ms per 10 ms step each
+yes Three stand at once, five seconds                              5.0 s of work on 2 cores; 3.8 ms per 10 ms step each
 yes A counter for how many a PC can run                            
 -- Abilities, from the muscles that are left
 yes Unhurt leg holds nearly twice its weight or more               3.28 body weights
@@ -43,7 +43,7 @@ yes Gun: aims and fires                                        aim and fire
 yes Whole: walks                                               walk up
 yes One shin gone: limps                                       limp chosen: shin
 yes Badly hurt and cautious: goes for cover                    walk up > get behind cover
-yes Just as hurt and reckless: keeps coming                    walk up > attack > walk up > attack
+yes Just as hurt and reckless: keeps coming                    walk up > attack > walk up > attack > walk up > attack
 yes Can't walk: ends up crawling                               drop to the floor > crawl > grab at ankle
 -- Nothing left
 yes Arms and legs all useless: screams, then lies and glares   scream > brace > lie and glare

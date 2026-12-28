@@ -20,7 +20,8 @@ double Crawler::leanNow() const { Matrix3d T = Eigen::AngleAxisd(-b.heading, Vec
 void Crawler::sit() { b.hands = false; b.plant[0] = b.plant[1] = true; b.tall = 0; b.active = false; what = CRAWL; if (chestDown() < .35) { what = ROLL; pickSide(); } t = 0; phase = 0; for (int k = 0; k < b.n; k++) from[k] = b.d->qpos[b.ind[k]]; }   // that didn't work: back to the floor
 bool Crawler::fourDown() const { for (const char *n : {"toes_r", "toes_l", "thirdmc_r", "thirdmc_l"}) if (b.d->xpos[3 * mj_name2id(b.m, mjOBJ_BODY, n) + 2] > (n[1] == 'o' ? .085 : .065)) return false; return true; }
 bool Crawler::overFeet(double mg) const { double lo[2] = {9, 9}, hi[2] = {-9, -9}, a = facing(); for (int g : b.foot) if (b.m->geom_type[g] == mjGEOM_CAPSULE) for (int s = -1; s < 2; s += 2) { double x = b.d->geom_xpos[3 * g] + s * b.d->geom_xmat[9 * g + 2] * b.m->geom_size[3 * g + 1], y = b.d->geom_xpos[3 * g + 1] + s * b.d->geom_xmat[9 * g + 5] * b.m->geom_size[3 * g + 1], f = x * sin(b.heading) - y * cos(b.heading), q = x * cos(b.heading) + y * sin(b.heading); lo[0] = min(lo[0], f); hi[0] = max(hi[0], f); lo[1] = min(lo[1], q); hi[1] = max(hi[1], q); } double x = b.d->subtree_com[0], y = b.d->subtree_com[1], f = x * sin(b.heading) - y * cos(b.heading), q = x * cos(b.heading) + y * sin(b.heading); return f > lo[0] + mg && f < hi[0] - mg && q > lo[1] + mg && q < hi[1] - mg; }
-bool Crawler::getUp() { if (what != CRAWL && what != SHOOT) return false; stood = false; if (armsBack()) { sweep(UP); return true; } what = UP; t = -.9; for (int k = 0; k < b.n; k++) from[k] = b.d->qpos[b.ind[k]]; return true; }
+bool Crawler::handBack() const { double a = facing(); Vector2d fw(sin(a), -cos(a)), c(b.d->subtree_com[0], b.d->subtree_com[1]); for (int s = 0; s < 2; s++) { int h = mj_name2id(b.m, mjOBJ_BODY, s ? "thirdmc_l" : "thirdmc_r"), k = A[s][1]; if ((b.vigour.size() <= k || b.vigour[k] > .5) && (Vector2d(b.d->xpos[3 * h], b.d->xpos[3 * h + 1]) - c).dot(fw) < .6) return true; } return false; }
+bool Crawler::getUp() { swept = 0; if (what != CRAWL && what != SHOOT) return false; stood = false; if (armsBack()) { sweep(UP); return true; } what = UP; t = -.9; for (int k = 0; k < b.n; k++) from[k] = b.d->qpos[b.ind[k]]; return true; }
 bool Crawler::shoot(int s) { if (what != CRAWL && what != SHOOT) return false; if (what == CRAWL) { what = SHOOT; gunSide = s; t = 0; for (int k = 0; k < b.n; k++) from[k] = b.d->qpos[b.ind[k]]; } return true; }
 bool Crawler::grab(int s) { if (what != CRAWL) return false; what = GRAB; arm = s; t = 0; nearest = 9; grabbed = false; for (int k = 0; k < b.n; k++) from[k] = b.d->qpos[b.ind[k]]; return true; }
 void Crawler::goTo(double x, double y, double r) { goal = Vector2d(x, y); within = r; }
@@ -48,13 +49,17 @@ void Crawler::tick() {
  VectorXd q = b.qr; double u = min(1., t / .8); u = u * u * (3 - 2 * u); if (u >= 1) phase += b.dt / g.beat; t += b.dt;
 	auto wave = [&](double at) { return sin(2 * M_PI * (phase - at)); };
 	if (what == SWEEP) {
+		double sweepSlow = then == UP ? up.slow : this->sweepSlow, sweepFirm = then == UP ? up.firm : this->sweepFirm;
 		static const double K[3][4] = {{5, 95, 0, 95}, {5, 95, 0, 95}, {50, 135, 0, 55}}; double at[4] = {0, .4 * sweepSlow, .8 * sweepSlow, 1.2 * sweepSlow}; int i = 0; while (i < 2 && t >= at[i + 1]) i++; double x = min(1., (t - at[i]) / (at[i + 1] - at[i])); x = x * x * (3 - 2 * x); VectorXd q = b.qr; t += b.dt;
 		for (int s = 0; s < 2; s++) { bool back = from[A[s][1]] / D < 75; for (int c = 0; c < 4; c++) { double a0 = i ? K[i - 1][c] : from[A[s][c]] / D; set(q, A[s][c], back ? (1 - x) * a0 + x * K[i][c] : K[2][c]); } set(q, A[s][4], 60); set(q, L[s][0], 0); set(q, L[s][1], -sweepWide); set(q, L[s][3], 8); set(q, L[s][4], -30); }
 		set(q, S[0], -14); double l = from[A[0][1]], r_ = from[A[1][1]]; set(q, S[1], (l < r_ ? -1 : 1) * 10); if (sweepTurn) { Matrix3d T_ = Map<const Matrix<double, 3, 3, RowMajor>>(b.d->xmat + 9 * b.bTorso) * b.torso0.transpose(); double lean = (T_ * Vector3d(1, 0, 0))[2]; set(q, S[2], sweepTurn * min(1., max(-1., lean * 2))); } if (t < .3) q = (1 - t / .3) * from + t / .3 * q; follow(q, sweepFirm); b.drive();
 		if (t >= 1.2 * sweepSlow) { what = CRAWL; t = 0; phase = 0; for (int k = 0; k < b.n; k++) from[k] = b.d->qpos[b.ind[k]]; if (then == UP) { what = UP; t = -.9; } } return;
 	}
 	if (what == UP) {
-		if (t < 0) { double x = min(1., (t + .9) / .5); x = x * x * (3 - 2 * x); VectorXd q = b.qr; static const double rest[5] = {60, 140, 0, 50, 60}; for (int s = 0; s < 2; s++) { for (int c = 0; c < 5; c++) set(q, A[s][c], rest[c]); set(q, L[s][0], 0); set(q, L[s][1], -8); set(q, L[s][3], 5); set(q, L[s][4], -30); } q = (1 - x) * from + x * q; follow(q, 1.2); b.drive(); t += b.dt; if (t >= 0) { t = 0; for (int k = 0; k < b.n; k++) from[k] = b.d->qpos[b.ind[k]]; } return; }   // lie still first, so every try starts alike
+		if (t < 0) { double x = min(1., (t + .9) / .5); x = x * x * (3 - 2 * x); VectorXd q = b.qr; static const double rest[5] = {60, 140, 0, 50, 60}; for (int s = 0; s < 2; s++) { for (int c = 0; c < 5; c++) set(q, A[s][c], rest[c]); set(q, L[s][0], 0); set(q, L[s][1], -8); set(q, L[s][3], 5); set(q, L[s][4], -30); } q = (1 - x) * from + x * q; 
+			follow(q, 1.2); b.drive(); t += b.dt; if (t >= 0) {
+			if (armsWait > 0 && handBack() && swept < armsWait) { swept++; sweep(UP); return; } swept = 0;                    // an arm still back by its hip: round to the front with it first, or there is only one to push with
+			 t = 0; for (int k = 0; k < b.n; k++) from[k] = b.d->qpos[b.ind[k]]; } return; }   // lie still first, so every try starts alike
 		double at = 0; int i = 0; while (i < 3 && t >= at + up.t[i]) at += up.t[i++]; double x = min(1., (t - at) / up.t[i]); x = x * x * (3 - 2 * x); VectorXd q = b.qr, p(10); static const int al[5] = {0, 1, 2, 3, 4};
 		auto put = [&](VectorXd &z, const double *v) { for (int s = 0; s < 2; s++) { for (int c = 0; c < 5; c++) set(z, A[s][al[c]], v[c]); set(z, L[s][0], v[6]); set(z, L[s][3], v[7]); set(z, L[s][4], v[8]); set(z, L[s][1], -v[9]); } set(z, S[0], v[5]); };
 		put(q, up.a[i]); if (i) { VectorXd w = b.qr; put(w, up.a[i - 1]); q = (1 - x) * w + x * q; } else q = (1 - x) * from + x * q;
@@ -64,7 +69,9 @@ void Crawler::tick() {
 		double kl = g.kLeg; g.kLeg = up.kLeg; follow(q, up.k); g.kLeg = kl; b.drive(); t += b.dt;
 		if (useFold && foldWay.size() && t > up.t[0] + up.t[1] + foldFrom * up.t[2] && b.d->subtree_com[2] > .27 && fourDown()) { startKneel(true); return; }
 		if (useKneel && kneeWay.size() && t > up.t[0] + up.t[1] && b.d->subtree_com[2] > .2) { startKneel(); return; }
-		double full = up.t[0] + up.t[1] + up.t[2] + up.t[3]; if (t > full) { knee0 = min(2., .5 * (b.d->qpos[b.ind[L[0][3]]] + b.d->qpos[b.ind[L[1][3]]])); b.adopt(); pitch0 = leanNow(); h0 = b.d->subtree_com[2]; what = RISE; t = 0; calmRise = false; }
+		double full = up.t[0] + up.t[1] + up.t[2] + up.t[3]; bool now_ = false; if (up.riseAt > -1 && t > up.t[0] + up.t[1] && b.d->subtree_com[2] > .58) {     // up on its feet with its weight swinging back over them: go now, before it is past its heels
+			double a = facing(), fl = max(b.d->xpos[3 * b.bCal[0] + 2], b.d->xpos[3 * b.bCal[1] + 2]) - b.flatZ; Vector2d fw(sin(a), -cos(a)), c = .5 * Vector2d(b.d->xpos[3 * b.bCal[0]] + b.d->xpos[3 * b.bCal[1]], b.d->xpos[3 * b.bCal[0] + 1] + b.d->xpos[3 * b.bCal[1] + 1]) + .15 * fw, com_(b.d->subtree_com[0], b.d->subtree_com[1]); double x_ = (com_ - c).dot(fw), v_ = comSpeed().dot(fw); now_ = fl < .07 && v_ < 0 && x_ + .26 * v_ < up.riseAt;  }
+		if (t > full || now_) { knee0 = min(2., .5 * (b.d->qpos[b.ind[L[0][3]]] + b.d->qpos[b.ind[L[1][3]]])); b.adopt(); pitch0 = leanNow(); h0 = b.d->subtree_com[2]; what = RISE; t = 0; calmRise = false; }
 		else if (useBear && t > up.t[0] + up.t[1] && b.d->subtree_com[2] > .27 && fourDown()) { b.adopt(); b.bear(); what = BEAR; t = calm = 0; for (int k = 0; k < b.n; k++) from[k] = b.d->qpos[b.ind[k]]; bearQ = b.squat(bearKnee, squatP, squatH); h0 = b.d->subtree_com[2]; pitch0 = leanNow(); up2 = 0; stepFoot = -1; shift = false; stepAt = 0; inSteps = 0; bearFold = b.qr; put(bearFold, up.a[3]); for (int s = 0; s < 2; s++) set(bearFold, L[s][3], foldKnee); } return;
 	}
 	if (what == KNEEL) { t -= b.dt; tickKneel(); return; }
@@ -94,6 +101,8 @@ void Crawler::tick() {
 	}
 	if (what == RISE) {
 		if (calmRise) t -= b.dt;   // unhurried
+		if (up.riseWait > 0 && t < up.rise) {                                       // not while its weight is going past its heels: opening the hips would only throw it further back
+			Vector2d fw(sin(b.heading), -cos(b.heading)), c = .5 * (b.footCentre(0) + b.footCentre(1)); double xc = (Vector2d(b.d->subtree_com[0], b.d->subtree_com[1]) - c).dot(fw) + .28 * comSpeed().dot(fw), r = min(1., max(0., (xc + up.riseWait + .04) / .04)); t -= b.dt * (1 - r); }
 		double x = min(1., t / up.rise); x = x * x * (3 - 2 * x); double p, h, kn = max(.08, knee0 * (1 - x)); VectorXd q = b.squat(kn, p, h); b.pitch = p * min(1., kn / .5) + up.lean * (1 - x); if (!calmRise && unfold > 0) { double y = min(1., t / unfold); y = y * y * (3 - 2 * y); b.pitch = (1 - y) * pitch0 + y * b.pitch; h = (1 - y) * h0 + y * h; }   // from the shape it is really in, not all at once
 		if (calmRise) { double y = min(1., t / bearTime); y = y * y * (3 - 2 * y); b.pitch = (1 - y) * pitch0 + y * p * min(1., kn / .5); h = (1 - y) * h0 + y * h; } b.tall = x >= 1 ? 0 : h; b.autostep = t > up.rise * (calmRise ? .9 : up.noStep); b.tick(x >= 1 ? b.qr : q, 0); b.autostep = true; t += b.dt; double head_ = b.d->xpos[3 * b.bHead + 2];
 		if (t > .4 && head_ < .45) { b.pitch = b.tall = 0; b.active = false; what = CRAWL; if (chestDown() < .35) { what = ROLL; pickSide(); } t = 0; phase = 0; for (int k = 0; k < b.n; k++) from[k] = b.d->qpos[b.ind[k]]; return; }   // didn't make it
@@ -110,14 +119,16 @@ void Crawler::tick() {
 			aside = min(100., max(0., (arm ? 1 : -1) * e / D)); far_ = v.norm(); }
 		double to[4] = {out[0] - .6 * aside, out[1] - aside, out[2], out[3] + 60 * min(1., max(0., (.55 - far_) / .35))}; double x = t < .3 ? t / .3 : 1, y = t < .3 ? 0 : min(1., (t - .3) / .28); x = x * x * (3 - 2 * x); t += b.dt; VectorXd q = b.qr;
 		for (int s = 0; s < 2; s++) { for (int c = 0; c < 4; c++) set(q, A[s][c], s == arm ? (1 - y) * back[c] + y * to[c] : prop[c]); set(q, A[s][4], g.palm); set(q, L[s][1], -g.spread); set(q, L[s][3], g.knee); set(q, L[s][4], -30); }
+		if (grabArm.size() == 7) for (int c = 0; c < 4; c++) set(q, A[arm][c], (1 - y) * back[c] + y * grabArm[c] / D);     // to where it really is
 		set(q, S[0], g.arch); set(q, S[1], (arm ? -1 : 1) * -10. * y); set(q, S[2], (arm ? -1 : 1) * 12. * y); q = (1 - x) * from + x * q;
 		if (hang && grabbed) for (int f = 2; f < 6; f++) for (const char *k : {"mcp", "pm"}) { char nm[24]; snprintf(nm, 24, "%s%d_flexion%s", k, f, arm ? "_l" : (f == 4 && *k == 'p') ? "" : "_r"); set(q, b.jointIndex(nm), *k == 'm' ? 60 : 78); }   // fingers shut
 		follow(q, 1 + y); b.drive();
 		int h = mj_name2id(b.m, mjOBJ_BODY, arm ? "midph3_l" : "midph3_r"); double L = hypot(b.d->xpos[3 * h] - (atSpot ? reachFor : goal)[0], b.d->xpos[3 * h + 1] - (atSpot ? reachFor : goal)[1]); if (t > .3) nearest = min(nearest, L); if (nearest < (atSpot ? .2 : .27)) grabbed = true;
 		if (hang && grabbed) { t = min(t, 1.05); return; }                          // keeps hold: the arm stays out, whoever it holds drags it along
-		if (t > 1.1) { what = CRAWL; t = 0; phase = arm ? .6 : .1; for (int k = 0; k < b.n; k++) from[k] = b.d->qpos[b.ind[k]]; } return;
+		if (t > (grabArm.size() == 7 ? 1.4 : 1.1)) { what = CRAWL; t = 0; phase = arm ? .6 : .1; for (int k = 0; k < b.n; k++) from[k] = b.d->qpos[b.ind[k]]; } return;
 	}
-	double er = steer ? headingError() / D : 0, tu = min(1., max(0., fabs(er) - 7) / g.turnFull) * (er < 0 ? -1 : 1) * min(1., max(0., (chestDown() - .35) / .4));   // no hard turns while it is tipping                      // + is to its left
+	double er = steer ? headingError() / D : 0; if (fabs(er) > 100) { if (!turnWay) turnWay = er < 0 ? -1 : 1; er = turnWay * fabs(er); } else if (fabs(er) < 70 || er * turnWay > 0) turnWay = 0;     // you are behind it: pick a side and keep turning that way
+	double tu = min(1., max(0., fabs(er) - 7) / g.turnFull) * (er < 0 ? -1 : 1) * min(1., max(0., (chestDown() - .35) / .4));   // no hard turns while it is tipping                      // + is to its left
 	for (int s = 0; s < 2; s++) {
 		double p = phase + (s ? .5 : 0); p -= floor(p); static const double at[5] = {0, .2, .62, .82, 1}; int i = 0; while (i < 3 && p >= at[i + 1]) i++; double x = (p - at[i]) / (at[i + 1] - at[i]); x = x * x * (3 - 2 * x);
 		{ double in = max(0., s ? tu : -tu) * (only == s ? oneHold : 1.), out = max(0., s ? -tu : tu); for (int c = 0; c < 4; c++) set(q, A[s][c], (1 - in) * ((1 - x) * g.arm[i][c] + x * g.arm[(i + 1) % 4][c] + (c ? 0 : out * g.wide)) + in * g.hold[c]); } set(q, A[s][4], g.palm); set(q, A[s][5], 0); set(q, A[s][6], 0);

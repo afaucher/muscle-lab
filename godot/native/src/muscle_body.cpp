@@ -349,8 +349,9 @@ void MuscleBody::plan(const V3 &com, const V3 &vc, double w) {
 	feetR[sw] = Eigen::AngleAxisd(aimYaw, V3::UnitZ()).toRotationMatrix() * flatR[sw]; V2 heel = u - spin(aimYaw, offC[sw]);
 	double q = max(r, .05); for (int i = 0; i < 2; i++) { if (clock < g.unload) { sa[i] = 0; } else if (r > .05) { double D = heel[i] - sr[i], j = 60 * D / (q * q * q) - 36 * sv[i] / (q * q) - 9 * sa[i] / q; sa[i] = clamp(sa[i] + j * dt, -45., 45.); } else { sa[i] = -sv[i] / .05; } sv[i] += sa[i] * dt; sr[i] += sv[i] * dt; }
 	tilt += ((fo < -.05 ? g.backLean * min(-fo, g.backStep) : 0.) - tilt) * .08;                    // stepping backwards, bend forwards: hips only reach 30 degrees behind
-	double s = clamp(clock / swT, 0., 1.4), H = g.lift[sw], b = 16 * s * s * (1 - s) * (1 - s), db = 16 * (2 * s * (1 - s) * (1 - s) - 2 * s * s * (1 - s)) / swT, z0 = flatZ + (s >= 1 ? -.12 * (clock - swT) : 0); if (s >= 1) b = db = 0; sr[2] = z0 + H * b; sv[2] = s >= 1 ? -.12 : H * db; sa[2] = 0;
-	if (s > g.landing && footLoad(sw) > 40 && d->xpos[3 * bCal[sw] + 2] < flatZ + (s > 1.15 ? .07 : .025)) land();
+	double s = clamp(clock / swT, 0., 1.4), H = g.lift[sw], b = 16 * s * s * (1 - s) * (1 - s), db = 16 * (2 * s * (1 - s) * (1 - s) - 2 * s * s * (1 - s)) / swT, z0 = flatZ + (s >= 1 ? -.12 * (clock - swT) : 0);
+	if (s >= 1) b = db = 0; sr[2] = z0 + H * b; sv[2] = s >= 1 ? -.12 : H * db; sa[2] = 0;
+	if (s > g.landing && (footLoad(sw) > 40 || (s > 1.04 && d->xpos[3 * bCal[sw] + 2] < flatZ + .013)) && d->xpos[3 * bCal[sw] + 2] < flatZ + (s > 1.15 ? .07 : .025)) land();       // a few millimetres off the floor and late is down: put weight on it, rather than hang there and tip over
 }
 
 // The accelerations asked for, traded off so that the floor, which can only push on planted feet, can really provide them.

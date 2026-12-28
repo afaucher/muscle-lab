@@ -46,6 +46,7 @@ func tick(actor: Node, board: Blackboard) -> int:
 				d.body.crawl_to(d.to_local(m.feet)); lashed = d.body.lash(side); with_hand = side; d.eyes.attack(); return RUNNING
 			if s.doing == "grabbing" and s.grabbed and not f.holding and f._body_of_you(): f.hang_low(with_hand)
 			if t - began < 0.05 or s.doing == "grabbing": return RUNNING
+			lashed = false; if not s.grabbed: m.grab_after = t + (0.5 if s.nearest < 0.45 else 2.5)
 			lashed = false; if s.grabbed: f.struck.emit("grab", 1.0, m.feet); d.face.bite(); d.say("bite"); return SUCCESS
 			return FAILURE
 		"lie and glare":
