@@ -20,7 +20,7 @@ func _init() -> void:
 	var lm := StandardMaterial3D.new(); lm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; lm.albedo_color = Color(1.0, 0.8, 0.5, 0.7); lm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; lm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; lm.emission_enabled = true; lm.emission = Color(1, 0.7, 0.35); lm.emission_energy_multiplier = 5.0
 	for i in 12: var c := CylinderMesh.new(); c.top_radius = 0.003; c.bottom_radius = 0.0016; c.height = 1.0; c.radial_segments = 5; c.rings = 1; c.material = lm; var o := MeshInstance3D.new(); o.mesh = c; o.visible = false; o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(o); _lines.append(o)
 	for i in 4: var l := OmniLight3D.new(); l.light_energy = 0.0; l.omni_range = 4.0; l.light_volumetric_fog_energy = 1.0; add_child(l); _lights.append([l, 0.0, 1.0])
-	for i in 14: var v := AudioStreamPlayer3D.new(); v.unit_size = 5.0; v.max_db = 2.0; add_child(v); _voices.append(v)
+	for i in 14: var v := AudioStreamPlayer3D.new(); v.unit_size = 5.0; v.bus = "SFX"; v.max_db = 2.0; add_child(v); _voices.append(v)
 
 var _mark_mesh: Mesh
 func _new_mark() -> MeshInstance3D: var o := MeshInstance3D.new(); o.mesh = _mark_mesh; o.visible = false; o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; o.layers = 2; add_child(o); return o

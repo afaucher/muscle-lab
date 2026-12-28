@@ -62,7 +62,7 @@ func _block(k: DockKit, mat: String, at: Vector3, size: Vector3, kind: float) ->
 var _mist: MultiMeshInstance3D
 func _steam() -> void:
 	_mist = Steam.make([[Vector3(-0.72, 1.98, -2.45), 1.5, 0.55, 0.9], [Vector3(-0.70, 0.55, -4.55), 2.2, 0.75, 1.0], [Vector3(-0.66, 2.0, -5.6), 1.4, 0.5, 0.8]], Vector3(0.1, HIGH, -LONG * 0.5), Color(1.0, 0.9, 0.78)); add_child(_mist)
-	var h := AudioStreamPlayer3D.new(); var s: AudioStreamWAV = load("res://sound/hiss.wav").duplicate(); s.loop_mode = AudioStreamWAV.LOOP_FORWARD; s.loop_end = int(s.get_length() * s.mix_rate); h.stream = s; h.volume_db = -14.0; h.unit_size = 1.2; h.max_distance = 9.0; h.autoplay = true; h.position = Vector3(-0.7, 1.4, -3.8); add_child(h)
+	var h := AudioStreamPlayer3D.new(); var s: AudioStreamWAV = load("res://sound/hiss.wav").duplicate(); s.loop_mode = AudioStreamWAV.LOOP_FORWARD; s.loop_end = int(s.get_length() * s.mix_rate); h.stream = s; h.volume_db = -14.0; h.bus = "SFX"; h.unit_size = 1.2; h.max_distance = 9.0; h.autoplay = true; h.position = Vector3(-0.7, 1.4, -3.8); add_child(h)
 
 ## Doors: 0 the one you come in by, 1 the one that lets you into the next hall. Swings by itself; the caller makes the noise.
 func swing(e: int, open: bool) -> void: _want[e] = 1.0 if open else 0.0

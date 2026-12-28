@@ -18,10 +18,10 @@ const VOICES := {scream = 4, growl = 4, pain = 3, bite = 1, crack = 1}
 static var recorded := {}
 static func _record() -> void:
 	if recorded.size(): return
-	recorded = {moan = [], rasp = [], hiss = []}; var dir := ProjectSettings.globalize_path("res://voices")
-	if DirAccess.dir_exists_absolute(dir):
-		for f in DirAccess.get_files_at(dir):
-			var k := f.left(4); if f.ends_with(".wav") and recorded.has(k): recorded[k].append(AudioStreamWAV.load_from_file(dir + "/" + f))
+	recorded = {moan = [], rasp = [], hiss = []}; var had := {}
+	for f in DirAccess.get_files_at("res://voices"):      # in a packaged game only the .import beside each recording is listed
+		var n := f.trim_suffix(".import"); var k := n.left(4)
+		if n.ends_with(".wav") and recorded.has(k) and not had.has(n): had[n] = true; recorded[k].append(load("res://voices/" + n))
 var _last_voice: AudioStream
 ## Make a noise: scream, growl, pain, bite, crack. A dead one keeps quiet. Which recording, its pitch, speed and loudness change every time; each demon has its own throat.
 func say(what: String) -> void:
@@ -64,11 +64,26 @@ static func _mesh(a: Array, customs: int) -> ArrayMesh:   # with simpler version
 	for i in customs: fmt |= fl << [Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT, Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT, Mesh.ARRAY_FORMAT_CUSTOM2_SHIFT][i]
 	var im := ImporterMesh.new(); im.add_surface(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, null, "", fmt); im.generate_lods(25.0, 60.0, []); return im.get_mesh()
 
+## The trained movements, as real files: the physics cannot read inside a packaged game, so there they are written out once to the player's own folder.
+static func _unpack() -> void:
+	if shared.has("unpacked") or not OS.has_feature("template"): return
+	shared.unpacked = true
+	for sub: String in ["", "gaits/"]:
+		DirAccess.make_dir_recursive_absolute("user://movements/" + sub)
+		for n in DirAccess.get_files_at("res://data/" + sub):
+			if not n.ends_with(".txt"): continue
+			var b := FileAccess.get_file_as_bytes("res://data/" + sub + n); var at := "user://movements/" + sub + n
+			if FileAccess.file_exists(at) and FileAccess.get_file_as_bytes(at) == b: continue
+			var f := FileAccess.open(at, FileAccess.WRITE)
+			if f: f.store_buffer(b); f.close()
+			else: push_error("could not write %s" % at)
+
 func setup() -> bool:
-	body = Demon.new()
+	_unpack(); body = Demon.new()
 	if not body.setup("res://data"): return false
 	parts = body.parts(); add_child(skel); add_child(head); var bl := body.bones()
-	if shared.is_empty():
+	if not shared.has("made"):
+		shared.made = true
 		var skin := Skin.new()
 		for i in bl.size(): skin.add_bind(i, body.bind(i))
 		var src: Shader = load("res://shaders/muscle.gdshader"); var h := ShaderMaterial.new(); h.shader = src; var ms := Shader.new(); ms.code = src.code.replace("#define WOUNDS", "#define MERGED").replace("cull_disabled", "cull_back");
@@ -97,7 +112,7 @@ func chip(at: Vector3, size: float) -> void:
 func centre(i: int) -> Vector3: return shared.outer.get_aabb().get_center() if i < 0 else AABB(body.part_box(i)).get_center()
 
 func _eyes() -> void:
-	eyes = DemonEyes.new(); head.add_child(eyes); set_eyes("frantic"); face = DemonFace.new(); head.add_child(face); face.setup(self); face.bitten.connect(func(): fighter.teeth()); voice.unit_size = 4.0; voice.volume_db = -6.0; voice.pitch_scale = randf_range(0.8, 1.15); head.add_child(voice); throat = voice.pitch_scale
+	eyes = DemonEyes.new(); head.add_child(eyes); set_eyes("frantic"); face = DemonFace.new(); head.add_child(face); face.setup(self); face.bitten.connect(func(): fighter.teeth()); voice.bus = "SFX"; voice.unit_size = 4.0; voice.volume_db = -6.0; voice.pitch_scale = randf_range(0.8, 1.15); head.add_child(voice); throat = voice.pitch_scale
 
 func set_eyes(style: String) -> void: eyes.style = style; _lids()
 

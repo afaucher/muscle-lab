@@ -7,7 +7,7 @@ const EMPTY_SOUND := "dry"
 const SHOTS := {shot = "pistol", boom = "explosive", tick = "rifle", blast = "shotgun", thump = "thud"}
 const STAND := Vector3(0, 1.55, 4.3)
 
-var staged := false; var torch := SpotLight3D.new(); var dock: Dockyard; var halls: Array[Dockyard] = [null, null, null, null]; var hall := 0; var lap := 0
+var staged := false; var high := true; var torch: SpotLight3D; var dock: Dockyard; var halls: Array[Dockyard] = [null, null, null, null]; var hall := 0; var lap := 0
 var gun: FirstPerson; var you: PlayerBody; var hud: Hud; var warn: Warning; var cross: Control; var dark: ColorRect; var fx: Impact; var loose: Loose
 var pool: Array[DemonView] = []      # every body made so far; `demons` are the ones in play
 var most := 6                        # bodies thinking and walking at once, for the PC's sake
@@ -31,7 +31,7 @@ const AT_ENTRY := Transform3D(Basis.IDENTITY, Vector3(0, 0, 8.4 + Passage.LONG))
 func _hang(n: int) -> void:
 	hall = n % 4; if dock: dock.visible = false; dock.process_mode = Node.PROCESS_MODE_DISABLED
 	if air == null: air = WorldEnvironment.new(); add_child(air)
-	if halls[hall] == null: halls[hall] = Dockyard.new(); halls[hall].variant = hall; halls[hall].shared_world = true; halls[hall].staged = staged; add_child(halls[hall])
+	if halls[hall] == null: halls[hall] = Dockyard.new(); halls[hall].variant = hall; halls[hall].shared_world = true; halls[hall].quality = "high" if high else "low"; halls[hall].staged = staged; add_child(halls[hall])
 	dock = halls[hall]; dock.visible = true; dock.process_mode = Node.PROCESS_MODE_INHERIT; air.environment = dock.env; dock.env.fog_light_color = Dockyard.TINT[hall][2]
 	if way_in == null: way_in = Passage.new(); add_child(way_in); way_out = Passage.new(); add_child(way_out)
 	way_in.place(AT_ENTRY); way_out.place(AT_EXIT); _hard()
@@ -93,14 +93,31 @@ func _hud() -> void:
 
 func _sounds() -> void:
 	super()
-	for k in SHOTS: var p := AudioStreamPlayer.new(); p.stream = load("res://sound/%s.wav" % SHOTS[k]); p.volume_db = -5; p.max_polyphony = 4; add_child(p); snd[k] = p
-	for k in ["dry", "clack"]: var p := AudioStreamPlayer.new(); p.stream = load("res://sound/%s.wav" % k); p.volume_db = -6; add_child(p); snd[k] = p
+	for k in SHOTS: var p := AudioStreamPlayer.new(); p.stream = load("res://sound/%s.wav" % SHOTS[k]); p.volume_db = -5; p.max_polyphony = 4; p.bus = "SFX"; add_child(p); snd[k] = p
+	for k in ["dry", "clack"]: var p := AudioStreamPlayer.new(); p.stream = load("res://sound/%s.wav" % k); p.volume_db = -6; p.bus = "SFX"; add_child(p); snd[k] = p
+
+## Run by the menu (scripts/game/demons/mode.gd): get everything ready, wait for begin(), and leave dying, pausing and starting again to it.
+var hosted := false; var warmed := false; var begun := false; var quick := 1.0; var shakes := 1.0
+var tally := {score = 0, killed = 0, halls = 0, shots = 0, hits = 0}
+func begin() -> void: begun = true; Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+func take_settings(d: Dictionary) -> void:
+	quick = d.mouse_speed; shakes = 1.0 if d.screen_shake else 0.0; high = d.graphics == "high"
+	if not watching: most = d.demons
+	for h in halls: if h and not watching: h.quality = d.graphics
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PAUSED: Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; trigger = false; Engine.time_scale = 1.0
+	elif what == NOTIFICATION_UNPAUSED and begun: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 func _ready() -> void:
+	if not InputMap.has_action("fire"): InputSetup.setup(true)      # started on its own, without the menu
 	super(); cam.fov = 58; walk_cam = true; coming = true; flash.visible = false; _aim_cam()
 	gun = FirstPerson.new(); cam.add_child(gun); gun.hold(0, true); you = PlayerBody.new(); add_child(you); pool.append(demon); demons.clear(); _park(demon); demon = null
 	var a := OS.get_cmdline_user_args(); watching = a.size() > 0 and a[0] in ["stage", "shots", "routes", "off", "ring", "look", "damage", "hitch", "walk", "hide", "film"]
-	if not watching: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED; _warm_up()
+	if hosted: watching = false
+	add_to_group("settings"); take_settings(GameSettings.load_settings())
+	if not watching:
+		if not hosted: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		_warm_up()
 	else:
 		set_process(false)
 		match a[0]:
@@ -122,6 +139,7 @@ func _warm_up() -> void:
 	while pool.size() < most + 2:
 		var d := DemonView.new(); add_child(d); if not d.setup(): d.queue_free(); break
 		pool.append(d); _hooks(d); _park(d); await get_tree().process_frame
+	if OS.has_environment("NO_WARM_UP"): _ready_now(); return      # pictures on a machine without a graphics card, which runs out of memory making every shader
 	for h in [1, 2, 3]: _hang(h); _find_ways(); await get_tree().process_frame
 	_hang(0); _find_ways()
 	_aim_cam(); var p := pool[0]; p.restore(); p.position = Vector3(0, 0, 0.6); p.visible = true; p._record()
@@ -142,12 +160,18 @@ func _warm_up() -> void:
 		gun.hold(k, true)
 		for i in 3: gun.fire(); await get_tree().process_frame
 	for g in others: g.restore(); _park(g)
-	gun.hold(0, true); p.restore(); _park(p); life = 1.0; hud.health = 1.0; hud.score = 0; hud.combo = 0; shake = 0.0; _fill(); left = ROUNDS.duplicate(); _count_rounds(); await get_tree().process_frame; warming = false; hud_name(); next_at = clock + 1.0; set_process(true)
+	gun.hold(0, true); p.restore(); _park(p); life = 1.0; hud.health = 1.0; hud.score = 0; hud.combo = 0; shake = 0.0; _fill(); left = ROUNDS.duplicate(); _count_rounds(); await get_tree().process_frame; _ready_now()
+
+func _ready_now() -> void:
+	tally = {score = 0, killed = 0, halls = 0, shots = 0, hits = 0}; warming = false; warmed = true; hud_name()
+	while hosted and not begun: await get_tree().process_frame
+	next_at = clock + 1.0; set_process(true)
 
 func _park(d: DemonView) -> void: d.visible = false; d.position = Vector3(0, 0, -60); d.rest()
 
 ## Leaving: give back what is not in the scene any more, or Godot complains about every piece of it.
 func _exit_tree() -> void:
+	Engine.time_scale = 1.0; PhysicsServer3D.set_active(true); if not watching: Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	halls = [null, null, null, null]
 
 # ---- slow frames, written down so the cause can be found: coach/frames.jsonl
@@ -173,30 +197,30 @@ func _slow_line(ms: float, made: int) -> Dictionary:
 func _eye() -> Vector3: return eye
 func _look() -> Vector3: return Vector3(-sin(face_yaw) * cos(face_pitch), sin(face_pitch), -cos(face_yaw) * cos(face_pitch))
 func _aim_cam() -> void:
-	var b := Basis.from_euler(Vector3(face_pitch + climb * 0.012, face_yaw, 0)); var sway := Vector3(0, 0.022 * sin(bob * 2.0), 0) + b.x * 0.018 * sin(bob); if shake > 0.0: b = b * Basis.from_euler(Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * shake * 0.006)
+	var b := Basis.from_euler(Vector3(face_pitch + climb * 0.012, face_yaw, 0)); var sway := Vector3(0, 0.022 * sin(bob * 2.0), 0) + b.x * 0.018 * sin(bob); if shake > 0.0: b = b * Basis.from_euler(Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * shake * 0.006 * shakes)
 	cam.global_transform = Transform3D(b, eye + sway)
 	if held_by: cam.rotate_object_local(Vector3.FORWARD, tug * 0.05 * sin(clock * 9.0)); cam.rotate_object_local(Vector3.RIGHT, -tug * 0.03)
 
 func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventMouseMotion:
-		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED: var k := 0.0021 * cam.fov / 58.0; face_yaw = wrapf(face_yaw - e.relative.x * k, -PI, PI); face_pitch = clampf(face_pitch - e.relative.y * k, -1.45, 1.45); since_mouse = 0.0
+		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED: var k := 0.0021 * cam.fov / 58.0 * quick; face_yaw = wrapf(face_yaw - e.relative.x * k, -PI, PI); face_pitch = clampf(face_pitch - e.relative.y * k, -1.45, 1.45); since_mouse = 0.0
 	elif e is InputEventMouseButton:
 		if e.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED; return
-		if e.button_index == MOUSE_BUTTON_LEFT:
-			trigger = e.pressed
-			if e.pressed and over: _again()
-			elif e.pressed: _pull(); cool = 1.0 / maxf(TOOLS[tool].rate, 1.0)
-		elif e.pressed and e.button_index == MOUSE_BUTTON_RIGHT: _reload()
-		elif e.pressed and (e.button_index == MOUSE_BUTTON_WHEEL_UP or e.button_index == MOUSE_BUTTON_WHEEL_DOWN):
-			var step := 1 if e.button_index == MOUSE_BUTTON_WHEEL_DOWN else 3; var k := (tool + step) % 4
-			while not owned[k]: k = (k + step) % 4
-			_take(k)
-	elif e is InputEventKey and e.pressed and not e.echo:
+	if e.is_action_released("fire"): trigger = false
+	elif e.is_action_pressed("fire"):
+		if over:
+			if not hosted: _again()
+		else: trigger = true; _pull(); cool = 1.0 / maxf(TOOLS[tool].rate, 1.0)
+	elif e.is_action_pressed("reload"): _reload()
+	elif e.is_action_pressed("weapon_next") or e.is_action_pressed("weapon_prev"):
+		var step := 1 if e.is_action_pressed("weapon_next") else 3; var k := (tool + step) % 4
+		while not owned[k]: k = (k + step) % 4
+		_take(k)
+	elif e.is_action_pressed("slow"): scale_t = 1.0 if scale_t < 1.0 else 0.15
+	for i in 4: if e.is_action_pressed("weapon_%d" % (i + 1)) and owned[i]: _take(i)
+	if e is InputEventKey and e.pressed and not e.echo:      # and for trying things out
 		match e.keycode:
 			KEY_ESCAPE: Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; trigger = false
-			KEY_1, KEY_2, KEY_3, KEY_4: if owned[e.keycode - KEY_1]: _take(e.keycode - KEY_1)
-			KEY_R: _reload()
-			KEY_C: scale_t = 1.0 if scale_t < 1.0 else 0.15
 			KEY_F: frozen = not frozen
 			KEY_B: queue.append(_enter.bind("bare"))
 			KEY_P: queue.append(_enter.bind("club"))
@@ -208,9 +232,9 @@ func _unhandled_input(e: InputEvent) -> void:
 			KEY_0: owned = [true, true, true, true]; spare = [-1, 60, 300, 60]
 			KEY_EQUAL, KEY_KP_ADD: most = mini(most + 1, 12); _say("Up to %d at once" % most)
 			KEY_MINUS, KEY_KP_SUBTRACT: most = maxi(most - 1, 1); _say("Up to %d at once" % most)
-			KEY_L: for h in halls: if h: h.quality = "low" if h.quality == "high" else "high"
+			KEY_L: high = not high; GameSettings.set_value("graphics", "high" if high else "low"); for h in halls: if h: h.quality = "high" if high else "low"
 			KEY_K: staged = not staged; for h in halls: if h: h.staged = staged
-			KEY_F1: Engine.time_scale = 1.0; PhysicsServer3D.set_active(true); Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; get_tree().change_scene_to_file("res://range.tscn")
+			KEY_F1 when not hosted: Engine.time_scale = 1.0; PhysicsServer3D.set_active(true); Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; get_tree().change_scene_to_file("res://range.tscn")
 
 # ---- the director
 
@@ -266,7 +290,7 @@ func _direct() -> void:
 		else: _enter(_who())
 		next_at = clock + (0.35 if randf() < 0.45 else randf_range(0.8, 1.9)) / (1.0 + 0.2 * lap)    # often two at once, from different sides
 	if left_here <= 0 and danger <= 0.05 and moving.is_empty() and trip == "" and not over:
-		if clear_at == 0.0: clear_at = clock + 1.6; _say("%s clear" % Dockyard.NAMES[hall]); hud.score += 3000 + 1000 * lap
+		if clear_at == 0.0: clear_at = clock + 1.6; _say("%s clear" % Dockyard.NAMES[hall]); hud.score += 3000 + 1000 * lap; tally.halls += 1; tally.score = hud.score
 		elif clock > clear_at: _set_off()
 
 func _who() -> String:   # who comes next: more pipes and pistols the further you get, never too many guns at once
@@ -328,7 +352,7 @@ func _leave(d: DemonView) -> void:
 func _kill(d: DemonView, how: String) -> void:
 	if d.dead: return
 	d.dead = true; d.face.dead(); d.body.sync(); if not d.body.is_limp(): d.body.limp(true)
-	d.body.stop_crawl(); gone_at[d] = clock; out_here += 1; hud.score += {brain = 5000, flesh = 2000, helpless = 1500, blast = 3000}[how] * maxi(1, hud.combo); warn.drop(d.get_instance_id())
+	d.body.stop_crawl(); gone_at[d] = clock; out_here += 1; hud.score += {brain = 5000, flesh = 2000, helpless = 1500, blast = 3000}[how] * maxi(1, hud.combo); tally.killed += 1; tally.score = hud.score; warn.drop(d.get_instance_id())
 
 func _brained(d: DemonView) -> void: _kill(d, "brain")
 
@@ -366,7 +390,7 @@ const SIDE := 1.35      # how far you can step to either side
 const HIDE := Vector3(Dockyard.SHELTER.x, 0.83, Dockyard.SHELTER.z + 0.72); const DOWN := 0.32; const UP := 0.42
 var up := STAND; var tuck := 0.0; var ducking := false
 func _duck(dt: float) -> void:
-	var can_ := moving.is_empty() and trip == "" and not over; ducking = can_ and (Input.is_key_pressed(KEY_SPACE) if not watching else OS.has_environment("DUCK") and fmod(clock, 6.0) > 3.0)
+	var can_ := moving.is_empty() and trip == "" and not over; ducking = can_ and (Input.is_action_pressed("cover") if not watching else OS.has_environment("DUCK") and fmod(clock, 6.0) > 3.0)
 	if watching and OS.has_environment("STILL"): ducking = tuck > 0.5
 	var was := tuck; tuck = move_toward(tuck, 1.0 if ducking else 0.0, dt / (DOWN if ducking else UP) * (0.4 if held_by else 1.0))
 	if was < 1.0 and tuck >= 1.0: _reload()
@@ -375,10 +399,12 @@ func _duck(dt: float) -> void:
 func _hidden() -> bool: return tuck > 0.55
 
 func _walk_on(dt: float) -> void:
+	var st := Vector2(Input.get_joy_axis(0, JOY_AXIS_RIGHT_X), Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y)) if not watching else Vector2.ZERO
+	if st.length() > 0.15: st *= (st.length() - 0.15) / 0.85 * 2.6 * quick * dt; face_yaw = wrapf(face_yaw - st.x, -PI, PI); face_pitch = clampf(face_pitch - st.y * 0.7, -1.45, 1.45); since_mouse = 0.0
 	eye = up; _step(dt); up = eye; _duck(dt)
 func _step(dt: float) -> void:
 	if moving.is_empty() and not over and not watching:
-		var go_ := float(Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT)) - float(Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT)); if held_by: go_ *= 0.24
+		var go_ := signf(Input.get_axis("move_left", "move_right")); if held_by: go_ *= 0.24
 		slide = move_toward(slide, go_ * 2.4, dt * 14.0); var x := clampf(eye.x + slide * dt, STAND.x - SIDE, STAND.x + SIDE); bob += absf(x - eye.x) * 3.0; eye.x = x
 	_on_the_way(dt); fade = maxf(0.0, fade - dt * 1.5)
 	if moving.is_empty(): pace = pace.move_toward(Vector3.ZERO, dt * 9.0); return
@@ -402,21 +428,22 @@ func _loaded() -> void:
 	left[tool] += n; _count_rounds()
 	if spare[tool] == 0 and n > 0: _say("Last of the %s" % ["", "exploding rounds", "machine gun rounds", "shotgun shells"][tool])
 
+var _counted := false      # this shot has already hit somebody (nine pellets are one shot)
 func _pull(at = null) -> void:
 	if reloading > 0.0 or tuck > 0.35: return
 	if left[tool] <= 0:
 		_play(EMPTY_SOUND); trigger = false; hud.reload(true)
 		if spare[tool] == 0: _say("Out of %s" % ["", "exploding rounds", "machine gun rounds", "shotgun shells"][tool]); _take(0)
 		return
-	left[tool] -= 1; gun.fire(left[tool] == 0); _count_rounds(); cross.spread = minf(cross.spread + [7, 9, 3, 14][tool], 22); aim(get_viewport().get_visible_rect().size * 0.5 if at == null else at)
+	tally.shots += 1; _counted = false; left[tool] -= 1; gun.fire(left[tool] == 0); _count_rounds(); cross.spread = minf(cross.spread + [7, 9, 3, 14][tool], 22); aim(get_viewport().get_visible_rect().size * 0.5 if at == null else at)
 
 func aim(at: Vector2) -> void: var was := climb; climb = 0.0; super(at); climb = minf(was + [0.9, 1.3, 0.45, 2.2][tool], 4.0)
 
 ## The first thing on this line that stops a bullet: wall, crate or something loose.
 ## The lamp under the barrel: it shows you what you point at, and swings away when you reload.
 func _shine(t: float) -> void:
-	if torch.get_parent() == null:
-		add_child(torch); torch.light_color = Color(1.0, 0.95, 0.87); torch.spot_range = 20.0; torch.spot_angle = 24.0; torch.spot_attenuation = 0.9; torch.spot_angle_attenuation = 1.3; torch.light_size = 0.015; torch.shadow_bias = 0.03; torch.light_volumetric_fog_energy = 0.5; torch.light_specular = 0.8
+	if torch == null:
+		torch = SpotLight3D.new(); add_child(torch); torch.light_color = Color(1.0, 0.95, 0.87); torch.spot_range = 20.0; torch.spot_angle = 24.0; torch.spot_attenuation = 0.9; torch.spot_angle_attenuation = 1.3; torch.light_size = 0.015; torch.shadow_bias = 0.03; torch.light_volumetric_fog_energy = 0.5; torch.light_specular = 0.8
 	torch.visible = not staged; torch.shadow_enabled = dock.quality == "high"; torch.light_energy = 6.5
 	var to := (-gun._rig.global_basis.z).normalized(); var was := -torch.global_basis.z; torch.global_position = gun.muzzle() + cam.global_basis * Vector3(0, -0.03, 0.0); torch.global_basis = Basis.looking_at(was.slerp(to, 1.0 - exp(-t * 30.0)) if was.dot(to) > -0.9 else to)
 
@@ -445,7 +472,7 @@ func _aimed(o: Vector3, d: Vector3, kind: int, hard: bool) -> void:
 			return
 		if who == null: return
 		if tries == 1: fx.tracer(start, from + d * best.distance)
-		hit_at[who] = clock; demon = who; combo_until = clock + 2.4; hud.combo += 1 if w.pellets == 1 else 0; hud.score += 100 * maxi(1, hud.combo); _apply(best, d, kind, hard); if not who.dead and randf() < 0.5: who.say("pain")
+		hit_at[who] = clock; demon = who; combo_until = clock + 2.4; hud.combo += 1 if w.pellets == 1 else 0; hud.score += 100 * maxi(1, hud.combo); tally.score = hud.score; tally.hits += 0 if _counted else 1; _counted = true; _apply(best, d, kind, hard); if not who.dead and randf() < 0.5: who.say("pain")
 		return
 
 var _blood := 0
@@ -512,7 +539,7 @@ func _tell(d: DemonView) -> void:   # tests: what went wrong, as it happens
 func _hurt(much: float, from: Vector3) -> void:
 	if over or much <= 0.0 or moving.size(): return
 	life = maxf(0.0, life - much); hud.health = life; hud.combo = 0; shake = maxf(shake, 2.0); calm_until = clock + 2.5; var to := from - eye; hud.hurt(clampf(cam.global_basis.x.dot(to.normalized()) * 1.6, -1.0, 1.0))
-	if life <= 0.0: over = true; hud.stage = "You are dead.   Click to try again"
+	if life <= 0.0: over = true; hud.stage = "You are dead." + ("" if hosted else "   Click to try again")
 
 func _again() -> void:
 	queue.append(func():

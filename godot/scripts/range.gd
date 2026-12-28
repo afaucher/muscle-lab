@@ -76,7 +76,7 @@ func _hud() -> void:
 	var tr := VBoxContainer.new(); tr.set_anchors_preset(Control.PRESET_TOP_RIGHT); tr.offset_left = -400; tr.offset_top = 26; tr.offset_right = -28; tr.grow_horizontal = Control.GROW_DIRECTION_BEGIN; r.add_child(tr); ui.hurt = _label(tr, 18); ui.hurt.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; ui.hurt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	ui.can = Control.new(); ui.can.set_script(load("res://scripts/can_do.gd")); ui.can.position = Vector2(28, 190); ui.can.mouse_filter = Control.MOUSE_FILTER_IGNORE; r.add_child(ui.can)
 	var bl := VBoxContainer.new(); bl.set_anchors_preset(Control.PRESET_BOTTOM_LEFT); bl.offset_left = 28; bl.offset_top = -112; r.add_child(bl); ui.tools = _label(bl, 20); ui.keys = _label(bl, 15, Color(0.62, 0.6, 0.57))
-	ui.keys.text = "Click to fire   Right-drag to look around   Wheel to zoom   1 to 6 weapon   Space slow motion   F freeze   R reset   T same shots again\nTab peel a layer   G show effort   E change eyes   W make it come at you   Q what it carries   + and - add or remove a demon   C count how many this PC can run"
+	ui.keys.text = "Click to fire   Right-drag to look around   Wheel to zoom   1 to 6 weapon   Space slow motion   F freeze   R reset   T same shots again\nTab peel a layer   G show effort   E change eyes   W make it come at you   Q what it carries   + and - add or remove a demon   C count how many   Esc menu this PC can run"
 	var x := Control.new(); x.set_script(load("res://scripts/crosshair.gd")); x.set_anchors_preset(Control.PRESET_FULL_RECT); x.mouse_filter = Control.MOUSE_FILTER_IGNORE; r.add_child(x)
 
 func _aim_cam() -> void:
@@ -99,6 +99,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		match e.keycode:
 			KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6: tool = e.keycode - KEY_1; trigger = false
 			KEY_SPACE: scale_t = 1.0 if scale_t < 1.0 else 0.12
+			KEY_ESCAPE: Engine.time_scale = 1.0; get_tree().change_scene_to_file("res://scenes/menu.tscn")
 			KEY_F: frozen = not frozen
 			KEY_G: var g := not demon.glow; for d in demons: d.glow = g
 			KEY_EQUAL, KEY_KP_ADD: queue.append(add_demon)
