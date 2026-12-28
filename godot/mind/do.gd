@@ -72,8 +72,13 @@ func tick(actor: Node, board: Blackboard) -> int:
 			var other: int = 1 - d.body.arm_state().weapon_side; var z := "_r" if other == 0 else "_l"; var can: Dictionary = board.get_value("can")
 			if can["reach" + z] < 0.35 or can["grip" + z] < 0.3: return FAILURE
 			if f.doing != "": return RUNNING
-			if t - began < 0.35: return RUNNING                     # a moment to notice, and bring the hands together
-			f.hold(f.weapon, other); return SUCCESS
+			if d.body.is_limp(): return FAILURE
+			var a: Dictionary = d.body.arm_state()
+			if a.apart < 0.2: f.hold(f.kind if f.weapon == "gun" else f.weapon, other); return SUCCESS       # that hand is on it already, or has got to it
+			if not a.fetching: d.body.fetch()
+			if t - began < 1.8: return RUNNING                      # it reaches over for it, tipping its shoulders to bring it closer
+			d.body.rest_arms()
+			f.let_go(); return FAILURE                              # it can't get to it: the weapon falls
 		"let go of weapon": f.let_go(); return SUCCESS
 		"attack":
 			if d.body.is_limp(): return FAILURE

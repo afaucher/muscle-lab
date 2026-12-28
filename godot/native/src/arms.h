@@ -9,13 +9,14 @@ struct Move {                                                              // ri
 };
 struct Arms : MuscleBody::Extra {
 	using V3 = Eigen::Vector3d; using M3 = Eigen::Matrix3d; using Vec = Eigen::VectorXd;
-	enum Act { REST, STRIKE, AIM }; enum Weapon { BARE, CLUB, GUN };
+	enum Act { REST, STRIKE, AIM, FETCH }; enum Weapon { BARE, CLUB, GUN };
 	MuscleBody &b; mjModel *own; mjData *k;                               // this body's private model, so a weapon can weigh its hand down; k: scratch, for working out poses
 	Act act = REST; int side = 0, armed = 0; Weapon weapon = BARE; double t = 0, pace = 1; bool brace = false; V3 target{0, 0, 0};   // side 0 = right; armed = the hand with the weapon; brace = other hand steadies the gun
 	double nearT = 0, topSpeed = 0, nearest = 9, hitSpeed = 0, aimError = 90, behind = 0, short_ = 0; bool hit = false; double touch = -1; double hitRadius = .22, gunKg = 1.15, fore = 0; V3 gunMouth{.05, -.17, 0}; double tilt = 0; M3 barrel() const;   // fore: how far ahead the other hand holds a long gun, 0 for a pistol
 	double hitRadius_ = 0; V3 hitAt{0, 0, 0};   // short_: how far out of reach the target was (m)
 	Arms(MuscleBody &body, mjModel *model); ~Arms();
-	void strike(const Move &mv, int side, const V3 &at, double pace = 1); void aimAt(const V3 &at, bool bothHands); void rest(); bool busy() const { return act != REST; } double length() const;
+	void strike(const Move &mv, int side, const V3 &at, double pace = 1); void aimAt(const V3 &at, bool bothHands); void fetch(); double apart() const; void rest(); bool busy() const { return act != REST; } double length() const;
+	// fetch: the empty hand goes over to the weapon, wherever the other arm has let it hang; apart: how far it still is from it (m)
 	Vec handTo(int s, const V3 &at);                                      // for a body on the floor: the arm's pose that puts this hand there
 	Vec point(const V3 &at);                                              // for a body on the floor: the armed arm's pose that points the gun at something; call every tick
 	void take(Weapon w, int side); void drop();                           // weight goes on or off the hand

@@ -169,7 +169,7 @@ func lower() -> void: demon.body.rest_arms()
 ## Once a frame, after the physics has been collected.
 func watch() -> void:
 	if _prop:
-		var w: int = demon.body.arm_state().weapon_side; _pass = maxf(0.0, _pass - 0.05); _prop.transform = demon.body.hand_pose(w).interpolate_with(_from, smoothstep(0.0, 1.0, _pass))
+		var w: int = demon.body.arm_state().weapon_side; _pass = maxf(0.0, _pass - 0.1); _prop.transform = demon.body.hand_pose(w).interpolate_with(_from, smoothstep(0.0, 1.0, _pass))
 		if can_do()["grip" + ("_r" if w == 0 else "_l")] < 0.18: let_go()   # the hand simply can't hold it
 	if _left > 0 and demon.body.status().time >= _next_shot: if weapon == "gun" and not demon.dead: _fire()
 	_hang_on(); _bump()
