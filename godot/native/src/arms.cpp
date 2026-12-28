@@ -1,6 +1,7 @@
 #include "arms.h"
 #include <algorithm>
 #include <cmath>
+double LONGQ[7] = {35, 32, 28, 114, -10, -3, -40}, ONEQ[7] = {65, 30, 20, 97, -6, 1, -27};                      // the arm behind a long gun: elbow down, forearm level
 using namespace Eigen; using namespace std; typedef Vector3d V3; typedef Matrix3d M3; typedef Matrix<double, 3, 3, RowMajor> RM3;
 // hand frame: -y to the fingers, +x to the thumb side, palm on -z (right hand) or +z (left hand)
 static const double CLUB_LEN = .62, CLUB_KG = 1.7, GUN_KG = 1.15, D = M_PI / 180;
@@ -11,7 +12,7 @@ Arms::Arms(MuscleBody &body, mjModel *model) : b(body), own(model), k(mj_makeDat
 }
 Arms::~Arms() { b.extra = nullptr; mj_deleteData(k); }
 void Arms::take(Weapon w, int s) {
-	drop(); if (w == BARE) return; weapon = w; armed = s; int h = bHand[s]; double kg = w == CLUB ? CLUB_KG : GUN_KG, M = m0[s] + kg; V3 off = V3(0, -.03, s ? .03 : -.03) + (w == CLUB ? V3(.85, -.5, 0).normalized() * CLUB_LEN * .5 : V3(.01, -.09, 0));
+	drop(); if (w == BARE) return; weapon = w; armed = s; int h = bHand[s]; double kg = w == CLUB ? CLUB_KG : gunKg, M = m0[s] + kg; V3 off = V3(0, -.03, s ? .03 : -.03) + (w == CLUB ? V3(.85, -.5, 0).normalized() * CLUB_LEN * .5 : fore > 0 ? V3(.03, -.10, 0) : V3(.01, -.09, 0));
 	own->body_mass[h] = M; for (int j = 0; j < 3; j++) { own->body_ipos[3 * h + j] = (ip0[s][j] * m0[s] + off[j] * kg) / M; own->body_inertia[3 * h + j] = in0[s][j] + kg * (w == CLUB ? CLUB_LEN * CLUB_LEN / 12 : .0012); } own->body_iquat[4 * h] = 1; own->body_iquat[4 * h + 1] = own->body_iquat[4 * h + 2] = own->body_iquat[4 * h + 3] = 0; mj_setConst(own, k);
 }
 void Arms::drop() { if (weapon == BARE) return; int s = armed, h = bHand[s]; own->body_mass[h] = m0[s]; mju_copy3(own->body_ipos + 3 * h, ip0[s]); mju_copy3(own->body_inertia + 3 * h, in0[s]); mju_copy4(own->body_iquat + 4 * h, iq0[s]); mj_setConst(own, k); weapon = BARE; if (act == AIM) rest(); }
@@ -19,14 +20,16 @@ M3 Arms::hand(int s, const mjData *d) const { return Map<const RM3>(d->xmat + 9 
 V3 Arms::grip(int s, const mjData *d) const { return V3(Map<const V3>(d->xpos + 3 * bHand[s])) + hand(s, d) * V3(0, -.03, s ? .03 : -.03); }
 V3 Arms::along(int s, const mjData *d) const { return hand(s, d) * (weapon == CLUB && s == armed ? V3(.85, -.5, 0).normalized() : V3(0, -1, 0)); }
 V3 Arms::tip(int s, const mjData *d) const { return grip(s, d) + along(s, d) * (weapon == CLUB && s == armed ? CLUB_LEN * .8 : .07); }
-V3 Arms::muzzle() const { return grip(armed) + hand(armed, b.d) * V3(.05, -.17, 0); }
-V3 Arms::aim() const { return hand(armed, b.d) * V3(0, -1, 0); }
+V3 Arms::muzzle() const { return grip(armed) + barrel() * gunMouth; }
+M3 Arms::barrel() const { M3 T; double c = cos(tilt), n = sin(tilt); T << c, -n, 0, n, c, 0, 0, 0, 1; return hand(armed, b.d) * T; }      // a rifle's barrel does not lie along the fingers: the grip leans
+V3 Arms::aim() const { return barrel() * V3(0, -1, 0); }
+static V3 lower(const V3 &d, double t) { V3 up = V3(0, 0, 1) - d * d[2]; double l = up.norm(); if (l < 1e-6) return d; return (d * cos(t) - up / l * sin(t)).normalized(); }
 void Arms::rest() { act = REST; twist = lean = 0; b.hold.setOnes(); b.wish.setZero(); b.tremor = 0; b.guard = 1; }
 void Arms::recoil(double Ns) { b.pushes.push_back({bHand[armed], -aim() * (Ns / .02), V3(0, -.03, 0), .02}); }
 void Arms::pose(const VectorXd &body, int s, const VectorXd &arm, double tw, double ln) { VectorXd q = body; for (int i = 0; i < 7; i++) if (armJ[s][i] >= 0) q[armJ[s][i]] = arm[i]; q[jTwist] += tw * D; q[jLean] += ln * D; VectorXd keep = b.gv; b.full(q, k->qpos); mj_kinematics(own, k); mj_comPos(own, k); b.gv.swap(keep); gvk = keep; }
 // bend the arm until the tip (what 0) or the grip (what 1) is at a point, and the hand points along dir if given. Returns how far short it stayed.
 double Arms::reach(int s, VectorXd &q, const V3 &at, int what, const V3 *dir, int rounds, double tw, double ln) {
-	VectorXd body(b.n); for (int i = 0; i < b.n; i++) body[i] = b.d->qpos[b.ind[i]]; if (act == AIM) { if (calm.size() != b.n || t < .02) calm = body; calm += .04 * (body - calm); body = calm; } body[jTwist] = b.qr[jTwist]; body[jLean] = b.qr[jLean]; vector<double> Jp(3 * own->nv), Jr(3 * own->nv); VectorXd seed = q, home(7); home << 75, 78, 5, 35, 25, 0, 0; home *= D; double miss = 9;
+	VectorXd body(b.n); for (int i = 0; i < b.n; i++) body[i] = b.d->qpos[b.ind[i]]; if (act == AIM) { if (calm.size() != b.n || t < .02) calm = body; calm += .04 * (body - calm); body = calm; } body[jTwist] = b.qr[jTwist]; body[jLean] = b.qr[jLean]; vector<double> Jp(3 * own->nv), Jr(3 * own->nv); VectorXd seed = q, home(7); home << 75, 78, 5, 35, 25, 0, 0; if (fore > 0 && s == armed) for (int i = 0; i < 7; i++) home[i] = (brace ? LONGQ : ONEQ)[i]; home *= D; double miss = 9;
 	for (int it = 0; it < rounds; it++) {
 		pose(body, s, q, tw, ln); V3 p = what ? grip(s, k) : tip(s, k), e = at - p; miss = e.norm(); mj_jac(own, k, Jp.data(), Jr.data(), p.data(), bHand[s]); if (miss > .12) e *= .12 / miss;
 		MatrixXd J = MatrixXd::Zero(dir ? 6 : 3, 7); VectorXd r(J.rows()); r.head(3) = e; for (int j = 0; j < own->nv; j++) for (int i = 0; i < 7; i++) if (b.col[j] == armJ[s][i]) for (int c = 0; c < 3; c++) { J(c, i) += Jp[c * own->nv + j] * gvk[j]; if (dir) J(3 + c, i) += .25 * Jr[c * own->nv + j] * gvk[j]; }
@@ -43,10 +46,11 @@ void Arms::strike(const Move &m, int s, const V3 &at, double pc) {
 VectorXd Arms::point(const V3 &at) {
 	target = at; int s = armed; V3 sh = Map<const V3>(b.d->xpos + 3 * bShoulder[s]), dir = (at - sh).normalized(); if (goalQ[s].size() != 7 || t < 0) { goalQ[s].resize(7); goalQ[s] << 80, 110, 15, 30, 10, 0, 0; goalQ[s] *= D; nudge.setZero(); t = 0; }
 	for (int i = 0; i < 7; i++) goalQ[s][i] += .06 * (b.d->qpos[b.ind[armJ[s][i]]] - goalQ[s][i]);          // the floor and tired muscles stop it reaching some poses: work from where the arm really is
-	V3 g = grip(s), real = (at - muzzle()).normalized(); g += .25 * (sh + dir * .5 + V3(0, 0, max(0., .16 - sh[2] - .5 * dir[2])) - g); aimError = acos(min(1., max(-1., aim().dot(real)))) / D; if (aimError < 40) { nudge += b.dt * 5 * (real - aim()); double L = nudge.norm(); if (L > .7) nudge *= .7 / L; } V3 want = (dir + nudge).normalized(); Act was = act; act = STRIKE; reach(s, goalQ[s], g, 1, &want, 2, 0, 0); act = was; return goalQ[s];
+	V3 g = grip(s), real = (at - muzzle()).normalized(); g += .25 * (sh + dir * .5 + V3(0, 0, max(0., .16 - sh[2] - .5 * dir[2])) - g); aimError = acos(min(1., max(-1., aim().dot(real)))) / D; if (aimError < 40) { nudge += b.dt * 5 * (real - aim()); double L = nudge.norm(); if (L > .7) nudge *= .7 / L; } V3 want = lower((dir + nudge).normalized(), tilt); Act was = act; act = STRIKE; reach(s, goalQ[s], g, 1, &want, 2, 0, 0); act = was; return goalQ[s];
 }
-void Arms::aimAt(const V3 &at, bool both) { target = at; brace = both; if (act == AIM) return; act = AIM; side = armed; t = 0; aimError = 90; nudge.setZero(); b.guard = 2; b.tremor = .05; for (int s = 0; s < 2; s++) { from[s].resize(7); for (int i = 0; i < 7; i++) from[s][i] = armJ[s][i] >= 0 ? b.d->qpos[b.ind[armJ[s][i]]] : 0; goalQ[s].resize(7); goalQ[s] << 80, 78, 15, 30, 10, 0, 0; goalQ[s] *= D; } goalQ[1 - side][3] = 60 * D; }
+void Arms::aimAt(const V3 &at, bool both) { target = at; brace = both; if (act == AIM) return; act = AIM; side = armed; t = 0; aimError = 90; nudge.setZero(); b.guard = 2; b.tremor = .05; for (int s = 0; s < 2; s++) { from[s].resize(7); for (int i = 0; i < 7; i++) from[s][i] = armJ[s][i] >= 0 ? b.d->qpos[b.ind[armJ[s][i]]] : 0; goalQ[s].resize(7); goalQ[s] << 80, 78, 15, 30, 10, 0, 0; if (fore > 0 && s == armed) for (int i = 0; i < 7; i++) goalQ[s][i] = (both ? LONGQ : ONEQ)[i]; goalQ[s] *= D; } goalQ[1 - side][3] = 60 * D; }
 double ARM[8] = {.30, 1.48, .50, 2.5, .27, 1.35, .60, 1.255};   // wish gain, damping, strength, stiffness, weight, guard, body turn, fastest wish
+double LONG[7] = {.211, .014, -.124, -.02, .544, 1.397, 10.2};                                    // where a long gun is held: ahead of the shoulder, inwards, up; the other hand below the barrel
 static const double STRONG[7] = {55, 65, 35, 45, 7, 7, 7};                  // most torque asked of each arm joint (Nm); asking for more only drags the trunk about
 static double ease(double x) { x = min(1., max(0., x)); return x * x * x * (10 - 15 * x + 6 * x * x); }
 void Arms::track(int s, const VectorXd &q, const VectorXd &v, const VectorXd &a, double kp, double w) {
@@ -56,9 +60,11 @@ void Arms::track(int s, const VectorXd &q, const VectorXd &v, const VectorXd &a,
 void Arms::tasks(MuscleBody &) {
 	if (act == REST) return; VectorXd z = VectorXd::Zero(7), q(7), v = z, a = z;
 	if (act == AIM) {
-		double u = ease(t / .9); V3 sh = Map<const V3>(b.d->xpos + 3 * bShoulder[side]), dir = (target - sh).normalized(), out = V3(dir[1], -dir[0], 0).normalized() * (side ? -1 : 1); V3 g = sh + dir * .50 - out * .05 + V3(0, 0, .03), real = (target - muzzle()).normalized(); aimError = acos(min(1., max(-1., aim().dot(real)))) / D;
-		if (u > .95 && behind < .16) { nudge += b.dt * 2.2 * (real - aim()); double L = nudge.norm(); if (L > .3) nudge *= .3 / L; } V3 want = ((target - g).normalized() + nudge).normalized(); { VectorXd g0 = goalQ[side]; reach(side, goalQ[side], g, 1, &want, 2, 0, 0); double cap = (t < 1 ? 6 : 2) * b.dt; for (int i = 0; i < 7; i++) goalQ[side][i] = g0[i] + min(cap, max(-cap, goalQ[side][i] - g0[i])); } track(side, (1 - u) * from[side] + u * goalQ[side], z, z, 90, 3);
-		if (brace) { int o = 1 - side; V3 h = grip(side) - V3(0, 0, .04) + out * -.02; reach(o, goalQ[o], h, 1, nullptr, 3, 0, 0); track(o, (1 - u) * from[o] + u * goalQ[o], z, z, 160, 1.5); } return;
+		double u = ease(t / .9); V3 sh = Map<const V3>(b.d->xpos + 3 * bShoulder[side]), dir = (target - sh).normalized(), out = V3(dir[1], -dir[0], 0).normalized() * (side ? -1 : 1); V3 g = sh + dir * (fore > 0 ? brace ? LONG[0] : .42 : .50) - out * (fore > 0 ? brace ? LONG[1] : -.02 : .05) + V3(0, 0, fore > 0 ? brace ? LONG[2] : -.08 : .03), real = (target - muzzle()).normalized(); aimError = acos(min(1., max(-1., aim().dot(real)))) / D;
+		if (u > .95 && behind < .16) { nudge += b.dt * 2.2 * (real - aim()); double L = nudge.norm(); if (L > .3) nudge *= .3 / L; } V3 want = lower(((target - g).normalized() + nudge).normalized(), tilt); { VectorXd g0 = goalQ[side]; double tw = fore > 0 && brace ? LONG[6] * (side ? -1 : 1) * u : 0; twist = tw * D; reach(side, goalQ[side], g, 1, &want, 2, tw, 0); double cap = (t < 1 ? 6 : 2) * b.dt; for (int i = 0; i < 7; i++) goalQ[side][i] = g0[i] + min(cap, max(-cap, goalQ[side][i] - g0[i])); } track(side, (1 - u) * from[side] + u * goalQ[side], z, z, 90, 3);
+		if (brace && fore > 0) {                                             // the other hand comes up under the barrel from outside, once the gun is level
+			int o = 1 - side; double w = ease((t - LONG[4]) / .8); if (t < LONG[4]) return; V3 h = g + (target - g).normalized() * fore + out * -.03 + V3(0, 0, LONG[3]); if (w < .02) { static const double UP[7] = {95, 72, 15, 30, 40, 0, 0}; for (int i = 0; i < 7; i++) { from[o][i] = b.d->qpos[b.ind[armJ[o][i]]]; goalQ[o][i] = UP[i] * D; } } reach(o, goalQ[o], h, 1, nullptr, 3, twist / D, 0); track(o, (1 - w) * from[o] + w * goalQ[o], z, z, 90, LONG[5]); return; }
+		if (brace) { int o = 1 - side; V3 h = fore > 0 ? V3(grip(side) + (target - grip(side)).normalized() * fore + V3(0, 0, LONG[3])) : V3(grip(side) - V3(0, 0, .04) + out * -.02); reach(o, goalQ[o], h, 1, nullptr, 3, 0, 0); track(o, (1 - u) * from[o] + u * goalQ[o], z, z, fore > 0 ? LONG[4] : 160, fore > 0 ? LONG[5] : 1.5); } return;
 	}
 	// smooth curve through the poses, slowed by a lagging arm
 	int n = mv.keys.size(); auto K = [&](int i, int c) { return i < 0 ? (c < 7 ? from[side][c] : 0.) : (c < 7 ? mv.keys[i].arm[c] * D : c == 7 ? mv.keys[i].twist : mv.keys[i].lean); }; auto Tm = [&](int i) { return i < 0 ? 0. : mv.keys[i].t; }; int i = 0; while (i < n - 1 && t > Tm(i)) i++;

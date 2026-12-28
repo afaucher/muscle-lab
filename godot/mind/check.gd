@@ -18,7 +18,7 @@ func _yes(d: DemonView, board: Blackboard) -> bool:
 			if f.weapon == "bare": return false
 			var z := "_r" if d.body.arm_state().weapon_side == 0 else "_l"; return can["reach" + z] < 0.25 or can["grip" + z] < 0.3 or (f.weapon == "club" and not f.able("club", d.body.arm_state().weapon_side))
 		"can attack": return f.doing != "" or (f.weapon != "gun" and m.choose_attack(board.get_value("far", 99.0)).size() > 0)
-		"can aim": return f.weapon == "gun" and m.sees and board.get_value("far", 99.0) < m.walk_to_shoot
+		"can aim": return f.weapon == "gun" and m.sees and board.get_value("far", 99.0) < minf(m.walk_to_shoot, Fighter.GUNS[f.kind].stand)
 		"at your feet": return (not m.legs_good() or m.falls > 0) and d.body.crawl_state().doing in ["crawling", "grabbing"] and board.get_value("far", 99.0) < (1.05 if d.body.crawl_state().doing == "grabbing" else 0.72)
 		"can crawl": return not d.body.is_limp() and not m.legs_good() and m.can_drag() and board.get_value("far", 0.0) > m.stand_off() + 0.2 and f.weapon != "gun"
 		"can shoot lying":
@@ -26,7 +26,7 @@ func _yes(d: DemonView, board: Blackboard) -> bool:
 			var c: Dictionary = d.body.crawl_state(); var z := "_r" if d.body.arm_state().weapon_side == 0 else "_l"
 			return can["reach" + z] > 0.25 and (c.doing == "shooting" and absf(c.off) < 1.2 or c.doing == "crawling" and absf(c.off) < 0.5 and c.chest_down > 0.5)
 		"gun on the floor":
-			if f.weapon != "bare" or f.lost_kind != "gun" or not is_instance_valid(f.lost) or m.spare_hand() < 0: return false
+			if f.weapon != "bare" or not Fighter.GUNS.has(f.lost_kind) or not is_instance_valid(f.lost) or m.spare_hand() < 0: return false
 			return d.body.crawl_state().doing in ["crawling", "grabbing"] and m.to_floor(f.lost.global_position) < 1.8
 		"wants cover":
 			var c = m.nearest_cover(); if c == null or m.flushed or d.body.walking().lame or d.body.walking().limp != "" or board.get_value("strong_leg", 0.0) < 0.3 or d.body.status().time < m.hide_after: return false

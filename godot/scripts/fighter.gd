@@ -9,6 +9,12 @@ signal held(side: int)                                   ## a hand has hold of y
 signal fired(from: Vector3, dir: Vector3, error_deg: float)  ## a shot, along where the barrel really points
 
 const WEAPONS := ["bare", "club", "gun"]
+## The guns. mouth: where the barrel ends, seen from the hand (x up, z ahead). fore: how far ahead the other hand holds it. first: seconds of aiming before the first shot, again: before the next
+const GUNS := {
+	gun = {kg = 1.15, fore = 0.0, mouth = Vector3(0.05, 0, 0.17), kick = 3.2, burst = 1, gap = 0.0, pellets = 1, spread = 0.0, hurt = 0.16, first = 1.4, again = 0.5, stand = 14.0, sound = "pistol", care = 9.0},
+	rifle = {kg = 3.1, fore = 0.22, mouth = Vector3(0.09, 0, 0.45), kick = 1.5, burst = 4, gap = 0.1, pellets = 1, spread = 1.1, hurt = 0.075, first = 1.5, again = 0.3, stand = 8.0, sound = "rifle", care = 1.8},
+	shotgun = {kg = 3.3, fore = 0.22, mouth = Vector3(0.105, 0, 0.5), kick = 7.0, burst = 1, gap = 0.0, pellets = 8, spread = 2.4, hurt = 0.06, first = 1.7, again = -0.2, stand = 4.6, sound = "shotgun", care = 2.4}}
+var kind := "gun"; var _left := 0; var _next_shot := 0.0
 static var attacks := {}
 
 var demon: DemonView
@@ -125,16 +131,17 @@ func pick_up(side: int) -> void:
 	lost = null; hold(k, side)
 
 func hold(what: String, side := 0) -> void:
-	release(); _from = Transform3D(); _pass = 0.0; if _prop: _from = _prop.transform; _pass = 1.0 if weapon == what else 0.0; _prop.queue_free(); _prop = null
-	demon.body.drop_weapon(); weapon = what
-	if what != "bare": demon.body.hold_weapon(WEAPONS.find(what), side); _prop = _make(what); demon.add_child(_prop)
+	release(); _from = Transform3D(); _pass = 0.0; if _prop: _from = _prop.transform; _pass = 1.0 if what in [weapon, kind] else 0.0; _prop.queue_free(); _prop = null
+	demon.body.drop_weapon(); _left = 0; kind = what if GUNS.has(what) else "gun"; weapon = "gun" if GUNS.has(what) else what
+	if weapon == "gun": demon.body.gun_shape(GUNS[kind].kg, GUNS[kind].fore, GUNS[kind].mouth)
+	if what != "bare": demon.body.hold_weapon(WEAPONS.find(weapon), side); _prop = _make(what); demon.add_child(_prop)
 
 ## Let go: the weapon falls as an ordinary object.
 func let_go() -> void:
 	if weapon == "bare" or _prop == null: return
-	var b := RigidBody3D.new(); b.mass = 1.5; var s := CollisionShape3D.new(); var q := BoxShape3D.new(); q.size = Vector3(0.5, 0.06, 0.3) if weapon == "club" else Vector3(0.14, 0.04, 0.2); s.shape = q; b.add_child(s); demon.get_parent().add_child(b); b.global_transform = _prop.global_transform.orthonormalized(); _prop.reparent(b); _prop.transform = Transform3D.IDENTITY; _prop = null
+	var b := RigidBody3D.new(); b.mass = 1.5; var s := CollisionShape3D.new(); var q := BoxShape3D.new(); q.size = Vector3(0.5, 0.06, 0.3) if weapon == "club" else Vector3(0.14, 0.05, 0.6) if kind != "gun" else Vector3(0.14, 0.04, 0.2); s.shape = q; b.add_child(s); demon.get_parent().add_child(b); b.global_transform = _prop.global_transform.orthonormalized(); _prop.reparent(b); _prop.transform = Transform3D.IDENTITY; _prop = null
 	if is_instance_valid(lost): lost.queue_free()
-	lost = b; lost_kind = weapon; demon.body.drop_weapon(); weapon = "bare"; doing = ""
+	lost = b; lost_kind = kind if weapon == "gun" else weapon; demon.body.drop_weapon(); weapon = "bare"; doing = ""
 
 ## Shot out of its hand. Which bones count as the hand, and how the weapon flies off.
 const HAND := ["lunate", "scaphoid", "pisiform", "triquetrum", "capitate", "trapezium", "trapezoid", "hamate", "firstmc", "secondmc", "thirdmc", "fourthmc", "fifthmc", "proximal", "distal", "2proxph", "3proxph", "4proxph", "5proxph", "midph2", "midph3", "midph4", "midph5", "distph2", "distph3", "distph4", "distph5"]
@@ -148,13 +155,15 @@ func knocked(dir: Vector3, much: float) -> void:
 ## How far along this line the weapon itself is, or -1: you can shoot that out of its hand too.
 func weapon_on(from: Vector3, dir: Vector3) -> float:
 	if weapon == "bare" or _prop == null: return -1.0
-	var x := _prop.global_transform; var ax := Vector3(0.85, 0, 0.5).normalized(); var a := x * (ax * -0.08 if weapon == "club" else Vector3(0.02, 0, 0.0)); var b := x * (ax * 0.55 if weapon == "club" else Vector3(0.055, 0, 0.19))
+	var x := _prop.global_transform; var ax := Vector3(0.85, 0, 0.5).normalized(); var long: bool = GUNS[kind].fore > 0.0; var a := x * (ax * -0.08 if weapon == "club" else Vector3(0.09, 0, -0.05) if long else Vector3(0.02, 0, 0.0)); var b := x * (ax * 0.55 if weapon == "club" else Vector3(-0.14, 0, 0.42) if long else Vector3(0.055, 0, 0.19))
 	var p := Geometry3D.get_closest_points_between_segments(from, from + dir * 30.0, a, b); return from.distance_to(p[0]) if p[0].distance_to(p[1]) < (0.028 if weapon == "club" else 0.035) else -1.0
 
 ## Point the gun. Returns how far off it is, in degrees. Call every frame while aiming.
 func aim(at: Vector3, both := true) -> float: demon.body.aim_at(demon.to_local(at), both); return demon.body.arm_state().aim_error
 func shoot() -> void:
-	var s := demon.body.arm_state(); demon.body.fire(3.2); fired.emit(demon.to_global(s.muzzle), (demon.global_basis * s.aim).normalized(), s.aim_error)
+	_left = GUNS[kind].burst; _next_shot = 0.0; _fire()
+func _fire() -> void:   # one shot of a burst
+	var g: Dictionary = GUNS[kind]; var s := demon.body.arm_state(); _left -= 1; _next_shot = demon.body.status().time + g.gap; demon.body.fire(g.kick); fired.emit(demon.to_global(s.muzzle), (demon.global_basis * s.aim).normalized(), s.aim_error)
 func lower() -> void: demon.body.rest_arms()
 
 ## Once a frame, after the physics has been collected.
@@ -162,6 +171,7 @@ func watch() -> void:
 	if _prop:
 		var w: int = demon.body.arm_state().weapon_side; _pass = maxf(0.0, _pass - 0.05); _prop.transform = demon.body.hand_pose(w).interpolate_with(_from, smoothstep(0.0, 1.0, _pass))
 		if can_do()["grip" + ("_r" if w == 0 else "_l")] < 0.12: let_go()   # the hand simply can't hold it
+	if _left > 0 and demon.body.status().time >= _next_shot: if weapon == "gun" and not demon.dead: _fire()
 	_hang_on(); _bump()
 	if doing == "": return
 	if doing == "bite": if demon.body.is_limp() or demon.body.status().time - _bite_at > 1.0: doing = ""
@@ -172,6 +182,7 @@ func watch() -> void:
 
 static func _make(what: String) -> Node3D:   # simple shapes; the hand frame has +X to the thumb, +Z along the fingers
 	if what == "club": return DockPipe.make()
+	if what in ["rifle", "shotgun"]: return _long(what)
 	var n := Node3D.new(); var iron := StandardMaterial3D.new(); iron.albedo_color = Color(0.16, 0.15, 0.15); iron.metallic = 0.9; iron.roughness = 0.42; var wood := StandardMaterial3D.new(); wood.albedo_color = Color(0.09, 0.05, 0.03); wood.roughness = 0.8
 	var add := func(m: Mesh, mat: Material, t: Transform3D): var o := MeshInstance3D.new(); o.mesh = m; o.material_override = mat; o.transform = t; n.add_child(o)
 	if what == "club":
@@ -181,3 +192,12 @@ static func _make(what: String) -> Node3D:   # simple shapes; the hand frame has
 		var box := func(s: Vector3, at: Vector3, m: Material): var q := BoxMesh.new(); q.size = s; add.call(q, m, Transform3D(Basis.IDENTITY, at))
 		box.call(Vector3(0.036, 0.028, 0.2), Vector3(0.055, 0, 0.075), iron); box.call(Vector3(0.012, 0.012, 0.03), Vector3(0.05, 0, 0.19), iron); box.call(Vector3(0.1, 0.026, 0.045), Vector3(-0.005, 0, 0.0), wood); box.call(Vector3(0.01, 0.006, 0.012), Vector3(0.078, 0, 0.165), iron)
 	return n
+
+## The player's own long guns, turned to lie in this hand, with a stock.
+static func _long(what: String) -> Node3D:
+	var f := FirstPerson.new(); var g: Node3D = f._guns[3 if what == "shotgun" else 2].duplicate(); f.free(); var root := Node3D.new(); var n := Node3D.new(); root.add_child(n); n.rotation.y = -PI / 6.0; n.add_child(g); g.visible = true; var k := 1.3      # the grip leans 30 degrees from the barrel (Arms::tilt)
+	g.transform = Transform3D(Basis(Vector3(0, k, 0), Vector3(k, 0, 0), Vector3(0, 0, -k)), Vector3(0.045 * k, 0, 0.018 * k)); var plain := Shader.new(); plain.code = (load("res://player/surface.gdshader") as Shader).code.replace("Z_CLIP_SCALE = 0.5;", "")
+	for m in g.find_children("*", "MeshInstance3D", true, false): m.layers = 1; m.visible = true; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON; var q: ShaderMaterial = m.material_override.duplicate(); q.shader = plain; m.material_override = q
+	var black := StandardMaterial3D.new(); black.albedo_color = Color(0.03, 0.03, 0.032); black.roughness = 0.6
+	for b in [[Vector3(0.022, 0.02, 0.2), Vector3(0.075, 0, -0.13)], [Vector3(0.12, 0.03, 0.05), Vector3(0.04, 0, -0.245)]]: var o := MeshInstance3D.new(); var x := BoxMesh.new(); x.size = b[0]; x.material = black; o.mesh = x; o.position = b[1]; n.add_child(o)
+	return root

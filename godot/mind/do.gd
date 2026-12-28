@@ -112,10 +112,11 @@ func tick(actor: Node, board: Blackboard) -> int:
 			if absf(d.body.off_heading(d.to_local(m.target))) > 0.6 and d.body.walking().phase == "stand":
 				f.lower(); d.body.turn_to(d.to_local(m.target)); turning = true; began = t; return RUNNING
 			var can: Dictionary = board.get_value("can"); var off := f.aim(m.target, can.reach_r > 0.3 and can.reach_l > 0.3); var held := t - began
-			m.threat = clampf(held / (1.4 if off < m.nature.care else 3.0), 0.05, 1.0)
+			var gun: Dictionary = Fighter.GUNS[f.kind]; var ok: bool = off < minf(m.nature.care, gun.care); m.threat = clampf(held / (gun.first if ok else 3.0), 0.05, 1.0)
 			if not m.sees: return FAILURE                           # something is in the way: go and find a clear line
-			if held > 1.4 and off < m.nature.care: f.shoot(); began = t - 0.5; return RUNNING
-			if held > 3.0: f.shoot(); began = t - 0.5              # tired of waiting for a steady aim
+			if held > gun.first and ok: f.shoot(); began = t - gun.again; return RUNNING
+			if held > 3.0 and off > 10.0: f.lower(); return FAILURE          # it won't come: put it down and start again
+			if held > 3.0: f.shoot(); began = t - gun.again              # tired of waiting for a steady aim
 			return RUNNING
 		"walk up":
 			if d.body.is_limp(): return FAILURE

@@ -31,6 +31,8 @@ const TESTS := [
 	["one_arm", "Attacks", "Clawing with one arm dead", "its first blow lands, with the other arm", 25, "bare", "arm", "", "hit", 1.4],
 	["bite", "Attacks", "Biting with both arms dead", "its first bite lands", 25, "bare", "arm", "arm", "hit", 1.2],
 	["aim", "Attacks", "Aiming a pistol", "its first shot hits you at six metres", 25, "gun", "", "", "shoot", 6.0],
+	["rifle", "Attacks", "Firing a rifle", "one of its first burst of four hits you at six metres", 25, "rifle", "", "", "shoot", 6.0],
+	["shotgun", "Attacks", "Firing a shotgun", "its first blast hits you at four metres", 25, "shotgun", "", "", "shoot", 4.0],
 	["aim_one", "Attacks", "Aiming with one arm dead", "its first shot hits you at six metres", 25, "gun", "", "arm", "shoot", 6.0],
 	["switch", "Attacks", "Changing hands", "gun arm dies; it changes hands and hits you", 30, "gun", "arm+", "", "switch", 6.0]]
 var blows := []; var rows := []; var ds := []; var many := 20
@@ -52,7 +54,13 @@ func _set_up() -> void:
 			if q.end == "" and q.kind == "hit": q.end = "missed by %d cm" % roundi(100 * by) if by < 5.0 else "knocked out of the blow")
 		d.fighter.fired.connect(func(from: Vector3, dir: Vector3, _e): _event(q, "shot", from, dir))
 		d.fighter.struck.connect(func(a_, v_, p): _event(q, "hit", p, Vector3.ZERO); if q.kind == "hit" and not a_ in ["bite", "grab"]: blows.append(v_); if OS.has_environment("BLOWS"): print("      %s %.1f m/s top %.1f" % [a_, v_, d.body.arm_state().get("top_speed", 0.0)]))
-		d.fighter.fired.connect(func(from: Vector3, dir: Vector3, _e): if q.end == "" and q.kind in ["shoot", "switch"] and not (q.kind == "switch" and d.body.arm_state().weapon_side == 0): var by: float = q.you.hit(from, dir); var c_: Vector3 = q.you.axis(1.2); q.end = "ok" if by > 0.0 else "wide by %d cm" % roundi(100 * maxf(0.0, (c_ - from - dir * (c_ - from).dot(dir)).length() - 0.17)))
+		d.fighter.fired.connect(func(from: Vector3, dir: Vector3, _e):
+			if q.end != "" or not q.kind in ["shoot", "switch"] or q.kind == "switch" and d.body.arm_state().weapon_side == 0: return
+			var g_: Dictionary = Fighter.GUNS[d.fighter.kind]; var by: float = q.you.hit(from, dir); 
+			if g_.pellets > 1:
+				for k_ in 40: var o_ := dir.rotated(Vector3.UP, deg_to_rad(g_.spread) * randf_range(-0.7, 0.7)).rotated(dir.cross(Vector3.UP).normalized(), deg_to_rad(g_.spread) * randf_range(-0.7, 0.7)); by = maxf(by, q.you.hit(from, o_))
+			if g_.burst > 1 and by <= 0.0 and d.fighter._left > 0: return
+			var c_: Vector3 = q.you.axis(1.2); q.end = "ok" if by > 0.0 else "wide by %d cm" % roundi(100 * maxf(0.0, (c_ - from - dir * (c_ - from).dot(dir)).length() - 0.17)))
 
 func _run_all() -> void:
 	var a := OS.get_cmdline_user_args(); many = int(a[1]) if a.size() > 1 else 20; var out: String = a[2] if a.size() > 2 else "-"; var only: Array = Array(a[3].split(",")) if a.size() > 3 else []

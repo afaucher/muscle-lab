@@ -201,6 +201,8 @@ func _unhandled_input(e: InputEvent) -> void:
 			KEY_B: queue.append(_enter.bind("bare"))
 			KEY_P: queue.append(_enter.bind("club"))
 			KEY_G: queue.append(_enter.bind("gun"))
+			KEY_J: queue.append(_enter.bind("shotgun"))
+			KEY_U: queue.append(_enter.bind("rifle"))
 			KEY_H: queue.append(_enter_torn)
 			KEY_N: queue.append(func(): left_here = 0; for d in demons.duplicate(): _leave(d))
 			KEY_0: owned = [true, true, true, true]; spare = [-1, 60, 300, 60]
@@ -268,7 +270,7 @@ func _direct() -> void:
 
 func _who() -> String:   # who comes next: more pipes and pistols the further you get, never too many guns at once
 	var guns := demons.filter(func(d): return not d.dead and d.fighter.weapon == "gun").size(); var deep := hall + 4 * lap; var r := randf()
-	if r < 0.12 + 0.05 * mini(deep, 5) and guns < 1 + deep / 3 and (deep > 0 or left_here < 4): return "gun"
+	if r < 0.12 + 0.05 * mini(deep, 5) and guns < 1 + deep / 3 and (deep > 0 or left_here < 4): return "gun" if deep == 0 or randf() < 0.45 else "rifle" if randf() < 0.55 else "shotgun"
 	return "club" if r > 0.72 - 0.05 * mini(deep, 5) else "bare"
 
 func _spots() -> Array:   # behind each tall thing, seen from you
@@ -486,10 +488,14 @@ func _shot_at(from: Vector3, dir: Vector3, _e: float, _d: DemonView) -> void:
 	var chest := _d.to_global(_d.body.bone_middle(_d._bone("torso"))) + Vector3.UP * 0.2; var out := from - chest; var w := _wall(chest, out.normalized(), out.length())      # a gun poked into a pillar shoots the pillar
 	if w.is_empty(): w = _wall(from, dir, 30.0)
 	else: w.distance = 0.0
-	fx.tracer(from, w.position if not w.is_empty() else from + dir * 20.0); fx.sound("pistol", from, 0.0, 0.92); fx.light(from + dir * 0.1, Color(1, 0.75, 0.4), 4.0, 0.07, 3.5); fx.throw("sparks", from + dir * 0.05, dir, null, 0.25)
-	var at := you.hit(from, dir)
-	if at >= 0.0 and (w.is_empty() or w.distance > at - 0.05): _hurt(0.16, from)
-	elif not w.is_empty(): fx.hit(w.material, w.position, w.normal, dir, 0.8)
+	var g: Dictionary = Fighter.GUNS[_d.fighter.kind]; fx.sound(g.sound, from, 2.0 if g.pellets > 1 else 0.0, 0.92); fx.light(from + dir * 0.1, Color(1, 0.75, 0.4), 4.0 if g.pellets < 2 else 8.0, 0.07, 3.5); fx.throw("sparks", from + dir * 0.05, dir, null, 0.25)
+	var side := dir.cross(Vector3.UP).normalized(); var up_ := side.cross(dir); var hurt := 0.0
+	for k in g.pellets:
+		var a := randf() * TAU; var o := tan(deg_to_rad(g.spread)) * sqrt(randf()); var to := (dir + side * cos(a) * o + up_ * sin(a) * o).normalized(); var h := w if g.pellets == 1 and g.spread == 0.0 or w.get("distance", 1.0) == 0.0 else _wall(from, to, 30.0); var at := you.hit(from, to)
+		if k < 3: fx.tracer(from, h.position if not h.is_empty() else from + to * 20.0)
+		if at >= 0.0 and (h.is_empty() or h.distance > at - 0.05): hurt += g.hurt
+		elif not h.is_empty(): fx.hit(h.material, h.position, h.normal, to, 0.8 if g.pellets == 1 else 0.4)
+	_hurt(hurt, from)
 
 func _tell(d: DemonView) -> void:   # tests: what went wrong, as it happens
 	d.fighter.struck.connect(func(a, v, _x): print("   %.1f hit %s %.1f m/s%s" % [clock, a, v, " while holding" if d.fighter.holding else ""])); d.fighter.missed.connect(func(a, by): print("   %.1f missed %s by %.2f, far %.2f" % [clock, a, by, d.fighter.distance(d.mind.target)])); d.fighter.held.connect(func(z): print("   %.1f took hold with %s" % [clock, ["right", "left"][z]]))
