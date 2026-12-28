@@ -9,7 +9,7 @@
 #   now shin_r           the same, but break off the slice that is running
 #   slice 8              minutes per slice
 #   threads 20           processor threads to use
-#   use coach_walk_2.exe a newer trainer from godot\bin (only files named coach_walk_N.exe or coach_crawl_N.exe)
+#   use coach_walk_2.exe a newer trainer from godot\bin (only files named coach_walk_N.exe, coach_crawl_N.exe or coach_arms_N.exe)
 #   pause                do nothing until this line is gone
 #   stop                 finish
 # coach\status.txt shows how things stand, coach\log.txt what was done.
@@ -29,6 +29,10 @@ $skills = [ordered]@{
     up = @{ file = "gaits/up.txt"; weight = 3.0; what = "getting up after a fall and walking on" }
     crawl = @{ file = "gaits/crawl.txt"; weight = 2.0; what = "rolling over and crawling to you" }
     crawl1 = @{ file = "gaits/crawl1.txt"; weight = 1.5; what = "crawling to you on one arm" }
+    rake = @{ file = "gaits/rake.txt"; weight = 1.5; what = "claws drawn back over the shoulder, raked down your face" }
+    overhead = @{ file = "gaits/overhead.txt"; weight = 1.0; what = "a blow straight down" }
+    backhand = @{ file = "gaits/backhand.txt"; weight = 1.0; what = "a backhand across the face" }
+    jab = @{ file = "gaits/jab.txt"; weight = 0.8; what = "a quick straight one" }
     quads_r = @{ file = "gaits/quads_r.txt"; weight = 1.5; what = "limping, front of one thigh gone" }
     glutes_r = @{ file = "gaits/glutes_r.txt"; weight = 1.5; what = "limping, side of one hip gone" }
     shin_r = @{ file = "gaits/shin_r.txt"; weight = 1.5; what = "limping, one shin gone" }
@@ -45,7 +49,7 @@ function Rate($name) {   # share of tries that succeed, from the result file; 0 
     return [double]$hit.Matches[0].Groups[1].Value / $of
 }
 function ReadPlan {
-    $p = @{ weight = @{}; next = ""; now = ""; slice = 8.0; threads = 0; walk = ""; crawl = ""; pause = $false; stop = $false; text = "" }
+    $p = @{ weight = @{}; next = ""; now = ""; slice = 8.0; threads = 0; walk = ""; crawl = ""; arms = ""; pause = $false; stop = $false; text = "" }
     if (-not (Test-Path -LiteralPath $planFile)) { return $p }
     try { $lines = @(Get-Content -LiteralPath $planFile) } catch { return $p }
     $p.text = $lines -join "`n"
@@ -55,7 +59,7 @@ function ReadPlan {
         elseif (($w[0] -eq "next" -or $w[0] -eq "now") -and $w.Count -ge 2 -and $skills.Contains($w[1])) { $p[$w[0]] = $w[1] }
         elseif ($w[0] -eq "slice" -and $w.Count -ge 2 -and [double]::TryParse($w[1], 'Float', $inv, [ref]$v)) { $p.slice = [Math]::Min(60, [Math]::Max(1, $v)) }
         elseif ($w[0] -eq "threads" -and $w.Count -ge 2 -and [double]::TryParse($w[1], 'Float', $inv, [ref]$v)) { $p.threads = [int]$v }
-        elseif ($w[0] -eq "use" -and $w.Count -ge 2 -and $w[1] -match '^coach_(walk|crawl)_\d+\.exe$') { $p[$Matches[1]] = $w[1] }
+        elseif ($w[0] -eq "use" -and $w.Count -ge 2 -and $w[1] -match '^coach_(walk|crawl|arms)_\d+\.exe$') { $p[$Matches[1]] = $w[1] }
         elseif ($w[0] -eq "pause") { $p.pause = $true } elseif ($w[0] -eq "stop") { $p.stop = $true }
     }
     return $p
@@ -120,6 +124,8 @@ while ($true) {
         $exe = Newest "crawl" $plan.crawl; $env:THREADS = "$threads"; $env:SEED = "$seed"
         if ($pick -eq "up") { $env:FALLS = "1"; $env:GOOD = "150"; $env:SEEDS = "12"; $env:JUDGES = "100"; $env:EACH = "2"; $env:SIGMA = "0.3"; $a = "godot/data/demon.mjb", "godot/native/stand.txt", "up", $m, "gaits/up.txt" }
         else { $env:JUDGES = "1"; $env:PER = $(if ($pick -eq "crawl1") { "20" } else { "8" }); if ($pick -eq "crawl1") { $env:ONE = "1" }; $a = "godot/data/demon.mjb", "godot/native/stand.txt", "whole", $m, "gaits" }
+    } elseif ($pick -in "rake", "overhead", "backhand", "jab") {
+        $exe = Newest "arms" $plan.arms; $env:THREADS = "$threads"; $env:SEED = "$seed"; $a = "godot/data/demon.mjb", "godot/native/stand.txt", $pick, $m, "gaits"
     } else {
         $exe = Newest "walk" $plan.walk; $have = Join-Path $here $skills[$pick].file; $given = Join-Path $here "godot/data/gaits/$pick.txt"
         if ($memory[$pick].slices -eq 0 -and (Test-Path -LiteralPath $given)) { Copy-Item -LiteralPath $given -Destination $have -Force }   # begin from the best limp known so far

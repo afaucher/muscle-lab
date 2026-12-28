@@ -20,8 +20,17 @@ var grip_side := -1; var grip_at := Vector3.ZERO; var holding := false; var _gri
 var _told := false; var _prop: Node3D; var _from: Transform3D; var _pass := 0.0; var _aim_time := 0.0; var _steady := 0.0
 
 func _init(d: DemonView) -> void:
-	demon = d; if attacks.is_empty(): attacks = JSON.parse_string(FileAccess.get_file_as_string("res://data/attacks.json"))
+	demon = d; if attacks.is_empty(): attacks = JSON.parse_string(FileAccess.get_file_as_string("res://data/attacks.json")); _learned()
 
+## Blows the coach has taught (tune/blows.cpp): used once three in four of them land hard. The file on this PC comes before the one that came with the game.
+static func _learned() -> void:
+	for q in [["swipe", "rake"], ["overhead", "overhead"], ["backhand", "backhand"], ["jab", "jab"]]:
+		for at in [ProjectSettings.globalize_path("res://") + "../gaits/", "res://data/gaits/"]:
+			var f: String = at + q[1] + ".txt"; var good := 0.0; if not FileAccess.file_exists(f): continue
+			for l in FileAccess.get_file_as_string(f).split("\n"):
+				if l.begins_with("arrived "): var w := l.split(" "); good = float(w[1]) / maxf(1.0, float(w[3]))
+				if l.begins_with("json ") and good > 0.75: var m = JSON.parse_string(l.substr(5)); if m: attacks[q[0]].merge({keys = m.keys, strong = m.strong, fast = m.fast, strike = 2}, true); print("learned blow: ", q[0], " ", good)
+			if good > 0.75: break
 func can_do() -> Dictionary: return demon.mind.can if demon.mind and demon.mind.can.size() else demon.can()
 
 ## Is this attack possible now, with what the body has left? side 0 = right, 1 = left.

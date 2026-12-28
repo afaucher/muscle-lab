@@ -33,7 +33,7 @@ const TESTS := [
 	["aim", "Attacks", "Aiming a pistol", "its first shot hits you at six metres", 25, "gun", "", "", "shoot", 6.0],
 	["aim_one", "Attacks", "Aiming with one arm dead", "its first shot hits you at six metres", 25, "gun", "", "arm", "shoot", 6.0],
 	["switch", "Attacks", "Changing hands", "gun arm dies; it changes hands and hits you", 30, "gun", "arm+", "", "switch", 6.0]]
-var rows := []; var ds := []; var many := 20
+var blows := []; var rows := []; var ds := []; var many := 20
 
 func _ready() -> void: _run_all()
 
@@ -51,7 +51,7 @@ func _set_up() -> void:
 			if OS.has_environment("TALK"): print("     missed %s by %.2f, far %.2f, pelvis height, off heading %.2f, reached %.2f" % [what, by, d.fighter.distance(d.mind.feet), d.body.off_heading(d.to_local(d.mind.feet)), d.body.arm_state().get("top_speed", 0.0)])
 			if q.end == "" and q.kind == "hit": q.end = "missed by %d cm" % roundi(100 * by) if by < 5.0 else "knocked out of the blow")
 		d.fighter.fired.connect(func(from: Vector3, dir: Vector3, _e): _event(q, "shot", from, dir))
-		d.fighter.struck.connect(func(_a, _v, p): _event(q, "hit", p, Vector3.ZERO))
+		d.fighter.struck.connect(func(a_, v_, p): _event(q, "hit", p, Vector3.ZERO); if q.kind == "hit" and not a_ in ["bite", "grab"]: blows.append(v_); if OS.has_environment("BLOWS"): print("      %s %.1f m/s top %.1f" % [a_, v_, d.body.arm_state().get("top_speed", 0.0)]))
 		d.fighter.fired.connect(func(from: Vector3, dir: Vector3, _e): if q.end == "" and q.kind in ["shoot", "switch"] and not (q.kind == "switch" and d.body.arm_state().weapon_side == 0): var by: float = q.you.hit(from, dir); var c_: Vector3 = q.you.axis(1.2); q.end = "ok" if by > 0.0 else "wide by %d cm" % roundi(100 * maxf(0.0, (c_ - from - dir * (c_ - from).dot(dir)).length() - 0.17)))
 
 func _run_all() -> void:
@@ -74,8 +74,9 @@ func _over(_q: Dictionary, _t: Array, _c: float) -> void: pass
 func _event(_q: Dictionary, _what: String, _at: Vector3, _dir: Vector3) -> void: pass
 
 func _line(r: Dictionary) -> void:
+	if r.get("blow", 0.0) > 0.0: r.why["lands at %.1f m/s" % r.blow] = 0
 	var worst := []; for k in r.why: worst.append([r.why[k], k])
-	worst.sort_custom(func(x, y): return x[0] > y[0]); print("%-13s %-32s %3d of %-3d %s  %5.1f s   %s" % [r.id, r.what, r.ok, r.of, _grade(r.ok, r.of), r.secs, ", ".join(worst.slice(0, 3).map(func(w): return "%s x%d" % [w[1], w[0]]))])
+	worst.sort_custom(func(x, y): return x[0] > y[0]); print("%-13s %-32s %3d of %-3d %s  %5.1f s   %s" % [r.id, r.what, r.ok, r.of, _grade(r.ok, r.of), r.secs, ", ".join(worst.slice(0, 3).map(func(w): return "%s%s" % [w[1], " x%d" % w[0] if w[0] > 0 else ""]))])
 static func _grade(ok: int, of: int) -> String:
 	if of == 0: return "-"
 	var p := float(ok) / of; return "A" if p >= 0.9 else "B" if p >= 0.75 else "C" if p >= 0.55 else "D" if p >= 0.3 else "F"
@@ -90,6 +91,7 @@ func _cripple(d: DemonView, what: String, side: String) -> void:
 func _test(t: Array) -> Dictionary:
 	var ok := 0; var why := {}; var secs := []; var begun := 0; var done := 0
 	for q in ds: q.n = -1; q.end = ""
+	blows.clear()
 	while done < many:
 		for q in ds:
 			var d: DemonView = q.d; d.body.sync(); d.refresh(1.0); d.fighter.watch(); var c: float = d.body.status().time
@@ -106,7 +108,7 @@ func _test(t: Array) -> Dictionary:
 			_live(q, t, c)
 		for q in ds: if q.n >= 0: q.d.body.advance(2)
 	var mean := 0.0; for x in secs: mean += x / secs.size()
-	return {id = t[0], group = t[1], what = t[2], pass_is = t[3], ok = ok, of = done, secs = snappedf(mean, 0.1), metres = t[9], why = why}
+	return {id = t[0], group = t[1], what = t[2], pass_is = t[3], ok = ok, of = done, secs = snappedf(mean, 0.1), metres = t[9], why = why, blow = snappedf(blows.reduce(func(x, y): return x + y, 0.0) / maxf(1.0, blows.size()), 0.1)}
 
 func _live(q: Dictionary, t: Array, c: float) -> void:
 	if OS.has_environment("WHY") and c > 0.5: var g_: Dictionary = q.d.body.crawl_state(); if g_.doing != q.get("was_", ""): q.was_ = g_.doing; q.log = q.get("log", []) + ["%.0f %s%s" % [c, g_.doing, " near %.2f" % g_.nearest if g_.nearest < 5 else ""]]

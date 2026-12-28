@@ -113,6 +113,7 @@ func choose_attack(far: float) -> Dictionary:
 	for a in Fighter.attacks:
 		if (a == "grab") != (far < 0.5) or a == "brace" or far > demon.fighter.reach(a) + (-0.18 if a == "club" and demon.settled < 1.2 else 0.02): continue
 		if demon.fighter.weapon == "club" and a != "club": continue
+		if OS.has_environment("ATT") and a != OS.get_environment("ATT"): continue
 		for side in 2:
 			if not demon.fighter.able(a, side): continue
 			var z := "_r" if side == 0 else "_l"; var s: float = nature.likes.get(a, 1.0) * (0.3 + 0.7 * minf(can["swing" + z], can["reach" + z])) * randf_range(0.5, 1.0) * (0.35 if a == last_blow else 1.0); if s > top: top = s; best = {name = a, side = side}

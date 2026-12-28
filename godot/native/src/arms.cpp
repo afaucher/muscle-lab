@@ -37,7 +37,7 @@ double Arms::reach(int s, VectorXd &q, const V3 &at, int what, const V3 *dir, in
 }
 double Arms::length() const { return mv.keys.empty() ? 0 : mv.keys.back().t / pace; }
 void Arms::strike(const Move &m, int s, const V3 &at, double pc) {
-	mv = m; act = STRIKE; side = s; target = at; pace = pc; t = 0; topSpeed = hitSpeed = behind = 0; nearest = 9; hit = false; haveTip = false; b.guard = 2; for (int o = 0; o < 2; o++) { from[o].resize(7); for (int i = 0; i < 7; i++) from[o][i] = armJ[o][i] >= 0 ? b.d->qpos[b.ind[armJ[o][i]]] : 0; }
+	mv = m; act = STRIKE; side = s; target = at; pace = pc; t = 0; topSpeed = hitSpeed = behind = 0; nearest = 9; hit = false; touch = -1; haveTip = false; b.guard = 2; for (int o = 0; o < 2; o++) { from[o].resize(7); for (int i = 0; i < 7; i++) from[o][i] = armJ[o][i] >= 0 ? b.d->qpos[b.ind[armJ[o][i]]] : 0; }
 	if (mv.seek && mv.strike >= 0 && mv.strike < (int)mv.keys.size()) { Move::Key &h = mv.keys[mv.strike]; double sg = s ? -1 : 1; VectorXd q(7), q1; for (int i = 0; i < 7; i++) q[i] = h.arm[i] * D; q1 = q; V3 sh = Map<const V3>(b.d->xpos + 3 * bShoulder[s]), past = at + (at - sh).normalized() * mv.far + V3(0, 0, mv.up); short_ = max(0., (at - sh).norm() - (weapon == CLUB && s == armed ? 1.05 : .72)); reach(s, q1, past, 0, nullptr, 30, sg * h.twist, h.lean); for (int i = 0; i < 7; i++) h.arm[i] += min(50., max(-50., (q1[i] - q[i]) / D)); }
 }
 VectorXd Arms::point(const V3 &at) {
@@ -51,7 +51,7 @@ static const double STRONG[7] = {55, 65, 35, 45, 7, 7, 7};                  // m
 static double ease(double x) { x = min(1., max(0., x)); return x * x * x * (10 - 15 * x + 6 * x * x); }
 void Arms::track(int s, const VectorXd &q, const VectorXd &v, const VectorXd &a, double kp, double w) {
 	kp *= ARM[3]; w *= ARM[4]; b.guard = ARM[5];
-	double worst = 0; for (int i = 0; i < 7; i++) { int j = armJ[s][i]; if (j < 0) continue; double e = q[i] - b.d->qpos[b.ind[j]], ev = v[i] - b.d->qvel[b.ind[j]], M = b.Mr.rows() == b.n ? max(1e-3, b.Mr(j, j)) : 1, cap = min(400., ARM[2] * STRONG[i] / M), acc = min(cap, max(-cap, a[i] + kp * e + ARM[1] * sqrt(kp) * ev)); b.hold[j] = 0; b.H(j, j) += w; b.rhs[j] += w * acc; b.wish[j] = min(ARM[7], max(-ARM[7], v[i] + ARM[0] * sqrt(kp) * e)); if (i < 4) worst = max(worst, fabs(e)); } if (s == side) behind = worst;
+	double worst = 0; for (int i = 0; i < 7; i++) { int j = armJ[s][i]; if (j < 0) continue; double e = q[i] - b.d->qpos[b.ind[j]], ev = v[i] - b.d->qvel[b.ind[j]], M = b.Mr.rows() == b.n ? max(1e-3, b.Mr(j, j)) : 1, cap = min(400., (act == STRIKE ? mv.strong : 1) * ARM[2] * STRONG[i] / M), acc = min(cap, max(-cap, a[i] + kp * e + ARM[1] * sqrt(kp) * ev)); b.hold[j] = 0; b.H(j, j) += w; b.rhs[j] += w * acc; double fw = act == STRIKE && mv.fast > 0 ? mv.fast : ARM[7]; b.wish[j] = min(fw, max(-fw, v[i] + ARM[0] * sqrt(kp) * e)); if (i < 4) worst = max(worst, fabs(e)); } if (s == side) behind = worst;
 }
 void Arms::tasks(MuscleBody &) {
 	if (act == REST) return; VectorXd z = VectorXd::Zero(7), q(7), v = z, a = z;
@@ -68,7 +68,7 @@ void Arms::tasks(MuscleBody &) {
 }
 void Arms::after() {
 	if (act == REST) return; t += b.dt * (act == AIM ? 1 : pace * min(1., max(.2, 1 - (behind - (weapon == CLUB ? 0.0 : .35)) / (weapon == CLUB ? 0.4 : .8)))); if (act == AIM) return;
-	V3 p = tip(side); if (haveTip) { double v = (p - lastTip).norm() / b.dt; if (t > .1) topSpeed = max(topSpeed, v); V3 e = p - lastTip; double s = min(1., max(0., (target - lastTip).dot(e) / max(1e-9, e.squaredNorm()))), r = (lastTip + s * e - target).norm(); if (weapon == CLUB && side == armed) for (double c = .35; c < .8; c += .15) r = min(r, (grip(side) + along(side) * CLUB_LEN * c - target).norm()); if (r < nearest) { nearest = r; hitAt = p; nearT = t; } if (!hit && r < hitRadius + (weapon == CLUB && side == armed ? .04 : 0) && t > (mv.strike > 0 ? .6 * mv.keys[mv.strike - 1].t + .4 * mv.keys[mv.strike].t : 0)) { hit = true; hitSpeed = v; hitAt = p; } } lastTip = p; haveTip = true;
+	V3 p = tip(side); if (haveTip) { double v = (p - lastTip).norm() / b.dt; if (t > .1) topSpeed = max(topSpeed, v); V3 e = p - lastTip; double s = min(1., max(0., (target - lastTip).dot(e) / max(1e-9, e.squaredNorm()))), r = (lastTip + s * e - target).norm(); if (weapon == CLUB && side == armed) for (double c = .35; c < .8; c += .15) r = min(r, (grip(side) + along(side) * CLUB_LEN * c - target).norm()); if (r < nearest) { nearest = r; hitAt = p; nearT = t; } bool in = r < hitRadius + (weapon == CLUB && side == armed ? .04 : 0) && t > (mv.strike > 0 ? .6 * mv.keys[mv.strike - 1].t + .4 * mv.keys[mv.strike].t : 0); if (!hit && in) { if (touch < 0) touch = t; if (v > hitSpeed) { hitSpeed = v; hitAt = p; } } if (!hit && touch >= 0 && (!in || t > touch + .12 || v < .75 * hitSpeed)) hit = true; } lastTip = p; haveTip = true;
 	if (t > mv.keys.back().t + mv.hold) rest();
 }
 Move Arms::swipe() { return {{{.50, {-25, 88, -30, 75, 30, 0, -10}, -14, 4}, {.68, {62, 84, 10, 35, 40, 0, -5}, 6, -8}, {.90, {118, 62, 45, 50, 55, 0, 10}, 20, -10}, {1.5, {64, 50, 15, 75, 45, 0, -8}, 0, 0}}, 1}; }
