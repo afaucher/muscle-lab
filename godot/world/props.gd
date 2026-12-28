@@ -76,6 +76,17 @@ static func tube_light(k: DockKit, x: Transform3D, mat: String) -> void:
 		k.box("metal", x * DockKit.at(Vector3(s * 0.645, -0.045, 0)), Vector3(0.03, 0.06, 0.15), 0.004, white)
 		k.lathe(mat, x * Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3(0.62, -0.055, s * 0.042)), [Vector2(0.0, 0.0), Vector2(0.013, 0.0), Vector2(0.015, 0.02), Vector2(0.015, 1.22), Vector2(0.013, 1.24), Vector2(0.0, 1.24)], 8)
 
+## Work light on a bracket; it shines along its own -Z. up: how far above it the cable is fixed.
+static func flood(k: DockKit, x: Transform3D, mat: String, back: Vector3) -> void:
+	var dark := Color(0.13, 0.13, 0.12, 0.4); var yellow := Color(0.42, 0.27, 0.03, 0.40)
+	k.box("metal", x * DockKit.at(Vector3(0, 0, 0.065)), Vector3(0.36, 0.25, 0.09), 0.014, yellow); k.box(mat, x * DockKit.at(Vector3(0, 0, 0.018)), Vector3(0.31, 0.20, 0.01), 0.003)
+	for s in [-1.0, 1.0]: k.box("metal", x * DockKit.at(Vector3(s * 0.175, 0, -0.012)), Vector3(0.012, 0.25, 0.08), 0.003, dark); k.box("metal", x * DockKit.at(Vector3(s * 0.20, 0, 0.09)), Vector3(0.016, 0.035, 0.14), 0.004, dark, 1.0)
+	k.box("metal", x * DockKit.at(Vector3(0, 0.128, -0.022)), Vector3(0.36, 0.010, 0.10), 0.003, dark)
+	for i in 5: k.box("metal", x * DockKit.at(Vector3(-0.12 + 0.06 * i, 0, 0.12)), Vector3(0.010, 0.20, 0.03), 0.002, dark)
+	for i in 3: k.tube("metal", x, PackedVector3Array([Vector3(-0.10 + 0.10 * i, -0.115, -0.012), Vector3(-0.10 + 0.10 * i, 0.115, -0.012)]), 0.003, 5, dark, 1.0)
+	k.box("metal", x * DockKit.at(Vector3(0, 0, 0.165)), Vector3(0.416, 0.035, 0.016), 0.004, dark, 1.0); var y := x * Vector3(0, 0, 0.17); k.tube("metal", DockKit.at(Vector3.ZERO), PackedVector3Array([y, back]), 0.014, 7, dark, 1.0)
+	k.tube("metal", DockKit.at(Vector3.ZERO), DockKit.bend([x * Vector3(0.05, -0.05, 0.11), x * Vector3(0.05, -0.22, 0.20), back + Vector3(0, -0.10, 0), Vector3(back.x, 4.15, back.z)], 0.08), 0.007, 5, Color(0.03, 0.03, 0.03, 0.05))
+
 ## Caged warning lamp on a wall; +Z points away from the wall.
 static func red_lamp(k: DockKit, x: Transform3D) -> void:
 	var dark := Color(0.12, 0.12, 0.12, 0.45)

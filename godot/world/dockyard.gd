@@ -8,6 +8,12 @@ extends Node3D
 		quality = v
 		if env: _set_quality()
 
+## The lighting of the first version: a key, a rim and three lights on the demons alone, none of them with a lamp to come from.
+@export var staged := false:
+	set(v):
+		staged = v
+		if env: _set_quality()
+
 ## Solid things a demon can hide behind: {position (on the floor), size, yaw, material}. size is already the box around it in world axes.
 var covers: Array[Dictionary] = []
 
@@ -48,7 +54,7 @@ var more := []      # the passages that hang on this hall, for bullets
 var solids: Array[Dictionary] = []
 var _tubes := []   # {light, base, group}
 var _glow := {}    # emissive materials, by group
-var _red := []; var _ground: ShaderMaterial; var _beacon: SpotLight3D; var _lamp_dir: PackedVector4Array; var _probe: ReflectionProbe; var _smoke: MultiMeshInstance3D; var _steam: MultiMeshInstance3D; var _rain: MultiMeshInstance3D; var _second: Array[Light3D] = []; var _on_demons := []; var _t := 0.0
+var _red := []; var _ground: ShaderMaterial; var _beacon: SpotLight3D; var _lamp_dir: PackedVector4Array; var _probe: ReflectionProbe; var _smoke: MultiMeshInstance3D; var _steam: MultiMeshInstance3D; var _rain: MultiMeshInstance3D; var _second: Array[Light3D] = []; var _on_demons := []; var _floods := []; var _staged := []; var _t := 0.0
 
 func _ready() -> void:
 	var k := DockKit.new(); k.rng.seed = 20 + variant * 7
@@ -174,7 +180,15 @@ const TUBES := [
 	[Vector3(5.3, 3.0, -8.0), 1.57, 0.0, "tube_a", 2.2], [Vector3(0.6, 3.0, -13.2), 1.5, 0.0, "tube", 2.8], [Vector3(-5.0, 3.0, -14.6), 0.1, 0.0, "tube", 2.4], [Vector3(0.7, 3.0, -18.8), 0.0, 0.0, "tube", 2.4], [Vector3(0.6, 3.05, 3.0), 1.57, 0.0, "tube", 1.6]]
 const REDS := [[Vector3(3.5 - 0.41, 2.55, -0.3), -PI * 0.5], [Vector3(3.5, 2.55, -5.5 + 0.41), 0.0], [Vector3(7.2, 2.6, -6.6), -PI * 0.5], [Vector3(-3.5, 2.65, -7.2), 0.0], [Vector3(-2.5, 2.7, -22.0), 0.0]]
 
+## Work lights somebody bolted up: where, what they point at, what they are fixed to, colour (warm or cold), energy, angle
+const FLOODS := [
+	[Vector3(-2.42, 2.62, 0.02), Vector3(1.1, 0.55, -4.4), Vector3(-2.59, 2.62, -0.12), "warm", 11.0, 52],
+	[Vector3(2.93, 2.72, -5.28), Vector3(-0.7, 0.75, 0.6), Vector3(3.09, 2.72, -5.42), "cold", 5.0, 46],
+	[Vector3(1.6, 3.4, -12.6), Vector3(0.1, 0.7, 0.5), Vector3(1.6, 4.1, -12.9), "cold", 7.5, 40]]
+
 func _lamps(k: DockKit) -> void:
+	for g in [["warm", Color(1.0, 0.84, 0.62), 9.0], ["cold", Color(0.72, 0.87, 1.0), 7.0]]: var m := StandardMaterial3D.new(); m.albedo_color = Color(0.03, 0.03, 0.03); m.emission_enabled = true; m.emission = g[1]; m.emission_energy_multiplier = g[2]; m.roughness = 0.15; _glow[g[0]] = m
+	for q in FLOODS: DockProps.flood(k, Transform3D(Basis.looking_at(q[1] - q[0]), q[0]), q[3], q[2])
 	for g in [["tube", Color(0.80, 0.93, 1.0), 7.0], ["tube_a", Color(0.80, 0.93, 1.0), 7.0], ["tube_b", Color(0.84, 0.95, 1.0), 7.0], ["red", Color(1.0, 0.07, 0.02), 5.0]]:
 		var m := StandardMaterial3D.new(); m.albedo_color = Color(0.02, 0.02, 0.02) if g[0] != "red" else Color(0.3, 0.01, 0.005); m.emission_enabled = true; m.emission = g[1]; m.emission_energy_multiplier = g[2]; m.roughness = 0.2; _glow[g[0]] = m
 	for q in TUBES:
@@ -202,18 +216,22 @@ func _spot(at: Vector3, to: Vector3, col: Color, energy: float, angle: float, re
 	var l := SpotLight3D.new(); add_child(l); l.look_at_from_position(at, to, Vector3.UP if absf((to - at).normalized().y) < 0.99 else Vector3.RIGHT); l.light_color = col; l.light_energy = energy; l.spot_angle = angle; l.spot_range = reach; l.spot_attenuation = fall; l.spot_angle_attenuation = 0.8; l.shadow_enabled = shadow; l.shadow_bias = 0.03; return l
 
 func _lights() -> void:
-	# 1. warm key over the player's shoulder: the light the demons are read by
+	# What there is now: light only comes out of lamps you can see. The lights of the first version, which had no lamp or reached only the demons, are kept to compare with (`staged`).
+	for q in FLOODS:
+		var l := _spot(q[0] + (q[1] - q[0]).normalized() * 0.06, q[1], TINT[variant][0].lerp(Color(1.0, 0.72, 0.42), 0.55) if q[3] == "warm" else Color(0.62, 0.82, 1.0), q[4], q[5], 20, true, 0.75); l.light_size = 0.09; l.light_volumetric_fog_energy = 0.9; l.light_specular = 0.7 if q[3] == "warm" else 0.18; _second.append(l); _floods.append(l)
+	# (staged) 1. warm key over the player's shoulder: the light the demons are read by
 	var key := _spot(Vector3(-1.7, 3.35, 5.4), Vector3(0.35, 0.9, -2.0), TINT[variant][0], 5.4, 47, 24, true, 0.7); key.light_size = 0.06; key.light_volumetric_fog_energy = 0.15
-	# 2. cold light from deep in the hall: rims on the demons, long shadows towards the player
+	# (staged) 2. cold light from deep in the hall: rims on the demons, long shadows towards the player
 	var rim := _spot(Vector3(1.6, 3.4, -12.6), Vector3(0.1, 0.7, 0.5), Color(0.62, 0.82, 1.0), 9.0, 40, 24, true, 0.6); rim.light_size = 0.08; rim.light_volumetric_fog_energy = 0.8; _second.append(rim); rim.light_specular = 0.0   # its mirror image in the puddles would blind you
 	# 3. daylight, or something like it, behind the far shutter (no shadow needed: the walls face away from it)
 	var back := _spot(Vector3(0.4, 1.5, -21.6), Vector3(0.2, 0.1, -13.0), Color(0.75, 0.88, 1.0), 9.0, 50, 12, false, 0.7); back.light_volumetric_fog_energy = 3.0
 	var out := OmniLight3D.new(); out.position = Vector3(0.4, 1.2, -24.0); out.light_color = Color(0.75, 0.88, 1.0); out.light_energy = 14.0; out.omni_range = 5.0; add_child(out)
-	# lights that only reach the demons (layer 1): a soft fill from the camera, and a cold edge from behind on the other side
+	# (staged) lights that only reach the demons (layer 1): a soft fill from the camera, and a cold edge from behind on the other side
 	var fill := _spot(Vector3(-2.7, 2.5, 5.0), Vector3(0.3, 1.0, -2), Color(1.0, 0.80, 0.60), 0.75, 60, 22, false, 0.25); fill.light_cull_mask = 1; fill.light_specular = 0.3; fill.light_volumetric_fog_energy = 0.0
 	var edge := _spot(Vector3(-4.6, 3.0, -11.5), Vector3(0.3, 1.1, 1.0), Color(0.55, 0.75, 1.0), 4.5, 48, 24, false, 0.4); edge.light_cull_mask = 1; edge.light_volumetric_fog_energy = 0.0
 	var edge2 := _spot(Vector3(4.6, 3.0, -11.5), Vector3(-0.3, 1.1, 1.0), Color(0.6, 0.8, 1.0), 2.2, 48, 24, false, 0.4); edge2.light_cull_mask = 1; edge2.light_volumetric_fog_energy = 0.0
 	for l in [fill, edge, edge2]: l.shadow_bias = 0.02; l.shadow_normal_bias = 0.6; l.light_size = 0.05; _on_demons.append(l)
+	_staged.append_array([key, rim, fill, edge, edge2])
 	for q in TUBES:   # each tube throws a pool of light down and a little back up at the ceiling
 		var l := _spot(q[0] + Vector3(0, -0.06, 0), Vector3(q[0].x, 0, q[0].z) + (Vector3(0.5, 0, 0.3) if q[2] < -0.2 else Vector3.ZERO), TINT[variant][1], q[4], 76, 6.5, false, 0.9); l.light_specular = 0.0; l.light_volumetric_fog_energy = 1.5;   # the floor mirrors the tubes themselves
 		_tubes.append({light = l, base = q[4], group = q[3]})
@@ -245,6 +263,10 @@ func _set_quality() -> void:
 	var hi := quality == "high"; env.volumetric_fog_enabled = hi; env.ssr_enabled = hi; env.ssao_enabled = hi; env.ssil_enabled = hi; env.fog_density = 0.72 if hi else 0.9
 	for l in _second: l.shadow_enabled = hi
 	for l in _on_demons: l.shadow_enabled = hi      # the lights that touch only them: without shadows of their own they look pasted on
+	for l in _staged: l.visible = staged
+	for l in _floods: l.visible = not staged
+	for g in ["warm", "cold"]: _glow[g].emission_enabled = not staged
+	env.tonemap_exposure = 1.15 if staged else 1.18
 	_smoke.multimesh.visible_instance_count = -1 if hi else 9; _steam.multimesh.visible_instance_count = -1 if hi else 6; _rain.multimesh.visible_instance_count = -1 if hi else 160
 
 # ---- for the game

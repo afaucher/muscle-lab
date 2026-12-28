@@ -38,6 +38,7 @@ void fragment() {
 	col *= mix(1.0, 0.48, damp); col = mix(col, col * vec3(0.55, 0.58, 0.58), water); col *= 1.0 - 0.8 * low * (1.0 - 0.6 * water);
 	float rough = mix(0.86, 0.27 + 0.20 * C.g, damp); rough = mix(rough, 0.24, oil * 0.6 * (1.0 - water)); rough = mix(rough, 0.035, water);
 	float dry = 1.0 - water; float k = (0.0035 + 0.004 * worn) * dry; vec3 n = bump(NORMAL, TANGENT, BINORMAL, C.r * k + C.g * 0.0015 * dry + C.a * 0.002 * worn * dry, Cu.r * k + Cu.g * 0.0015 * dry + Cu.a * 0.002 * worn * dry, Cv.r * k + Cv.g * 0.0015 * dry + Cv.a * 0.002 * worn * dry, e, 1.0);
+	n = press(n, VERTEX, (-0.007 * joint - 0.005 * crack - 0.005 * worn + 0.0012 * keep) * dry - 0.004 * water, 1.0);
 	vec2 far = fwidth(u); float near = 1.0 - smoothstep(0.006, 0.03, max(far.x, far.y)); vec2 r = vec2(0.0);
 	if (water > 0.01 && near > 0.0) r = (drops(u, 0.62, TIME) + drops(u + 0.31, 0.47, TIME * 1.1)) * 0.10 * near;
 	r += (vec2(texture(tex, u * 0.5 + TIME * 0.006).r, texture(tex, u * 0.5 + 0.5 - TIME * 0.005).r) - 0.5) * 0.012;

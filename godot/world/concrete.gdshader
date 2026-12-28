@@ -25,12 +25,12 @@ void fragment() {
 	// water that has run down for years, and dirt in the corners
 	float run = texture(tex, vec2(u.x * 0.8, u.y * 0.045 + seed)).r * 0.7 + texture(tex, vec2(u.x * 3.1, u.y * 0.08)).r * 0.3; float streak = smoothstep(0.50, 0.70, run) * side;
 	col = mix(col, col * vec3(0.30, 0.32, 0.31), streak * (0.35 + 0.65 * smoothstep(2.6, 0.2, top))); float lime = smoothstep(0.70, 0.78, run + 0.08 * C.r) * side; col = mix(col, vec3(0.42, 0.42, 0.38), lime * 0.35);
-	float rough = 0.88 - 0.38 * streak;
+	float rough = 0.88 - 0.38 * streak; float deep = -0.018 * smoothstep(0.845, 0.92, sp) - 0.005 * crack - 0.014 * tie - 0.0035 * board * smoothstep(0.35, 0.55, A.g + B.r * 0.5 - 0.1);
 	// paint, rubbed and flaked off
 	if (kind > 0.5 && kind < 2.5) {
 		float line = paint_top + (B.r - 0.5) * 0.05; float on = (1.0 - smoothstep(line, line + 0.012, wp.y)) * side;
 		float wear = A.r * 0.35 + B.r * 0.45 + C.r * 0.35 + 0.22 * smoothstep(0.55, 0.0, wp.y) + 0.10 * smoothstep(0.12, 0.0, ed) + 0.12 * streak; float keep = (1.0 - smoothstep(0.66, 0.69, wear)) * on * (1.0 - gone);
-		vec3 pc = paint * (0.55 + 0.6 * B.r) * (0.75 + 0.45 * C.g); pc = mix(pc, pc * 0.35, streak * 0.6); col = mix(col, pc, keep * 0.94); rough = mix(rough, 0.55 - 0.15 * streak, keep);
+		vec3 pc = paint * (0.55 + 0.6 * B.r) * (0.75 + 0.45 * C.g); pc = mix(pc, pc * 0.35, streak * 0.6); deep += 0.0016 * keep; col = mix(col, pc, keep * 0.94); rough = mix(rough, 0.55 - 0.15 * streak, keep);
 		float lip = on * smoothstep(0.64, 0.665, wear) * (1.0 - smoothstep(0.69, 0.72, wear)); col *= 1.0 - 0.35 * lip;
 	}
 	if ((kind > 0.5 && kind < 1.5) || kind > 4.5) {   // yellow and black on the corners
@@ -44,6 +44,6 @@ void fragment() {
 	inner = mix(inner, vec3(0.15, 0.095, 0.06), spall * 0.25 * B.g); col = mix(col, inner, gone * (rock ? 0.4 : 1.0)); col *= 1.0 - 0.35 * rim; rough = mix(rough, 0.95, gone);
 	float grime = smoothstep(0.55, 0.0, wp.y + (B.r - 0.5) * 0.5) * (rock ? 0.3 : 0.65) + smoothstep(0.7, 0.0, top) * 0.45 * side; col *= 1.0 - grime; rough = mix(rough, 0.35, smoothstep(0.35, 0.0, wp.y) * 0.7);
 	float k = 0.0035 + 0.007 * gone; float h = C.r * k + C.g * 0.0012 + C.a * 0.003 * gone, hu = Cu.r * k + Cu.g * 0.0012 + Cu.a * 0.003 * gone, hv = Cv.r * k + Cv.g * 0.0012 + Cv.a * 0.003 * gone;
-	vec3 n = bump(NORMAL, TANGENT, BINORMAL, h, hu, hv, e, 1.0); n = bump(n, TANGENT, BINORMAL, B.r, Bu, Bv, 0.012, 0.022); NORMAL = n;
+	vec3 n = bump(NORMAL, TANGENT, BINORMAL, h, hu, hv, e, 1.0); n = bump(n, TANGENT, BINORMAL, B.r, Bu, Bv, 0.012, 0.022); NORMAL = press(n, VERTEX, deep * smoothstep(0.012, 0.035, ed), 1.3);
 	ALBEDO = col; ROUGHNESS = rough; SPECULAR = 0.35; AO = 1.0 - 0.7 * max(crack, max(tie, rim * 0.6)); AO_LIGHT_AFFECT = 0.4;
 }

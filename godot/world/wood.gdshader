@@ -8,5 +8,5 @@ void fragment() {
 	vec3 col = mix(vec3(0.080, 0.056, 0.036), vec3(0.235, 0.175, 0.115), smoothstep(0.25, 0.75, g)) * (0.75 + 0.5 * fract(seed * 13.7)); float grey = smoothstep(0.35, 0.7, B.r + 0.25 * fract(seed * 5.3)); col = mix(col, vec3(dot(col, vec3(0.4))) * vec3(1.02, 0.98, 0.9), grey * 0.6);
 	col *= 1.0 - 0.6 * smoothstep(0.52, 0.72, B.r * 0.6 + C.r * 0.4); col *= mix(0.45, 1.0, smoothstep(0.0, 0.016, ed + (C.g - 0.5) * 0.008)); col *= mix(0.5, 1.0, smoothstep(0.0, 0.45, wp.y));
 	vec2 q = vec2(max(hs.x, max(hs.y, hs.z)) - 0.045 - abs(UV.x), abs(abs(UV.y) - 0.026)); float nail = 1.0 - smoothstep(0.0035, 0.005, length(q)); col = mix(col, vec3(0.05, 0.03, 0.022), nail);
-	NORMAL = bump(NORMAL, TANGENT, BINORMAL, g, gu, gv, 0.003, 0.0022); ALBEDO = col; ROUGHNESS = 0.82 - 0.25 * smoothstep(0.4, 0.0, wp.y); SPECULAR = 0.3;
+	NORMAL = bump(NORMAL, TANGENT, BINORMAL, g, gu, gv, 0.003, 0.0030); NORMAL = press(NORMAL, VERTEX, -0.002 * nail - 0.004 * (1.0 - smoothstep(0.0, 0.016, ed + (C.g - 0.5) * 0.008)) + 0.0009 * texture(tex, vec2(u.x * 9.0, u.y * 0.25)).r - 0.003 * smoothstep(0.60, 0.75, B.r * 0.6 + C.r * 0.4), 0.9); ALBEDO = col; ROUGHNESS = 0.82 - 0.25 * smoothstep(0.4, 0.0, wp.y); SPECULAR = 0.3;
 }

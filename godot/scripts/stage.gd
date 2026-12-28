@@ -7,7 +7,7 @@ const EMPTY_SOUND := "dry"
 const SHOTS := {shot = "pistol", boom = "explosive", tick = "rifle", blast = "shotgun", thump = "thud"}
 const STAND := Vector3(0, 1.55, 4.3)
 
-var dock: Dockyard; var halls: Array[Dockyard] = [null, null, null, null]; var hall := 0; var lap := 0
+var staged := false; var torch := SpotLight3D.new(); var dock: Dockyard; var halls: Array[Dockyard] = [null, null, null, null]; var hall := 0; var lap := 0
 var gun: FirstPerson; var you: PlayerBody; var hud: Hud; var warn: Warning; var cross: Control; var dark: ColorRect; var fx: Impact; var loose: Loose
 var pool: Array[DemonView] = []      # every body made so far; `demons` are the ones in play
 var most := 6                        # bodies thinking and walking at once, for the PC's sake
@@ -31,7 +31,7 @@ const AT_ENTRY := Transform3D(Basis.IDENTITY, Vector3(0, 0, 8.4 + Passage.LONG))
 func _hang(n: int) -> void:
 	hall = n % 4; if dock: dock.visible = false; dock.process_mode = Node.PROCESS_MODE_DISABLED
 	if air == null: air = WorldEnvironment.new(); add_child(air)
-	if halls[hall] == null: halls[hall] = Dockyard.new(); halls[hall].variant = hall; halls[hall].shared_world = true; add_child(halls[hall])
+	if halls[hall] == null: halls[hall] = Dockyard.new(); halls[hall].variant = hall; halls[hall].shared_world = true; halls[hall].staged = staged; add_child(halls[hall])
 	dock = halls[hall]; dock.visible = true; dock.process_mode = Node.PROCESS_MODE_INHERIT; air.environment = dock.env; dock.env.fog_light_color = Dockyard.TINT[hall][2]
 	if way_in == null: way_in = Passage.new(); add_child(way_in); way_out = Passage.new(); add_child(way_out)
 	way_in.place(AT_ENTRY); way_out.place(AT_EXIT); _hard()
@@ -209,6 +209,7 @@ func _unhandled_input(e: InputEvent) -> void:
 			KEY_EQUAL, KEY_KP_ADD: most = mini(most + 1, 12); _say("Up to %d at once" % most)
 			KEY_MINUS, KEY_KP_SUBTRACT: most = maxi(most - 1, 1); _say("Up to %d at once" % most)
 			KEY_L: for h in halls: if h: h.quality = "low" if h.quality == "high" else "high"
+			KEY_K: staged = not staged; for h in halls: if h: h.staged = staged
 			KEY_F1: Engine.time_scale = 1.0; PhysicsServer3D.set_active(true); Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; get_tree().change_scene_to_file("res://range.tscn")
 
 # ---- the director
@@ -412,6 +413,13 @@ func _pull(at = null) -> void:
 func aim(at: Vector2) -> void: var was := climb; climb = 0.0; super(at); climb = minf(was + [0.9, 1.3, 0.45, 2.2][tool], 4.0)
 
 ## The first thing on this line that stops a bullet: wall, crate or something loose.
+## The lamp under the barrel: it shows you what you point at, and swings away when you reload.
+func _shine(t: float) -> void:
+	if torch.get_parent() == null:
+		add_child(torch); torch.light_color = Color(1.0, 0.95, 0.87); torch.spot_range = 20.0; torch.spot_angle = 24.0; torch.spot_attenuation = 0.9; torch.spot_angle_attenuation = 1.3; torch.light_size = 0.015; torch.shadow_bias = 0.03; torch.light_volumetric_fog_energy = 0.5; torch.light_specular = 0.8
+	torch.visible = not staged; torch.shadow_enabled = dock.quality == "high"; torch.light_energy = 6.5
+	var to := (-gun._rig.global_basis.z).normalized(); var was := -torch.global_basis.z; torch.global_position = gun.muzzle() + cam.global_basis * Vector3(0, -0.03, 0.0); torch.global_basis = Basis.looking_at(was.slerp(to, 1.0 - exp(-t * 30.0)) if was.dot(to) > -0.9 else to)
+
 func _wall(o: Vector3, d: Vector3, far: float) -> Dictionary: return dock.ray(o, d, far)
 
 func _aimed(o: Vector3, d: Vector3, kind: int, hard: bool) -> void:
@@ -522,7 +530,7 @@ func _process(dt: float) -> void:
 		if reloading <= 0.0: _loaded(); _play("clack")
 	if clock > combo_until and hud.combo > 0: hud.combo = 0
 	if _note_until > 0.0 and clock > _note_until and not over: _note_until = 0.0; hud_name()
-	_walk_on(t); dark.color.a = fade; _aim_cam(); gun.aim(cam.global_position + cam.global_basis * Vector3(0, 0, -12.0)); _my_body(t); fx.step(t, s); loose.step(t); PhysicsServer3D.set_active(s > 0.0)
+	_walk_on(t); dark.color.a = fade; _aim_cam(); gun.aim(cam.global_position + cam.global_basis * Vector3(0, 0, -12.0)); _shine(t); _my_body(t); fx.step(t, s); loose.step(t); PhysicsServer3D.set_active(s > 0.0)
 	_crowd(t); _warnings()
 
 func _crowd(dt: float) -> void:
