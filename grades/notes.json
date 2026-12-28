@@ -22,7 +22,7 @@
  "bite": "Leans in and bites when both arms are gone.",
  "aim": "Holds on you for a moment before he fires, so fewer wild first shots.",
  "aim_one": "One dead arm used to tip him over within seconds. Fixed.",
- "switch": "Was the worst grade. He stays on his feet, changes hands and holds steady before he fires.",
+ "switch": "Was the worst grade. His other hand is usually already on the gun, so it keeps hold as the hurt arm drops. If it can't reach, the gun falls.",
  "pickup": "The fall knocks the gun away and he crawls over to get it.",
  "haul": "One hand takes hold of you and he stumbles after you as you back off.",
  "haul_low": "You haul him across the floor by the hand on your ankle.",
