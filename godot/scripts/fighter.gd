@@ -38,20 +38,53 @@ func start(attack: String, which: int, at: Vector3, pace := 1.0) -> bool:
 	side = which; doing = attack; _told = false; demon.eyes.attack(); demon.face.strain(1.0, 1.1); demon.body.strike(attacks[attack], which, demon.to_local(at), pace); return true
 
 ## Reach for a place with a free hand and hang on to it. The arm is posed by the walk (Menace.Gait); once the hand is there, it pulls.
+## With a body to hold (Mind.you.body) it takes the nearest part of it and goes where that goes.
+var _pull_v := Vector3.ZERO; var _hand_was := Vector3.ZERO; var _hand_t := 0.0; var grip_on := ""; var low := false; var chew := 0.0
 func seize(which: int, at: Vector3) -> void:
-	var c := can_do(); var z := "_r" if which == 0 else "_l"; if c["reach" + z] < 0.35 or c["grip" + z] < 0.3: grip_side = -1; holding = false; return
-	grip_side = which; grip_at = at; _grip_until = demon.body.status().time + 3.0
+	var c := can_do(); var z := "_r" if which == 0 else "_l"; if c["reach" + z] < 0.35 or c["grip" + z] < 0.3: release(); return
+	if holding and grip_side == which: return
+	grip_side = which; grip_at = at; low = false; holding = false; _grip_until = demon.body.status().time + 3.0; var y := _body_of_you(); grip_on = y.nearest(at, ["shoulder_r", "shoulder_l", "arm_r", "arm_l", "collar"]) if y else ""
 
-func release() -> void: grip_side = -1; holding = false
+## From the floor: the hand that has just closed on your ankle stays there.
+func hang_low(which: int) -> void:
+	var y := _body_of_you(); if y == null: return
+	grip_side = which; low = true; holding = true; _grip_until = demon.body.status().time + 9.0; var hand := demon.to_global(demon.body.hand_pose(which).origin); grip_on = y.nearest(hand, ["ankle_r", "ankle_l"]); grip_at = y.spot(grip_on); demon.body.cling(true); chew = demon.body.status().time + 1.2; held.emit(which)
+
+func release() -> void:
+	if low: demon.body.cling(false)
+	grip_side = -1; holding = false; low = false
+
+var _slid := -9.0      # when it went down and its hand slid down your leg
+func _body_of_you() -> PlayerBody: return demon.mind.yours if demon.mind and demon.mind.yours else Mind.you.get("body")
+## You are solid: its chest, hips and head stop at yours.
+func _bump() -> void:
+	var y := _body_of_you()
+	if y == null or demon.body.is_limp(): return
+	for q in [[0, 0.34], [1, 0.32], [2, 0.26]]:
+		var at := demon.to_global(demon.body.lumps()[q[0]]); var off := at - y.axis(at.y); off.y = 0.0; var l := off.length()
+		if l < q[1] and l > 0.01: demon.body.press(q[0], demon.global_basis.inverse() * (off / l * minf(260.0, (q[1] - l) * 2200.0)), 0.02)
 
 func _hang_on() -> void:
 	if grip_side < 0: return
-	var c := can_do(); var z := "_r" if grip_side == 0 else "_l"
-	if demon.dead or demon.body.is_limp() or demon.body.status().time > _grip_until or c["grip" + z] < 0.25: release(); return
-	var hand := demon.to_global(demon.body.hand_pose(grip_side).origin); var gap := grip_at - hand; var far := gap.length()
-	if not holding: if far < 0.16: holding = true; held.emit(grip_side)
-	elif far > 0.34: release(); return
-	if holding: demon.body.press(5 if grip_side == 0 else 6, demon.global_basis.inverse() * (gap * 700.0).limit_length(110.0), 0.02)
+	var c := can_do(); var z := "_r" if grip_side == 0 else "_l"; var t: float = demon.body.status().time
+	if demon.dead or demon.body.is_limp() and not holding or not demon.body.is_limp() and low or t > _grip_until or c["grip" + z] < 0.25: release(); return
+	if demon.body.is_limp() and not low: low = true; _grip_until = t + 5.0; chew = t + 9.0; _slid = t; grip_on = _body_of_you().nearest(demon.to_global(demon.body.position()), ["ankle_r", "ankle_l"]) if _body_of_you() else grip_on       # off its feet and still hanging on: you haul it along
+	var y := _body_of_you(); if y and grip_on != "": grip_at = y.spot(grip_on)
+	var hand := demon.to_global(demon.body.hand_pose(grip_side).origin)
+	if not holding and y and not low: grip_on = y.nearest(hand, ["shoulder_r", "shoulder_l", "arm_r", "arm_l", "collar", "chest_r", "chest_l"]); grip_at = y.spot(grip_on)      # whatever its hand finds first
+	var gap := grip_at - hand; var far := gap.length(); _pull_v = _pull_v.lerp((hand - _hand_was) / maxf(t - _hand_t, 0.005), 0.3) if t > _hand_t else _pull_v; _hand_was = hand; _hand_t = t
+	if not holding:
+		if far < 0.5: var own_ := (gap * 260.0 - _pull_v * 25.0).limit_length(55.0); var J := demon.global_basis.inverse(); demon.body.press(5 if grip_side == 0 else 6, J * own_, 0.02); demon.body.press(0, J * -own_, 0.02)      # reaches with all its arm has
+		if far < 0.17: holding = true; _grip_until = t + 6.0; held.emit(grip_side)
+	elif far < 1.1 and not low and demon.body.status().falling: pass            # going down: it does not let go of you for that
+	elif far > (0.75 + 1.2 * maxf(0.0, 1.0 - (t - _slid)) if low else 0.68): release(); return
+	if holding:
+		var I := demon.global_basis.inverse(); var arm := 5 if grip_side == 0 else 6; var tug := gap * 900.0 - _pull_v * 60.0
+		if low: demon.body.press(arm, I * (gap * 2200.0 - _pull_v * 90.0).limit_length(560.0), 0.02)                      # hauled along the floor
+		else:   # its own arm does the holding, so what the hand is pulled with pushes back on its chest; only past arm's length does it get dragged
+			var own := tug.limit_length(70.0); demon.body.press(arm, I * own, 0.02); demon.body.press(0, I * -own, 0.02)
+			if far > 0.2: demon.body.press(0, I * (gap.normalized() * minf(90.0, (far - 0.2) * 320.0)), 0.02)
+	if low and t > chew: chew = t + 1.4; struck.emit("grab", 1.0, grip_at); demon.face.bite(); demon.say("bite")
 
 ## Lunge with the head and snap the teeth shut. Needs no arms at all.
 var _bite_at := 0.0
@@ -70,6 +103,7 @@ func teeth() -> void:   # they have come together
 	else: missed.emit("bite", by)
 
 ## Knocked out of an attack.
+func keep_hold() -> void: doing = ""; demon.body.rest_arms()      # drops the blow, not the grip
 func spoil() -> void: if doing != "": var d := doing; doing = ""; demon.body.rest_arms(); if not _told: missed.emit(d, 9.0)
 
 func go(at: Vector3, stop_within := 0.6, speed := 0.0) -> void: var p := demon.to_local(at); p.y = 0.0; demon.body.walk_to(p, speed, stop_within)
@@ -119,7 +153,7 @@ func watch() -> void:
 	if _prop:
 		var w: int = demon.body.arm_state().weapon_side; _pass = maxf(0.0, _pass - 0.05); _prop.transform = demon.body.hand_pose(w).interpolate_with(_from, smoothstep(0.0, 1.0, _pass))
 		if can_do()["grip" + ("_r" if w == 0 else "_l")] < 0.12: let_go()   # the hand simply can't hold it
-	_hang_on()
+	_hang_on(); _bump()
 	if doing == "": return
 	if doing == "bite": if demon.body.is_limp() or demon.body.status().time - _bite_at > 1.0: doing = ""
 	if doing in ["", "bite"]: return

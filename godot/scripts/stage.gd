@@ -8,7 +8,7 @@ const SHOTS := {shot = "pistol", boom = "explosive", tick = "rifle", blast = "sh
 const STAND := Vector3(0, 1.55, 4.3)
 
 var dock: Dockyard; var halls: Array[Dockyard] = [null, null, null, null]; var hall := 0; var lap := 0
-var gun: FirstPerson; var hud: Hud; var warn: Warning; var cross: Control; var dark: ColorRect; var fx: Impact; var loose: Loose
+var gun: FirstPerson; var you: PlayerBody; var hud: Hud; var warn: Warning; var cross: Control; var dark: ColorRect; var fx: Impact; var loose: Loose
 var pool: Array[DemonView] = []      # every body made so far; `demons` are the ones in play
 var most := 6                        # bodies thinking and walking at once, for the PC's sake
 var clock := 0.0; var over := false; var watching := false; var was_down := {}
@@ -98,8 +98,8 @@ func _sounds() -> void:
 
 func _ready() -> void:
 	super(); cam.fov = 58; walk_cam = true; coming = true; flash.visible = false; _aim_cam()
-	gun = FirstPerson.new(); cam.add_child(gun); gun.hold(0, true); pool.append(demon); demons.clear(); _park(demon); demon = null
-	var a := OS.get_cmdline_user_args(); watching = a.size() > 0 and a[0] in ["stage", "shots", "routes", "off", "ring", "look", "damage", "hitch", "walk", "hide"]
+	gun = FirstPerson.new(); cam.add_child(gun); gun.hold(0, true); you = PlayerBody.new(); add_child(you); pool.append(demon); demons.clear(); _park(demon); demon = null
+	var a := OS.get_cmdline_user_args(); watching = a.size() > 0 and a[0] in ["stage", "shots", "routes", "off", "ring", "look", "damage", "hitch", "walk", "hide", "film"]
 	if not watching: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED; _warm_up()
 	else:
 		set_process(false)
@@ -108,6 +108,7 @@ func _ready() -> void:
 			"hitch": _hitch()
 			"walk": _walk_pics(a[1])
 			"hide": _hide_pics(a[1])
+			"film": _film(a[1], a[2])
 			"shots": _shots()
 			"off": _offs(a[1])
 			"routes": _routes(float(a[1]))
@@ -305,9 +306,9 @@ func _enter(weapon: String, at = null) -> void:
 
 ## Half a demon: no legs, a gun, and close. It is made out of sight, lies down there, and only then can you see it.
 var rising := {}
-func _enter_torn() -> void:
-	var near := _covers().filter(func(p): return Vector2(p.x - eye.x, p.z - eye.z).length() < 6.5 and demons.all(func(o): return o.to_global(o.body.position()).distance_to(p) > 1.4)); if near.is_empty(): return
-	var had := demons.duplicate(); _enter("gun", near.pick_random()); if demons.size() == had.size(): return
+func _enter_torn(what := "gun", at_ = null) -> void:
+	var near := [at_] if at_ != null else _covers().filter(func(p): return Vector2(p.x - eye.x, p.z - eye.z).length() < 6.5 and demons.all(func(o): return o.to_global(o.body.position()).distance_to(p) > 1.4)); if near.is_empty(): return
+	var had := demons.duplicate(); _enter(what, near.pick_random()); if demons.size() == had.size(): return
 	var d: DemonView = demons[-1]; d.body.sync(); d.visible = false; d.clings = true; rising[d] = clock + 0.8
 	for n in ["femur_r", "femur_l"]:
 		var b := d._bone(n); var at: Vector3 = (d.body.bone_pose(b) * d.body.bind(b)).affine_inverse() * d.body.bone_middle(b); var l: Dictionary = d.body.level(b, at); if l.limb == 0: continue
@@ -374,11 +375,11 @@ func _walk_on(dt: float) -> void:
 	eye = up; _step(dt); up = eye; _duck(dt)
 func _step(dt: float) -> void:
 	if moving.is_empty() and not over and not watching:
-		var go_ := float(Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT)) - float(Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT)); if held_by: go_ *= 0.35
+		var go_ := float(Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT)) - float(Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT)); if held_by: go_ *= 0.24
 		slide = move_toward(slide, go_ * 2.4, dt * 14.0); var x := clampf(eye.x + slide * dt, STAND.x - SIDE, STAND.x + SIDE); bob += absf(x - eye.x) * 3.0; eye.x = x
 	_on_the_way(dt); fade = maxf(0.0, fade - dt * 1.5)
 	if moving.is_empty(): pace = pace.move_toward(Vector3.ZERO, dt * 9.0); return
-	var to: Vector3 = moving[0]; var gap := Vector3(to.x - eye.x, 0, to.z - eye.z); var l := gap.length(); var want := gap / maxf(l, 0.001) * (3.4 if moving.size() > 1 else clampf(l * 2.6, 0.35, 3.4)); pace = pace.lerp(want, 1.0 - exp(-dt * 7.0))      # leans into the corners and slows down to stop
+	var to: Vector3 = moving[0]; var gap := Vector3(to.x - eye.x, 0, to.z - eye.z); var l := gap.length(); var want := gap / maxf(l, 0.001) * (3.4 if moving.size() > 1 else clampf(l * 2.6, 0.35, 3.4)) * (0.32 if held_by else 1.0); pace = pace.lerp(want, 1.0 - exp(-dt * 7.0))      # leans into the corners and slows down to stop
 	if since_mouse > 0.35 and l > 0.1 and pace.length() > 0.3: var on := gap if moving.size() < 2 else gap.lerp(Vector3(moving[1].x - eye.x, 0, moving[1].z - eye.z), clampf(1.0 - l / 3.2, 0.0, 1.0)); var turn := atan2(-on.x, -on.z); face_yaw = wrapf(face_yaw + angle_difference(face_yaw, turn) * (1.0 - exp(-dt * 3.2)), -PI, PI); face_pitch = move_toward(face_pitch, -0.03, dt * 0.5)     # it looks where it is going unless you do
 	eye += pace * dt; bob += pace.length() * dt * 2.35; if l < (0.35 if moving.size() > 1 else 0.05): moving.pop_front()
 	var f := floori(bob / PI); if f != _foot: _foot = f; fx.sound("step%d" % (randi() % 4), Vector3(eye.x, 0.1, eye.z), -9.0)
@@ -481,17 +482,12 @@ func _look_for(d: DemonView) -> bool:
 		var to: Vector3 = eye - p; if not _wall(p, to.normalized(), to.length() - 0.15).is_empty(): return false
 	return true
 
-## What counts as you: head, trunk and thighs, as wide as a person, standing or crouched. Returns how far along the line it is, or -1.
-const GIRTH := 0.23
-func _on_you(from: Vector3, dir: Vector3) -> float:
-	var q := Geometry3D.get_closest_points_between_segments(from, from + dir * 40.0, eye + Vector3(0, lerpf(0.0, -0.2, tuck), 0), Vector3(eye.x, maxf(0.3, eye.y - 1.05), eye.z)); return from.distance_to(q[0]) if q[0].distance_to(q[1]) < GIRTH and (q[0] - from).dot(dir) > 0.05 else -1.0
-
 func _shot_at(from: Vector3, dir: Vector3, _e: float, _d: DemonView) -> void:
 	var chest := _d.to_global(_d.body.bone_middle(_d._bone("torso"))) + Vector3.UP * 0.2; var out := from - chest; var w := _wall(chest, out.normalized(), out.length())      # a gun poked into a pillar shoots the pillar
 	if w.is_empty(): w = _wall(from, dir, 30.0)
 	else: w.distance = 0.0
 	fx.tracer(from, w.position if not w.is_empty() else from + dir * 20.0); fx.sound("pistol", from, 0.0, 0.92); fx.light(from + dir * 0.1, Color(1, 0.75, 0.4), 4.0, 0.07, 3.5); fx.throw("sparks", from + dir * 0.05, dir, null, 0.25)
-	var at := _on_you(from, dir)
+	var at := you.hit(from, dir)
 	if at >= 0.0 and (w.is_empty() or w.distance > at - 0.05): _hurt(0.16, from)
 	elif not w.is_empty(): fx.hit(w.material, w.position, w.normal, dir, 0.8)
 
@@ -519,7 +515,7 @@ func _process(dt: float) -> void:
 		if reloading <= 0.0: _loaded(); _play("clack")
 	if clock > combo_until and hud.combo > 0: hud.combo = 0
 	if _note_until > 0.0 and clock > _note_until and not over: _note_until = 0.0; hud_name()
-	_walk_on(t); dark.color.a = fade; _aim_cam(); gun.aim(cam.global_position + cam.global_basis * Vector3(0, 0, -12.0)); fx.step(t, s); loose.step(t); PhysicsServer3D.set_active(s > 0.0)
+	_walk_on(t); dark.color.a = fade; _aim_cam(); gun.aim(cam.global_position + cam.global_basis * Vector3(0, 0, -12.0)); _my_body(t); fx.step(t, s); loose.step(t); PhysicsServer3D.set_active(s > 0.0)
 	_crowd(t); _warnings()
 
 func _crowd(dt: float) -> void:
@@ -532,7 +528,13 @@ func _crowd(dt: float) -> void:
 	if demons.size() > 1 and dt > 0.0: Crowd.part(demons, maxf(0.01, dt))
 	for d in demons: d.launch(_pose)
 
-func _tell_minds() -> void: Mind.you = {eye = eye, look = -cam.global_basis.z, busy = reloading > 0.0 or left[tool] == 0, held = held_by, moving = moving.size() > 0, clock = clock}
+## Your body goes where your eyes go; whoever has hold of you pulls it their way, and slows you down.
+func _my_body(t: float) -> void:
+	var at := Vector3.INF
+	if held_by: at = held_by.to_global(held_by.body.hand_pose(held_by.fighter.grip_side).origin) if not held_by.fighter.low else Vector3.INF
+	you.pull(at); you.elbows(gun.elbows()); you.stand(eye, face_yaw, t, tuck)
+
+func _tell_minds() -> void: Mind.you = {body = you, eye = eye, look = -cam.global_basis.z, busy = reloading > 0.0 or left[tool] == 0, held = held_by, moving = moving.size() > 0, clock = clock}
 
 func _drive(d: DemonView, dt: float) -> void:
 	if d.dead:
@@ -713,3 +715,36 @@ func _walk_pics(out: String) -> void:
 			for i in 4: _aim_cam(); gun.aim(cam.global_position + cam.global_basis * Vector3(0, 0, -12.0)); dark.color.a = 0.0; await get_tree().process_frame
 			await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(out + "/walk%d.png" % n); print("%s at %.1f: %s eye %s" % [n, t, trip, eye]); n += 1; RenderingServer.render_loop_enabled = false
 	get_tree().quit()
+
+## -- film <dir> <stand|low> : one gets hold of you, seen through your eyes (1_*) and from beside you (3_*), 15 pictures a second
+func _film(out: String, kind: String) -> void:
+	DirAccess.make_dir_recursive_absolute(out); left_here = 99; next_at = 1e9
+	while warming: await get_tree().process_frame
+	for i in 3: await get_tree().process_frame
+	RenderingServer.render_loop_enabled = false; seed(3); clock = 1.0; eye = STAND + Vector3(0.3, 0, -0.2); up = eye
+	if kind == "low": _enter_torn("bare", Vector3(0.15, 0, 1.9))
+	if kind != "low": _enter("bare", Vector3(0.5, 0, 1.6))
+	var beside := Camera3D.new(); add_child(beside); beside.fov = 42; var lamp := OmniLight3D.new(); beside.add_child(lamp); lamp.omni_range = 5.0; lamp.light_energy = 7.0; lamp.light_color = Color(0.8, 0.88, 1.0); lamp.position = Vector3(-0.8, 0.8, 0); lamp.visible = false; var d: DemonView = demons[0]; var since := -1.0; var n := 0; var i := 0; var began := clock; var g0 := gun.transform; d.visible = true
+	while clock - began < 40.0 and since < 5.6:
+		if i % 100 == 0: print("%.1f far %.2f doing %s %s limp %s" % [clock - began, d.fighter.distance(eye), d.mind.now, d.fighter.doing, d.body.is_limp()])
+		i += 1; _tell_minds(); clock += 0.02; d.body.sync(); d.refresh(1.0); d.eyes.look = eye; d.eyes.step(0.02); d.face.step(0.02); d.fighter.watch(); _drive(d, 0.02); _pose(d, d.body.status().time)
+		if held_by and since < 0.0: since = 0.0; print("held at %.1f by %s" % [clock - began, d.fighter.grip_on])
+		if since >= 0.0: since += 0.02
+		if since > 1.8 and since < 4.6: up.x -= 0.02 * (0.55 if held_by else 1.2); bob += 0.03
+		eye = up; tug = maxf(0.0, tug - 0.008); if held_by and (not d.fighter.holding or d.dead): held_by = null; print("let go at %.1f, %.1f after" % [clock - began, since])
+		var look := (d.to_global(d.body.bone_middle(d.head_bone)) if since < 0.0 or since > 3.4 else you.spot(d.fighter.grip_on) if d.fighter.grip_on != "" else d.to_global(d.body.bone_middle(d.head_bone))) - eye; var to_yaw := atan2(-look.x, -look.z); var to_pitch := atan2(look.y, Vector2(look.x, look.z).length())
+		if kind == "stand" and since >= 0.0 and since < 3.4: to_pitch = maxf(to_pitch, -0.95); var hd := d.to_global(d.body.bone_middle(d.head_bone)) - eye; var hy := atan2(-hd.x, -hd.z); to_yaw = hy + clampf(wrapf(to_yaw - hy, -PI, PI), -0.75, 0.75)
+		face_yaw = lerp_angle(face_yaw, to_yaw, 0.06); face_pitch = lerpf(face_pitch, clampf(to_pitch, -1.3, 0.4), 0.06)
+		cam.make_current(); _aim_cam(); gun.aim(cam.global_position + cam.global_basis * Vector3(0, 0, -12.0)); gun.sway(0.02); _my_body(0.02)
+		d.body.advance(2); 
+		if (since < 0.0 and d.fighter.distance(eye) > (0.8 if kind != "low" else 1.11)) or i % 4 or OS.has_environment("FAST"): continue
+		fx.step(0.08); RenderingServer.render_loop_enabled = true; dark.color.a = 0.0; hud.settle(); await get_tree().process_frame; await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_jpg("%s/1_%03d.jpg" % [out, n], 0.9)
+		# the same moment from outside
+		var G := gun.global_transform; hud.visible = false; cross.visible = false; you.seen(true); _sleeves(gun, false); var b := Basis(Vector3.UP, face_yaw); gun.global_transform = Transform3D(b.scaled(Vector3.ONE * 0.8), eye + b * Vector3(-0.09, -0.05 - 0.10 * smoothstep(-0.2, -0.9, face_pitch), -0.07)); you.arms(gun.wrists()); you.stand(eye, face_yaw, 0.0, tuck)
+		var mid := (eye + d.to_global(d.body.position())) * 0.5; mid.y = 0.95 if kind == "stand" else 0.62; var from := mid + Vector3(2.45, 0.35, 0.9) if kind == "stand" else mid + Vector3(2.2, 0.5, 0.5); beside.look_at_from_position(from, mid); beside.make_current(); lamp.visible = true; await get_tree().process_frame; await RenderingServer.frame_post_draw; await get_tree().process_frame; await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_jpg("%s/3_%03d.jpg" % [out, n], 0.9)
+		lamp.visible = false; you.seen(false); _sleeves(gun, true); gun.transform = g0; hud.visible = true; cross.visible = true; cam.make_current(); n += 1; RenderingServer.render_loop_enabled = false
+	print("%d pictures, held for %.1f" % [n, since]); d.body.sync(); get_tree().quit()
+func _sleeves(g: Node, on: bool) -> void:
+	for c in g.get_children():
+		if c is MeshInstance3D and c.mesh and c.mesh.resource_path.contains("_sleeve"): c.visible = on
+		_sleeves(c, on)

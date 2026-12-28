@@ -33,7 +33,7 @@ struct Crawler {
 	bool shoot(int side); Phase what = OFF; RollGait r, limpRoll; CrawlGait oneArm; bool usingOne = false; double legs = 1;   // limpRoll: rolling over when the legs give nothing (legs: share of their strength left); oneArm: the crawl for one arm
 	 int rollSide = 0, rolls = 0; double chestDown() const; Eigen::Vector2d head() const; double headingError() const; bool steer = true; int only = -1; double oneHold = 0, oneBend = 1, oneLean = 0;   // only: the arm that still works, if just one does
 	using Vec = Eigen::VectorXd; MuscleBody &b; CrawlGait g; double phase = 0, t = 0, flipped = 0; Eigen::Vector2d goal{0, 0}; double within = .8; Vec from;
-	Crawler(MuscleBody &body); void start(); void stop() { what = OFF; } bool grab(int side); double nearest = 9; Eigen::Vector2d reachFor{0, 0}; bool atSpot = false; int arm = 0; bool grabbed = false;                 // lash out along the floor at the goal; nearest: how close the hand came (m)
+	Crawler(MuscleBody &body); void start(); void stop() { what = OFF; } bool grab(int side); double nearest = 9; Eigen::Vector2d reachFor{0, 0}; bool atSpot = false; int arm = 0; bool grabbed = false, hang = false;                 // lash out along the floor at the goal; nearest: how close the hand came (m)
 	void goTo(double x, double y, double stopWithin); void tick(); double facing() const; bool faceDown() const; // facing: where the head points, 0 = -y, like heading
 	void lie(Vec &q);                                                      // put it on the floor face down, for tests
 	void follow(const Vec &qt, double effort = 1);                         // muscles pull the joints towards a pose, with no idea of balance

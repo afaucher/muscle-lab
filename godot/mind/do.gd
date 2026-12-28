@@ -3,10 +3,10 @@ extends ActionLeaf
 ## One thing to do. Each reports what really happened: a blow that misses or a walk that ends in a fall has FAILED, and the tree chooses again.
 
 @export_enum("stay down", "brace", "get up", "crawl", "grab at ankle", "lie and glare", "switch hands", "let go of weapon", "attack", "aim and fire", "walk up", "scream", "drop to the floor", "shoot from there", "pick it up", "get behind cover") var what := "walk up"
-var began := 0.0; var landed := 0; var last_far := 99.0; var last_gain := 0.0; var lashed := false; var turning := false; var lately := -1; var with_hand := 0
+var began := 0.0; var landed := 0; var last_far := 99.0; var last_gain := 0.0; var lashed := false; var turning := false; var lately := -1; var with_hand := 0; var dragged := false; var grabbing_at := 0.0; var reach_with := 0
 
 func before_run(actor: Node, board: Blackboard) -> void:
-	var d: DemonView = actor; began = d.body.status().time; landed = 0; lashed = false; turning = false; last_far = board.get_value("far", 99.0); last_gain = began; d.mind.now = what
+	var d: DemonView = actor; began = d.body.status().time; landed = 0; lashed = false; turning = false; grabbing_at = 0.0; last_far = board.get_value("far", 99.0); last_gain = began; d.mind.now = what
 	if what == "attack" and not d.fighter.struck.is_connected(_hit): d.fighter.struck.connect(_hit)
 func after_run(actor: Node, _b: Blackboard) -> void:
 	if what == "walk up" and not actor.body.is_limp(): actor.fighter.halt()
@@ -43,7 +43,8 @@ func tick(actor: Node, board: Blackboard) -> int:
 			var s: Dictionary = d.body.crawl_state(); var side := m.near_hand(m.feet)
 			if not lashed:
 				if s.doing != "crawling" or not m.can_drag() or side < 0: return FAILURE
-				d.body.crawl_to(d.to_local(m.feet)); lashed = d.body.lash(side); d.eyes.attack(); return RUNNING
+				d.body.crawl_to(d.to_local(m.feet)); lashed = d.body.lash(side); with_hand = side; d.eyes.attack(); return RUNNING
+			if s.doing == "grabbing" and s.grabbed and not f.holding and f._body_of_you(): f.hang_low(with_hand)
 			if t - began < 0.05 or s.doing == "grabbing": return RUNNING
 			lashed = false; if s.grabbed: f.struck.emit("grab", 1.0, m.feet); d.face.bite(); d.say("bite"); return SUCCESS
 			return FAILURE
@@ -76,6 +77,11 @@ func tick(actor: Node, board: Blackboard) -> int:
 		"attack":
 			if d.body.is_limp(): return FAILURE
 			if f.doing == "bite": m.threat = 0.9; return RUNNING
+			if f.holding and f.distance(m.target) > m.stand_off() + 0.14 and f._body_of_you() and f._body_of_you().vel.length() > 0.15:      # you are pulling away with it: it stumbles after you, still holding
+				if f.doing != "": f.keep_hold()
+				f.go(m.target, m.stand_off() - 0.05); began = t; turning = false; m.threat = 0.3; dragged = true; return RUNNING
+			if dragged and d.body.walking().going and f.holding and f.distance(m.target) > m.stand_off() + 0.04: began = t; return RUNNING
+			if dragged: dragged = false; f.halt(); began = t; return RUNNING
 			if f.doing != "":
 				var blow: Dictionary = Fighter.attacks[f.doing]; var when: float = blow.keys[maxi(0, int(blow.strike))][0]; m.threat = clampf(0.35 + 0.65 * d.body.arm_state().time * m.nature.pace / when, 0.0, 1.0) if d.body.arm_state().time * m.nature.pace < when + 0.05 else 0.0
 				return RUNNING
@@ -91,7 +97,11 @@ func tick(actor: Node, board: Blackboard) -> int:
 				d.body.turn_to(d.to_local(m.target)); turning = true; began = t; return RUNNING
 			var a := m.choose_attack(board.get_value("far")); if a.is_empty(): return FAILURE
 			if a.name == "bite": f.bite(); began = t; return RUNNING
-			f.start(a.name, a.side, m.aim_point(), m.nature.pace); if f.weapon == "bare": f.seize(1 - a.side, m.hold_point(1 - a.side))
+			if f.weapon == "bare" and not f.holding and grabbing_at >= 0.0:      # one hand takes hold of you first, then the other one hits
+				if grabbing_at == 0.0: grabbing_at = t; reach_with = 1 - a.side; f.seize(reach_with, m.hold_point(reach_with))
+				if f.grip_side >= 0 and t - grabbing_at < 1.0: began = t; m.threat = 0.25; return RUNNING
+				grabbing_at = -1.0; f.release()                      # didn't get you: hit anyway
+			f.start(a.name, a.side if f.grip_side < 0 else 1 - f.grip_side, m.aim_point(), m.nature.pace)
 			began = t; return RUNNING
 		"aim and fire":
 			if d.body.is_limp(): return FAILURE

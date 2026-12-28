@@ -58,10 +58,10 @@ func _dodge(t: float) -> void:
 	bob = sin(t * 4.3 * _sway + _sway * 40.0) * 0.6 + sin(t * 2.6 * _sway) * 0.4
 
 ## Nothing between it and you, and already facing you: it can come at a run.
-func clear_run() -> bool: return _corners.is_empty() and _path_to != Vector3.INF and demon.fighter.distance(target) > (1.4 if demon.manner.hurry else 2.0) and absf(demon.body.off_heading(demon.to_local(target))) < (0.95 if demon.manner.hurry else 0.5)
+func clear_run() -> bool: return _corners.is_empty() and _path_to != Vector3.INF and demon.fighter.distance(target) > (1.4 if demon.manner.hurry else 2.0) and absf(demon.body.off_heading(demon.to_local(target))) < (0.95 if demon.manner.hurry else float(OS.get_environment("NEAR")) if OS.has_environment("NEAR") else 0.5)
 
 ## What it knows about you: {eye, look, busy (reloading or empty), held (who has hold of you), moving}. Set by the game.
-static var you := {}
+static var you := {}; var yours: PlayerBody = null      # tests give each demon a person of its own
 var eyed := 0.0; var heard := -9.0; var _go := false; var _go_since := -9.0
 ## When does it run? The bold ones whenever the way is clear. Most unless your sights stay on them. The careful ones when you look elsewhere, can't shoot, or someone has hold of you.
 func wants_run() -> bool:
@@ -104,7 +104,7 @@ func aim_point() -> Vector3:
 ## Where a hand takes hold of you: your collar or shoulder on that side.
 func hold_point(side: int) -> Vector3:
 	var from := demon.to_global(demon.body.position()); from.y = target.y; var dir := (target - from).normalized(); return target - dir * 0.13 + Vector3(-dir.z, 0, dir.x) * (0.14 if side == 0 else -0.14) - Vector3.UP * 0.2
-func stand_off() -> float: return 0.42 if no_arms() and demon.fighter.weapon == "bare" else 0.72 if demon.fighter.weapon == "club" else 0.5
+func stand_off() -> float: return 0.42 if no_arms() and demon.fighter.weapon == "bare" else 0.72 if demon.fighter.weapon == "club" else (float(OS.get_environment("NEAR")) if OS.has_environment("NEAR") else 0.5)
 
 ## The best blow this body can still manage from here: what it is able to do, weighted by its nature. Kept for a moment so it doesn't flicker.
 func choose_attack(far: float) -> Dictionary:

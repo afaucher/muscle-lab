@@ -63,6 +63,9 @@ class Gait extends RefCounted:
 			if d.fighter.grip_side == (0 if z == "r" else 1): grab = move_toward(grab, 1.0, dt * 4.0); reach = maxf(reach, grab)
 			up = lerpf(up, 80.0, reach); el = lerpf(el, 32.0, reach); pl = lerpf(pl, 78.0, reach)
 			for k2 in [["shoulder_elv_", up], ["elv_angle_", pl], ["elbow_flexion_", el], ["shoulder_rot_", c.turn], ["pro_sup_", c.palm]]: q[k2[0] + z] = lerpf(q[k2[0] + z], k2[1], share)
+		if d.fighter.grip_side >= 0:      # fingers spread as it reaches, shut once it has you
+			var z3 := "r" if d.fighter.grip_side == 0 else "l"; var shut := 78.0 if d.fighter.holding else 4.0
+			for f in ["2", "3", "4", "5"]: q["mcp%s_flexion_%s" % [f, z3]] = shut * 0.8; q["pm%s_flexion%s" % [f, "" if (f == "4" and z3 == "r") else "_" + z3]] = shut
 		q["axial_rotation"] += share * float(s.twist) * beat * 0.8; q["lat_bending"] += share * (float(s.get("side", 0.0)) * m + 2.0 * sin(tw * 0.7))
 		var m2: Mind = d.mind; var lively := share * (1.0 - near) * (0.35 if weapon == "gun" else 1.0)      # the head never stays where you aimed
 		q["lat_bending"] += lively * 11.0 * m2.bob + share * 20.0 * m2.duck; q["axial_rotation"] += lively * 5.0 * m2.bob; q["flex_extension"] -= share * 16.0 * absf(m2.duck)

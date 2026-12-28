@@ -25,6 +25,8 @@ const TESTS := [
 	["pickup", "On the floor", "Picking its gun back up", "the fall knocks it away; it gets it back within 30 seconds", 32, "gun", "thigh glutes", "thigh glutes", "pickup", 5.0],
 	["prone", "On the floor", "Shooting from the floor", "a shot that hits you at five metres", 40, "gun", "thigh glutes", "thigh glutes", "shoot", 5.0],
 	["swipe", "Attacks", "Clawing and grabbing", "its first blow lands", 25, "bare", "", "", "hit", 1.4],
+	["haul", "Attacks", "Holding on as you pull away", "takes hold of you and still has you three seconds after you back off", 40, "bare", "", "", "haul", 1.4],
+	["haul_low", "On the floor", "Holding your ankle as you pull away", "the same from the floor, hauled along by the hand", 50, "bare", "thigh glutes", "thigh glutes", "haul", 1.6],
 	["swing", "Attacks", "Swinging the iron bar", "its first blow lands", 25, "club", "", "", "hit", 1.8],
 	["one_arm", "Attacks", "Clawing with one arm dead", "its first blow lands, with the other arm", 25, "bare", "arm", "", "hit", 1.4],
 	["bite", "Attacks", "Biting with both arms dead", "its first bite lands", 25, "bare", "arm", "arm", "hit", 1.2],
@@ -41,7 +43,7 @@ func _set_up() -> void:
 	Crowd.map([], Rect2(-12, -12, 24, 150))
 	for i in 4:
 		var d := DemonView.new(); add_child(d); if not d.setup(): print("no body"); get_tree().quit(1); return
-		d.position = Vector3(0, 0, i * 40); var q := {d = d, end = "", at = Vector3(0, 0, i * 40), n = -1}; ds.append(q)
+		d.position = Vector3(0, 0, i * 40); var q := {d = d, end = "", at = Vector3(0, 0, i * 40), n = -1, held = -1.0, back = 0.0, you = PlayerBody.new()}; add_child(q.you); q.you.visible = false; ds.append(q)
 		d.fighter.struck.connect(func(what, _v, _p):
 			if OS.has_environment("TALK"): print("     struck %s far %.2f off %.2f" % [what, d.fighter.distance(d.mind.feet), d.body.off_heading(d.to_local(d.mind.feet))])
 			if q.end == "" and q.kind in ["hit", "grab"]: q.end = "ok")
@@ -50,7 +52,7 @@ func _set_up() -> void:
 			if q.end == "" and q.kind == "hit": q.end = "missed by %d cm" % roundi(100 * by) if by < 5.0 else "knocked out of the blow")
 		d.fighter.fired.connect(func(from: Vector3, dir: Vector3, _e): _event(q, "shot", from, dir))
 		d.fighter.struck.connect(func(_a, _v, p): _event(q, "hit", p, Vector3.ZERO))
-		d.fighter.fired.connect(func(from: Vector3, dir: Vector3, _e): if q.end == "" and q.kind in ["shoot", "switch"] and not (q.kind == "switch" and d.body.arm_state().weapon_side == 0): var f: Vector3 = d.mind.feet; var near := Geometry3D.get_closest_points_between_segments(from, from + dir * 40.0, f + Vector3(0, 1.59, 0), f + Vector3(0, 0.5, 0)); var by: float = near[0].distance_to(near[1]); q.end = "ok" if by < 0.23 and (near[0] - from).dot(dir) > 0.05 else "wide by %d cm" % roundi(100 * (by - 0.23)))
+		d.fighter.fired.connect(func(from: Vector3, dir: Vector3, _e): if q.end == "" and q.kind in ["shoot", "switch"] and not (q.kind == "switch" and d.body.arm_state().weapon_side == 0): var by: float = q.you.hit(from, dir); var c_: Vector3 = q.you.axis(1.2); q.end = "ok" if by > 0.0 else "wide by %d cm" % roundi(100 * maxf(0.0, (c_ - from - dir * (c_ - from).dot(dir)).length() - 0.17)))
 
 func _run_all() -> void:
 	var a := OS.get_cmdline_user_args(); many = int(a[1]) if a.size() > 1 else 20; var out: String = a[2] if a.size() > 2 else "-"; var only: Array = Array(a[3].split(",")) if a.size() > 3 else []
@@ -111,7 +113,10 @@ func _live(q: Dictionary, t: Array, c: float) -> void:
 	if OS.get_environment("SEL") == str(q.n) and fmod(c + 0.001, 0.2) < 0.02 and c < 9.0 and c > 0.8: var gg: Dictionary = q.d.body.crawl_state(); print("   %.1f %s chest %.2f rolls %d off %.2f" % [c, gg.doing, gg.chest_down, gg.rolls, gg.off])
 	if c < 0.1: q.log = []; q.was_ = ""
 	if OS.has_environment("TALK") and q.n == 0 and fmod(c, 0.5) < 0.02: var s_: Dictionary = q.d.body.arm_state(); print("   %.1f %s  far %.2f floor %.2f lost %.2f head %.2f, arm side %d aim off %.0f, crawl %s, near %.2f can %s %s" % [c, q.d.mind.now, q.d.fighter.distance(q.d.mind.feet), q.d.mind.floor_distance(), q.d.lost_flesh(), q.d.body.status().head_height, s_.weapon_side, s_.aim_error, q.d.body.crawl_state().doing, s_.nearest, str(["reach_r","reach_l","swing_r","swing_l","grip_r","grip_l","upright"].map(func(k): return snappedf(q.d.can()[k], 0.01))), _gun(q.d)])
-	var d: DemonView = q.d; var far: float = t[9]; var feet: Vector3 = q.at + Vector3(sin(q.turn), 0, cos(q.turn)) * far; d.mind.feet = feet; d.mind.target = feet + Vector3(0, 1.17 if d.fighter.weapon == "gun" else 1.39, 0); d.mind.others = [d]; d.mind.covers = []; d.mind.sees = true
+	var d: DemonView = q.d; var far: float = t[9]; if c < 0.1: q.held = -1.0; q.back = 0.0; q.you._begun = false
+	if q.kind == "haul" and d.fighter.holding and q.held < 0.0: q.held = c; q.from = c
+	if q.kind == "haul" and q.held > 0.0 and c > q.held + 0.5: q.back += 0.02 * 0.55
+	var feet: Vector3 = q.at + Vector3(sin(q.turn), 0, cos(q.turn)) * (far + q.back); d.mind.yours = q.you; q.you.stand(feet + Vector3(0, 1.55, 0), q.turn, 0.02); d.mind.feet = feet; d.mind.target = feet + Vector3(0, 1.17 if d.fighter.weapon == "gun" else 1.39, 0); d.mind.others = [d]; d.mind.covers = []; d.mind.sees = true
 	if d.fighter.lost_kind != "" and is_instance_valid(d.fighter.lost) and d.fighter.lost.global_position.y > 0.05: var l_: RigidBody3D = d.fighter.lost; l_.freeze = true; var yaw_ := l_.global_rotation.y; l_.global_transform = Transform3D(Basis(Vector3.UP, yaw_) * Basis(Vector3.RIGHT, 0.0), Vector3(l_.global_position.x, 0.03, l_.global_position.z))
 	if c > 0.3 and not q.hurt: q.hurt = true; if not t[6].ends_with("+"): _cripple(d, t[6], "right"); _cripple(d, t[7], "left")
 	if c > 1.5 and t[6].ends_with("+") and q.hurt and not q.pushed: q.pushed = true; _cripple(d, t[6], "right"); q.from = c
@@ -119,7 +124,7 @@ func _live(q: Dictionary, t: Array, c: float) -> void:
 	if q.kind == "shove" and c > 1.5 and not q.pushed: q.pushed = true; q.from = c; var a: float = TAU * q.n / 8.0; d.body.reel(Vector3(0, 1.25, 0), Vector3(cos(a), 0, sin(a)), 40.0)
 	if c > 0.5 and not q.kind in ["stand", "shove"] and not (q.kind == "up" and not q.pushed):
 		d.face.step(0.02); d.mind.think(); if q.kind == "hurry": d.manner.fast = true
-	var w := d.body.walking(); d.gait_mix = move_toward(d.gait_mix, 1.0 if w.going or w.phase != "stand" or d.body.arm_state().aiming else 0.0, 0.03); var pose := Menace.pose(c, d.beat, true, smoothstep(0.0, 1.0, d.gait_mix))
+	var w := d.body.walking(); d.gait_mix = move_toward(d.gait_mix, 1.0 if w.going or w.phase != "stand" or d.body.arm_state().aiming or q.kind in ["hit", "haul"] else 0.0, 0.03); var pose := Menace.pose(c, d.beat, true, smoothstep(0.0, 1.0, d.gait_mix))
 	if d.gait_mix > 0.0: var walk := d.manner.add(pose, c, 0.02, d, d.fighter.distance(feet), smoothstep(0.0, 1.0, d.gait_mix)); if walk.size(): d.body.set_walk(walk)
 	var low: float = pose.lower; pose.erase("lower"); d.body.set_pose(pose, low); d.due = 0
 
@@ -142,5 +147,8 @@ func _judge(q: Dictionary, t: Array, c: float) -> void:
 		"pickup":
 			if down and d.fighter.weapon == "gun" and not q.pushed: q.pushed = true; d.fighter.let_go(); q.from = c
 			elif q.pushed and d.fighter.weapon == "gun": q.end = "ok"
+		"haul":
+			if q.held > 0.0 and not d.fighter.holding: q.end = "let go after %d s" % roundi(c - q.held)
+			elif q.held > 0.0 and c > q.held + 3.5: q.end = "ok"
 		"crawl": if down and far < 0.75: q.end = "ok"
-	if q.end == "" and c > t[4] + 1.0: q.end = "ok" if q.kind in ["stand", "shove"] else {up = "still down", walk = "too slow", hurry = "too slow", crawl = "didn't get there", grab = "never reached", pickup = "never got it back", hit = "never struck", shoot = "never fired", switch = "never fired with the other hand"}.get(q.kind, "ran out of time")
+	if q.end == "" and c > t[4] + 1.0: q.end = "ok" if q.kind in ["stand", "shove"] else {up = "still down", walk = "too slow", hurry = "too slow", crawl = "didn't get there", grab = "never reached", pickup = "never got it back", hit = "never struck", haul = "never took hold", shoot = "never fired", switch = "never fired with the other hand"}.get(q.kind, "ran out of time")

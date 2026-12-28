@@ -110,8 +110,11 @@ void Crawler::tick() {
 			aside = min(100., max(0., (arm ? 1 : -1) * e / D)); far_ = v.norm(); }
 		double to[4] = {out[0] - .6 * aside, out[1] - aside, out[2], out[3] + 60 * min(1., max(0., (.55 - far_) / .35))}; double x = t < .3 ? t / .3 : 1, y = t < .3 ? 0 : min(1., (t - .3) / .28); x = x * x * (3 - 2 * x); t += b.dt; VectorXd q = b.qr;
 		for (int s = 0; s < 2; s++) { for (int c = 0; c < 4; c++) set(q, A[s][c], s == arm ? (1 - y) * back[c] + y * to[c] : prop[c]); set(q, A[s][4], g.palm); set(q, L[s][1], -g.spread); set(q, L[s][3], g.knee); set(q, L[s][4], -30); }
-		set(q, S[0], g.arch); set(q, S[1], (arm ? -1 : 1) * -10. * y); set(q, S[2], (arm ? -1 : 1) * 12. * y); q = (1 - x) * from + x * q; follow(q, 1 + y); b.drive();
+		set(q, S[0], g.arch); set(q, S[1], (arm ? -1 : 1) * -10. * y); set(q, S[2], (arm ? -1 : 1) * 12. * y); q = (1 - x) * from + x * q;
+		if (hang && grabbed) for (int f = 2; f < 6; f++) for (const char *k : {"mcp", "pm"}) { char nm[24]; snprintf(nm, 24, "%s%d_flexion%s", k, f, arm ? "_l" : (f == 4 && *k == 'p') ? "" : "_r"); set(q, b.jointIndex(nm), *k == 'm' ? 60 : 78); }   // fingers shut
+		follow(q, 1 + y); b.drive();
 		int h = mj_name2id(b.m, mjOBJ_BODY, arm ? "midph3_l" : "midph3_r"); double L = hypot(b.d->xpos[3 * h] - (atSpot ? reachFor : goal)[0], b.d->xpos[3 * h + 1] - (atSpot ? reachFor : goal)[1]); if (t > .3) nearest = min(nearest, L); if (nearest < (atSpot ? .2 : .27)) grabbed = true;
+		if (hang && grabbed) { t = min(t, 1.05); return; }                          // keeps hold: the arm stays out, whoever it holds drags it along
 		if (t > 1.1) { what = CRAWL; t = 0; phase = arm ? .6 : .1; for (int k = 0; k < b.n; k++) from[k] = b.d->qpos[b.ind[k]]; } return;
 	}
 	double er = steer ? headingError() / D : 0, tu = min(1., max(0., fabs(er) - 7) / g.turnFull) * (er < 0 ? -1 : 1) * min(1., max(0., (chestDown() - .35) / .4));   // no hard turns while it is tipping                      // + is to its left

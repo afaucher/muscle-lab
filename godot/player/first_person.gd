@@ -389,3 +389,7 @@ func _run_fire(dt: float) -> void:
 			var n: Node3D = c.node
 			n.position += c.go * dt; n.basis = Basis(c.spin, c.rate * dt) * n.basis
 			n.visible = c.age < 1.2
+
+## Where the arms come from: right, left, in the world. For the body they belong to.
+func elbows() -> Array: return [_right.global_transform * (Vector3(108, -100, 290) * 0.001), _left.global_transform * (Vector3(-160, -180, 260) * 0.001)]
+func wrists() -> Array: return [_right.global_transform * (Vector3(20, -44, 80) * 0.001), _left.global_transform * (Vector3(-53, -60, 74) * 0.001)]
