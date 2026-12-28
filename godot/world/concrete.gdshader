@@ -5,7 +5,8 @@ uniform vec3 paint : source_color = vec3(0.21, 0.30, 0.36);
 uniform float paint_top = 1.42;
 void vertex() { CARRY }
 void fragment() {
-	vec2 u = UV + vec2(seed * 7.3, 0.0); bool rock = kind > 3.5 && kind < 4.5;
+	vec2 uv = face_uv(UV);
+	vec2 u = uv + vec2(seed * 7.3, 0.0); bool rock = kind > 3.5 && kind < 4.5;
 	vec4 A = texture(tex, u * 0.105 + seed), B = texture(tex, u * 0.43 + 0.3), C = texture(tex, u * 1.7);
 	float e = 0.004; vec4 Cu = texture(tex, (u + vec2(e, 0.0)) * 1.7), Cv = texture(tex, (u + vec2(0.0, e)) * 1.7);
 	float Bu = texture(tex, (u + vec2(0.012, 0.0)) * 0.43 + 0.3).r, Bv = texture(tex, (u + vec2(0.0, 0.012)) * 0.43 + 0.3).r;
@@ -16,8 +17,8 @@ void fragment() {
 	float gone = max(chip, spall);
 	vec3 col = mix(vec3(0.085, 0.090, 0.090), vec3(0.235, 0.240, 0.235), smoothstep(0.25, 0.75, A.r * 0.5 + B.r * 0.5)) * (0.72 + 0.5 * C.g) * (0.85 + 0.3 * C.r);
 	// marks of the boards it was cast in, and the holes of the ties
-	float side = 1.0 - abs(normalize(wn).y); float board = band(UV.y + (B.r - 0.5) * 0.012, 0.6, 0.022) * side; col *= 1.0 - 0.42 * board * smoothstep(0.35, 0.55, A.g + B.r * 0.5 - 0.1);
-	vec2 th = abs(fract(vec2(UV.x / 0.9, UV.y / 1.2 + 0.25)) - 0.5) * vec2(0.9, 1.2); float tie = (1.0 - smoothstep(0.014, 0.02, length(th))) * side; col *= 1.0 - 0.75 * tie;
+	float side = 1.0 - abs(normalize(wn).y); float board = band(uv.y + (B.r - 0.5) * 0.012, 0.6, 0.022) * side; col *= 1.0 - 0.42 * board * smoothstep(0.35, 0.55, A.g + B.r * 0.5 - 0.1);
+	vec2 th = abs(fract(vec2(uv.x / 0.9, uv.y / 1.2 + 0.25)) - 0.5) * vec2(0.9, 1.2); float tie = (1.0 - smoothstep(0.014, 0.02, length(th))) * side; col *= 1.0 - 0.75 * tie;
 	// cracks
 	float cr = texture(tex, u * 0.19 + 0.17).b; float crack = (1.0 - smoothstep(0.0, 0.05, cr)) * smoothstep(0.46, 0.6, A.r) * (1.0 - gone);
 	col *= 1.0 - 0.8 * crack;
@@ -39,7 +40,7 @@ void fragment() {
 		vec3 y = mix(vec3(0.025, 0.025, 0.027), vec3(0.62, 0.38, 0.035), st) * (0.6 + 0.6 * B.r) * (0.8 + 0.3 * C.g); y = mix(y, y * 0.3, streak * 0.5); col = mix(col, y, keep); rough = mix(rough, 0.5, keep);
 	}
 	// inside a break: coarse stone, and rust from the bars
-	vec3 inner = mix(vec3(0.075, 0.075, 0.072), vec3(0.25, 0.245, 0.23), C.a) * (0.6 + 0.7 * C.g); float bar = (1.0 - smoothstep(0.012, 0.016, abs(fract(UV.x / 0.17) - 0.5) * 0.17)) * side * spall * step(0.90, sp) * step(kind, 3.5); inner = mix(inner, vec3(0.17, 0.065, 0.03) * (0.5 + C.g), bar);
+	vec3 inner = mix(vec3(0.075, 0.075, 0.072), vec3(0.25, 0.245, 0.23), C.a) * (0.6 + 0.7 * C.g); float bar = (1.0 - smoothstep(0.012, 0.016, abs(fract(uv.x / 0.17) - 0.5) * 0.17)) * side * spall * step(0.90, sp) * step(kind, 3.5); inner = mix(inner, vec3(0.17, 0.065, 0.03) * (0.5 + C.g), bar);
 	inner = mix(inner, vec3(0.15, 0.095, 0.06), spall * 0.25 * B.g); col = mix(col, inner, gone * (rock ? 0.4 : 1.0)); col *= 1.0 - 0.35 * rim; rough = mix(rough, 0.95, gone);
 	float grime = smoothstep(0.55, 0.0, wp.y + (B.r - 0.5) * 0.5) * (rock ? 0.3 : 0.65) + smoothstep(0.7, 0.0, top) * 0.45 * side; col *= 1.0 - grime; rough = mix(rough, 0.35, smoothstep(0.35, 0.0, wp.y) * 0.7);
 	float k = 0.0035 + 0.007 * gone; float h = C.r * k + C.g * 0.0012 + C.a * 0.003 * gone, hu = Cu.r * k + Cu.g * 0.0012 + Cu.a * 0.003 * gone, hv = Cv.r * k + Cv.g * 0.0012 + Cv.a * 0.003 * gone;

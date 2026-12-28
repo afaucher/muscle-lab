@@ -25,6 +25,7 @@ $inv = [Globalization.CultureInfo]::InvariantCulture
 $skills = [ordered]@{
     usual = @{ file = "gaits/usual.txt"; weight = 4.0; what = "walking round corners, arms held any way" }
     run = @{ file = "gaits/run.txt"; weight = 6.0; what = "really running: springing from foot to foot" }
+    run_copy = @{ file = "gaits/run_copy.txt"; weight = 6.0; what = "really running, going by a recorded stride" }
     rush = @{ file = "gaits/rush.txt"; weight = 3.0; what = "running at you" }
     up = @{ file = "gaits/up.txt"; weight = 3.0; what = "getting up after a fall and walking on" }
     crawl = @{ file = "gaits/crawl.txt"; weight = 2.0; what = "rolling over and crawling to you" }
@@ -43,7 +44,7 @@ $skills = [ordered]@{
 }
 function Rate($name) {   # share of tries that succeed, from the result file; 0 if there is none yet
     $f = Join-Path $here $skills[$name].file; if (-not (Test-Path -LiteralPath $f)) { return 0.0 }
-    $n = Select-String -LiteralPath $f -Pattern '^n (\d+)' | Select-Object -First 1; if ($n -and [int]$n.Matches[0].Groups[1].Value -lt 51 -and $name -ne "run") { return 0.0 }   # from the first trainer, which marked its own homework
+    $n = Select-String -LiteralPath $f -Pattern '^n (\d+)' | Select-Object -First 1; if ($n -and [int]$n.Matches[0].Groups[1].Value -lt 51 -and $name -notlike "run*") { return 0.0 }   # from the first trainer, which marked its own homework
     $hit = Select-String -LiteralPath $f -Pattern '^arrived (\d+) of (\d+)' | Select-Object -Last 1
     if (-not $hit) { return 0.0 }; $of = [double]$hit.Matches[0].Groups[2].Value; if ($of -lt 1) { return 0.0 }
     return [double]$hit.Matches[0].Groups[1].Value / $of

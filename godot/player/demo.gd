@@ -65,6 +65,9 @@ func _stills() -> void:
 					me.sway(0.02)
 				await _snap("reload_%s_%02d" % [g[0], roundi(t * 100.0)])
 	me.hold(0, true); me.sway(0.0)
+	if _wants("stock"):
+		for v in [["start", 0, 5, 6, -1, [5, -1, -1, -1]], ["plenty", 3, 6, 8, 40, [6, 18, 210, 46]], ["last_reload", 1, 4, 6, 6, [6, 10, 84, -1]], ["none", 2, 9, 30, 0, [6, 0, 9, 24]]]:
+			me.hold(v[1], true); me.sway(0.0); hud.stock(v[4], v[5]); hud.ammo(v[2], v[3], v[1]); await _snap("stock_" + v[0])
 	if _wants("aim"):
 		hud.ammo(6, 6, 0)
 		for v in [["left", Vector3(-3.0, 0.8, -8)], ["right", Vector3(3.4, -0.9, -8)]]:

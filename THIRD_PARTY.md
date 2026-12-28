@@ -14,3 +14,9 @@ Published muscle strengths compared in `strengths.csv` come from Saul et al. 201
 
 ## Demon voices
 `godot/voices/`: moans, rasps and hisses recorded by a friend of the author and used with permission.
+
+## Recorded stride for running
+
+`godot/data/run_ref.txt` is one stride of clip 02_03 from the CMU Graphics Lab Motion Capture Database, made even on both sides and fitted to this skeleton. CMU places no restrictions on its use, commercial use included. BVH conversion by Bruce Hahne (cgspeed.com).
+
+The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.

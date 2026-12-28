@@ -19,11 +19,12 @@ var player := "PLAYER 1"
 var _score := 0.0; var _pop := 0.0; var _combo_pop := 0.0
 var _health := 1.0; var _ghost := 1.0; var _shield_flash := PackedFloat32Array([0, 0, 0, 0, 0])
 var _left := 6; var _of := 6; var _kind := 0; var _lit := PackedFloat32Array(); var _flash := PackedFloat32Array(); var _low := 0.0
+var _have := -1; var _all := [0, -1, -1, -1]; var _nudge := 0.0   # in reserve for this gun (-1: never runs out); loaded + reserve for each gun (-1: you don't have it)
 var _want := 0.0; var _show := 0.0; var _heat := 0.0; var _beat := 0.0
-var _hurt := 0.0
+var _hurt := 0.0; var _blink := 0.0
 var _white: ImageTexture
 var _top := Control.new(); var _bars := Control.new(); var _shields := Control.new(); var _count := Control.new(); var _rounds := Control.new(); var _word := Control.new()
-var _frame := ColorRect.new(); var _edge := ColorRect.new()
+var _store := Control.new(); var _frame := ColorRect.new(); var _edge := ColorRect.new()
 
 func _init() -> void:
 	layer = 5
@@ -34,7 +35,7 @@ func _init() -> void:
 	_paint(_frame, "hud_prompt")
 	_paint(_shields, "hud_shield")
 	_paint(_rounds, "hud_round")
-	for c: Control in [_edge, _top, _bars, _shields, _count, _rounds, _frame, _word]:
+	for c: Control in [_edge, _top, _bars, _shields, _count, _rounds, _store, _frame, _word]:
 		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		c.set_anchors_preset(Control.PRESET_FULL_RECT)
 		add_child(c)
@@ -47,6 +48,7 @@ func _init() -> void:
 	_count.draw.connect(_draw_count)
 	_rounds.draw.connect(_draw_rounds)
 	_word.draw.connect(_draw_word)
+	_store.draw.connect(_draw_store)
 	ammo(6, 6, 0)
 
 func _paint(c: Control, shader: String) -> void:
@@ -104,6 +106,11 @@ func ammo(left: int, of: int, kind: int) -> void:
 		_want = 0.45
 	_rounds.queue_redraw(); _count.queue_redraw()
 
+## What is left besides the rounds in the gun. have: in reserve for the gun in your hand, -1 if it never runs out. all: for each gun, everything you have for it, -1 if you don't own it.
+func stock(have: int, all: Array) -> void:
+	if have != _have: _nudge = 1.0
+	_have = have; _all = all; _store.queue_redraw()
+
 ## Force the prompt on, or hide it (while reloading) until the next ammo().
 func reload(on: bool) -> void:
 	_want = 1.0 if on else 0.0
@@ -118,7 +125,8 @@ func settle() -> void:
 	_score = score; _pop = 0.0; _combo_pop = 0.0; _health = health; _ghost = health; _show = _want; _heat = 1.0 if _want >= 1.0 else 0.0; _hurt = 0.0; _beat = 0.25
 	_shield_flash.fill(0.0); _flash.fill(0.0)
 	_process(0.0)
-	for c: Control in [_top, _bars, _shields, _count, _rounds, _word]:
+	_nudge = 0.0; _blink = 0.25
+	for c: Control in [_top, _bars, _shields, _count, _rounds, _store, _word]:
 		c.queue_redraw()
 
 func _unit() -> float:
@@ -138,6 +146,8 @@ func _process(dt: float) -> void:
 		_health = move_toward(_health, health, dt * 1.2)
 		_ghost = maxf(health, move_toward(_ghost, _health, dt * 0.22))
 		_bars.queue_redraw(); _shields.queue_redraw()
+	if _nudge > 0.0 or _have == 0:
+		_nudge = maxf(0.0, _nudge - dt * 2.5); _blink = fmod(_blink + dt, 1.0); _store.queue_redraw()
 	for i in _flash.size():
 		if _flash[i] > 0.0:
 			_flash[i] = maxf(0.0, _flash[i] - dt * 6.0)
@@ -154,7 +164,7 @@ func _process(dt: float) -> void:
 		var glow := lerpf(0.10 + 0.22 * pulse, 0.55 + 0.45 * pulse, _heat)
 		var k := lerpf(0.86, 1.0 + 0.045 * pulse, _heat) * lerpf(0.9, 1.0, _show)
 		var pad := 46.0 * u * k
-		var half := Vector2(96.0, 30.0) * u * k + Vector2(pad, pad)
+		var half := Vector2(150.0 if _have == 0 and _left > 0 else 96.0, 30.0) * u * k + Vector2(pad, pad)
 		_frame.size = half * 2.0
 		_frame.position = _place() - half
 		var m := _frame.material as ShaderMaterial
@@ -237,6 +247,30 @@ func _draw_count() -> void:
 	var col := RED if _left == 0 else GOLD
 	Letters.put(_count, str(_left), Vector2(right - Letters.width(of, high * 10.0 / 11.7) - high * 0.42, y), high, col, 1.0, 1.7)
 
+const SHORT := ["PISTOL", "EXPL", "MG", "SHOT"]
+## Under the count: what is in reserve, one mark for each full reload. Under that, every gun you own with all its rounds.
+func _draw_store() -> void:
+	var u := _unit(); var right := _store.size.x - 58.0 * u; var y := _store.size.y - 54.0 * u; var high := 17.0 * u
+	var full := _have / float(maxi(_of, 1)); var col := WHITE
+	if _have >= 0: col = RED if _have == 0 else GOLD if _have <= _of else WHITE
+	col = col.lerp(Color.WHITE, 0.6 * _nudge)
+	if _have < 0: Letters.put(_store, "NO LIMIT", Vector2(right, y), high, WHITE * Color(1, 1, 1, 0.55), 1.0, 1.3)
+	elif _have == 0: Letters.put(_store, "NONE SPARE", Vector2(right, y), high, col * Color(1, 1, 1, 0.65 + 0.35 * sin(_blink * TAU)), 1.0, 1.5)
+	else:
+		var say := "+%d SPARE" % _have; Letters.put(_store, say, Vector2(right, y), high, col, 1.0, 1.5)
+		var many := mini(ceili(full), 8); var w := 7.0 * u; var h := 15.0 * u; var x := right - Letters.width(say, high) - 14.0 * u
+		for i in many:   # the last mark is only as full as that reload would be
+			var at := Vector2(x - (i + 1) * (w + 4.0 * u), y); var f := clampf(full - (many - 1 - i), 0.0, 1.0) if many - 1 - i < ceili(full) else 1.0
+			_store.draw_rect(Rect2(at, Vector2(w, h)).grow(1.5 * u), Color(0, 0, 0, 0.6)); _store.draw_rect(Rect2(at, Vector2(w, h)), Color(1, 1, 1, 0.12)); _store.draw_rect(Rect2(at + Vector2(0, h * (1.0 - f)), Vector2(w, h * f)), col * Color(1, 1, 1, 0.9))
+	var own := _all.filter(func(n): return n >= 0).size()
+	if own < 2: return
+	var small := 14.0 * u; var ex := right; y = _store.size.y - 27.0 * u
+	for k in [3, 2, 1, 0]:
+		if _all[k] < 0: continue
+		var n: String = str(_all[k]) if k > 0 else ""; var on: bool = k == _kind; var c := GOLD if on else WHITE * Color(1, 1, 1, 0.6)
+		if k > 0 and _all[k] == 0: c = RED * Color(1, 1, 1, 0.9)
+		var word := "%d %s%s" % [k + 1, SHORT[k], " " + n if n != "" else ""]; Letters.put(_store, word, Vector2(ex, y), small, c, 1.0, 1.3 if on else 1.05); ex -= Letters.width(word, small) + 20.0 * u
+
 func _draw_word() -> void:
 	var u := _unit(); var k: float = _word.get_meta("k", 1.0); var glow: float = _word.get_meta("glow", 0.5); var high := 31.0 * u * k
-	Letters.put(_word, "RELOAD", _place() - Vector2(0, high * 0.5), high, Color(1.0, 0.72, 0.32, _show).lerp(Color(1.0, 0.93, 0.72, _show), glow), 0.5, 1.9, 1.4, Color(0.25, 0.01, 0.0, 0.8 * _show), 3.3)
+	Letters.put(_word, "LAST ROUNDS" if _have == 0 and _left > 0 else "EMPTY" if _have == 0 else "RELOAD", _place() - Vector2(0, high * 0.5), high, Color(1.0, 0.72, 0.32, _show).lerp(Color(1.0, 0.93, 0.72, _show), glow), 0.5, 1.9, 1.4, Color(0.25, 0.01, 0.0, 0.8 * _show), 3.3)

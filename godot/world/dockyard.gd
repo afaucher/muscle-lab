@@ -48,7 +48,7 @@ var more := []      # the passages that hang on this hall, for bullets
 var solids: Array[Dictionary] = []
 var _tubes := []   # {light, base, group}
 var _glow := {}    # emissive materials, by group
-var _red := []; var _ground: ShaderMaterial; var _beacon: SpotLight3D; var _lamp_dir: PackedVector4Array; var _probe: ReflectionProbe; var _smoke: MultiMeshInstance3D; var _steam: MultiMeshInstance3D; var _rain: MultiMeshInstance3D; var _second: Array[Light3D] = []; var _t := 0.0
+var _red := []; var _ground: ShaderMaterial; var _beacon: SpotLight3D; var _lamp_dir: PackedVector4Array; var _probe: ReflectionProbe; var _smoke: MultiMeshInstance3D; var _steam: MultiMeshInstance3D; var _rain: MultiMeshInstance3D; var _second: Array[Light3D] = []; var _on_demons := []; var _t := 0.0
 
 func _ready() -> void:
 	var k := DockKit.new(); k.rng.seed = 20 + variant * 7
@@ -191,7 +191,7 @@ func _lamps(k: DockKit) -> void:
 
 func _environment() -> void:
 	env = Environment.new(); env.background_mode = Environment.BG_COLOR; env.background_color = Color(0.010, 0.013, 0.016); env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.ambient_light_color = Color(0.58, 0.66, 0.70); env.ambient_light_energy = 0.17
-	env.tonemap_mode = Environment.TONE_MAPPER_AGX; env.tonemap_exposure = 1.15; env.ssao_radius = 0.6; env.ssao_intensity = 2.2; env.glow_enabled = true; env.glow_intensity = 0.45; env.glow_hdr_threshold = 1.4
+	env.tonemap_mode = Environment.TONE_MAPPER_AGX; env.tonemap_exposure = 1.15; env.ssao_radius = 0.3; env.ssao_intensity = 3.0; env.ssao_power = 1.6; env.ssao_detail = 0.8; env.ssao_light_affect = 0.55; env.ssil_radius = 1.4; env.ssil_intensity = 1.4; env.glow_enabled = true; env.glow_intensity = 0.45; env.glow_hdr_threshold = 1.4
 	env.fog_enabled = true; env.fog_light_color = TINT[variant][2]; env.fog_mode = Environment.FOG_MODE_DEPTH; env.fog_depth_begin = 5.0; env.fog_depth_end = 40.0; env.fog_depth_curve = 1.4; env.fog_density = 0.85
 	env.volumetric_fog_density = 0.010; env.volumetric_fog_albedo = Color(0.75, 0.85, 0.9); env.volumetric_fog_length = 26.0; env.volumetric_fog_anisotropy = 0.35; env.volumetric_fog_ambient_inject = 0.3
 	env.ssr_max_steps = 48; env.ssr_fade_in = 0.1; env.ssr_fade_out = 2.0; env.ssr_depth_tolerance = 0.25
@@ -210,9 +210,10 @@ func _lights() -> void:
 	var back := _spot(Vector3(0.4, 1.5, -21.6), Vector3(0.2, 0.1, -13.0), Color(0.75, 0.88, 1.0), 9.0, 50, 12, false, 0.7); back.light_volumetric_fog_energy = 3.0
 	var out := OmniLight3D.new(); out.position = Vector3(0.4, 1.2, -24.0); out.light_color = Color(0.75, 0.88, 1.0); out.light_energy = 14.0; out.omni_range = 5.0; add_child(out)
 	# lights that only reach the demons (layer 1): a soft fill from the camera, and a cold edge from behind on the other side
-	var fill := _spot(Vector3(-2.7, 2.5, 5.0), Vector3(0.3, 1.0, -2), Color(1.0, 0.80, 0.60), 1.7, 60, 22, false, 0.25); fill.light_cull_mask = 1; fill.light_specular = 0.3; fill.light_volumetric_fog_energy = 0.0
+	var fill := _spot(Vector3(-2.7, 2.5, 5.0), Vector3(0.3, 1.0, -2), Color(1.0, 0.80, 0.60), 0.75, 60, 22, false, 0.25); fill.light_cull_mask = 1; fill.light_specular = 0.3; fill.light_volumetric_fog_energy = 0.0
 	var edge := _spot(Vector3(-4.6, 3.0, -11.5), Vector3(0.3, 1.1, 1.0), Color(0.55, 0.75, 1.0), 4.5, 48, 24, false, 0.4); edge.light_cull_mask = 1; edge.light_volumetric_fog_energy = 0.0
 	var edge2 := _spot(Vector3(4.6, 3.0, -11.5), Vector3(-0.3, 1.1, 1.0), Color(0.6, 0.8, 1.0), 2.2, 48, 24, false, 0.4); edge2.light_cull_mask = 1; edge2.light_volumetric_fog_energy = 0.0
+	for l in [fill, edge, edge2]: l.shadow_bias = 0.02; l.shadow_normal_bias = 0.6; l.light_size = 0.05; _on_demons.append(l)
 	for q in TUBES:   # each tube throws a pool of light down and a little back up at the ceiling
 		var l := _spot(q[0] + Vector3(0, -0.06, 0), Vector3(q[0].x, 0, q[0].z) + (Vector3(0.5, 0, 0.3) if q[2] < -0.2 else Vector3.ZERO), TINT[variant][1], q[4], 76, 6.5, false, 0.9); l.light_specular = 0.0; l.light_volumetric_fog_energy = 1.5;   # the floor mirrors the tubes themselves
 		_tubes.append({light = l, base = q[4], group = q[3]})
@@ -241,8 +242,9 @@ func _air() -> void:
 	_rain = MultiMeshInstance3D.new(); _rain.multimesh = d; _rain.layers = 4; _rain.custom_aabb = AABB(Vector3(-9, 0, -16), Vector3(18, 4.3, 20)); _rain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(_rain)
 
 func _set_quality() -> void:
-	var hi := quality == "high"; env.volumetric_fog_enabled = hi; env.ssr_enabled = hi; env.ssao_enabled = hi; env.fog_density = 0.72 if hi else 0.9
+	var hi := quality == "high"; env.volumetric_fog_enabled = hi; env.ssr_enabled = hi; env.ssao_enabled = hi; env.ssil_enabled = hi; env.fog_density = 0.72 if hi else 0.9
 	for l in _second: l.shadow_enabled = hi
+	for l in _on_demons: l.shadow_enabled = hi      # the lights that touch only them: without shadows of their own they look pasted on
 	_smoke.multimesh.visible_instance_count = -1 if hi else 9; _steam.multimesh.visible_instance_count = -1 if hi else 6; _rain.multimesh.visible_instance_count = -1 if hi else 160
 
 # ---- for the game

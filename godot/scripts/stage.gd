@@ -83,7 +83,7 @@ func _got(what: String) -> void:
 
 var _note_until := 0.0
 func _say(s: String) -> void: hud.stage = s; _note_until = clock + 1.8
-func _count_rounds() -> void: hud.ammo(left[tool], ROUNDS[tool], tool)
+func _count_rounds() -> void: hud.stock(spare[tool], range(4).map(func(k): return -1 if not owned[k] else left[k] + maxi(spare[k], 0))); hud.ammo(left[tool], ROUNDS[tool], tool)
 
 func _hud() -> void:
 	super(); ui.root.visible = false
@@ -399,12 +399,13 @@ func _reload() -> void:
 func _loaded() -> void:
 	var n: int = ROUNDS[tool] - left[tool]; if spare[tool] >= 0: n = mini(n, spare[tool]); spare[tool] -= n
 	left[tool] += n; _count_rounds()
+	if spare[tool] == 0 and n > 0: _say("Last of the %s" % ["", "exploding rounds", "machine gun rounds", "shotgun shells"][tool])
 
 func _pull(at = null) -> void:
 	if reloading > 0.0 or tuck > 0.35: return
 	if left[tool] <= 0:
 		_play(EMPTY_SOUND); trigger = false; hud.reload(true)
-		if spare[tool] == 0: _take(0)
+		if spare[tool] == 0: _say("Out of %s" % ["", "exploding rounds", "machine gun rounds", "shotgun shells"][tool]); _take(0)
 		return
 	left[tool] -= 1; gun.fire(left[tool] == 0); _count_rounds(); cross.spread = minf(cross.spread + [7, 9, 3, 14][tool], 22); aim(get_viewport().get_visible_rect().size * 0.5 if at == null else at)
 
