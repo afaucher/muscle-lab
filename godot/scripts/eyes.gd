@@ -15,6 +15,7 @@ var alive := true
 
 # Where the eyeballs sit, measured from the muscles that move them: a sphere through the ends of the four recti.
 const CENTRE := Vector3(0.0303, 1.5905, 0.0641)
+var aiming := false      # a fixed stare: no darting, no shake
 var _pain := 0.0; var _flare := 0.0; var _daze := 0.0; var _life := 1.0; var _clock := 0.0; var _pupil := 0.4; var _next := 0.0
 var _dart := Vector2.ZERO; var _now := Vector2.ZERO; var _roll := 0.0; var _balls: Array[MeshInstance3D] = []; var _smoke: Array[GPUParticles3D] = []; var _rng := RandomNumberGenerator.new(); var _sent := {}
 static var _shared := {}
@@ -50,13 +51,14 @@ func stun(sec := 1.5) -> void: _daze = maxf(_daze, sec)
 func step(dt: float) -> void:
 	_clock += dt; _pain = maxf(0.0, _pain - dt * 1.1); _flare = maxf(0.0, _flare - dt * 1.6); _daze = maxf(0.0, _daze - dt); _life = move_toward(_life, 1.0 if alive else 0.0, dt * (1.5 if alive else 0.45))
 	_next -= dt
+	if aiming and _pain < 0.3: _dart = Vector2.ZERO; _next = maxf(_next, 0.2)
 	if _next <= 0.0 and alive:   # dart somewhere, then usually snap back to what it was watching
 		var wild := lerpf(0.35, 0.8, fear); _next = _rng.randf_range(0.10, 0.75) * lerpf(1.5, 0.5, fear)
 		_dart = Vector2.ZERO if _dart != Vector2.ZERO and _rng.randf() < 0.75 or _rng.randf() > wild else Vector2(_rng.randf_range(-0.42, 0.42), _rng.randf_range(-0.16, 0.18)); if _dart != Vector2.ZERO: _next *= 0.55
 	var quick := 1.0 - exp(-dt * 75.0); _now = _now.lerp(_dart if alive else Vector2(0.06, 0.0), quick if alive else 1.0 - exp(-dt * 2.0))
 	_roll = lerpf(_roll, 0.95 if not alive else 0.85 * smoothstep(0.35, 0.9, _pain), 1.0 - exp(-dt * (6.0 if alive else 3.0)))
 	var want := clampf(0.22 + 0.55 * fear + 0.35 * _pain, 0.0, 1.0) if alive else 0.95; want += 0.04 * sin(_clock * 5.3) * _life; _pupil = lerpf(_pupil, want, 1.0 - exp(-dt * (5.0 if alive else 1.2)))
-	var shake := (0.006 + 0.016 * fear + 0.03 * _pain) * _life; var ball_out := 0.0018 * clampf(fear + _pain, 0.0, 1.0); var to_head := global_transform.affine_inverse() if is_inside_tree() else Transform3D.IDENTITY
+	var shake := (0.006 + 0.016 * fear + 0.03 * _pain) * _life * (0.15 if aiming else 1.0); var ball_out := 0.0018 * clampf(fear + _pain, 0.0, 1.0); var to_head := global_transform.affine_inverse() if is_inside_tree() else Transform3D.IDENTITY
 	for i in 2:
 		var o := _balls[i]; var side := -1.0 if i == 0 else 1.0; var home := CENTRE * Vector3(side, 1, 1); var d := to_head * look - home; if d.z < 0.05: d = Vector3(0, 0, 1)
 		var yaw := atan2(d.x, d.z) * _life + _now.x; var tip := atan2(d.y, Vector2(d.x, d.z).length()) * _life + _now.y

@@ -162,7 +162,8 @@ func _wound(h: Dictionary, d: Vector3, kind: int, hard: bool) -> void:
 	if kind == SHOVE: return
 	if w.has("stun"): demon.body.stun(h.bone, w.stun.x, w.stun.y); demon.body.reel(h.point, d, w.kick)
 	if kind == SEIZE: if p >= 0: demon.cramp(p); _note(demon.title(p) + " seized"); return
-	if h.bone == demon.head_bone: demon.face.hurt(0.6)
+	if h.bone == demon.head_bone: demon.face.hurt(0.6); demon.eyes.stun(1.6)
+	elif h.bone == demon._bone("torso") and randf() < 0.4: demon.face.gasp()
 	if demon.fighter.disarmed_by(h.bone, d, w.kick): _note("Shot out of its hand"); demon.say("pain")
 	if demon.face.shot(h, d, w.hole * w.skull): _note("Head shot, %d%% of the brain left" % roundi((1.0 - demon.face.gone_share) * 100.0)); if w.blast <= 0.0: return
 	if w.blast > 0.0: _explode(h, d, w); return

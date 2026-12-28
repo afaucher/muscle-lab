@@ -35,7 +35,7 @@ func reach(attack: String) -> float: return attacks[attack].range
 
 func start(attack: String, which: int, at: Vector3, pace := 1.0) -> bool:
 	if demon.body.is_limp() or doing != "": return false
-	side = which; doing = attack; _told = false; demon.eyes.attack(); demon.body.strike(attacks[attack], which, demon.to_local(at), pace); return true
+	side = which; doing = attack; _told = false; demon.eyes.attack(); demon.face.strain(1.0, 1.1); demon.body.strike(attacks[attack], which, demon.to_local(at), pace); return true
 
 ## Reach for a place with a free hand and hang on to it. The arm is posed by the walk (Menace.Gait); once the hand is there, it pulls.
 func seize(which: int, at: Vector3) -> void:
@@ -89,7 +89,7 @@ func hold(what: String, side := 0) -> void:
 ## Let go: the weapon falls as an ordinary object.
 func let_go() -> void:
 	if weapon == "bare" or _prop == null: return
-	var b := RigidBody3D.new(); b.mass = 1.5; var s := CollisionShape3D.new(); var q := BoxShape3D.new(); q.size = Vector3(0.5, 0.06, 0.3) if weapon == "club" else Vector3(0.14, 0.04, 0.2); s.shape = q; b.add_child(s); demon.get_parent().add_child(b); b.global_transform = _prop.global_transform; _prop.reparent(b); _prop.transform = Transform3D.IDENTITY; _prop = null
+	var b := RigidBody3D.new(); b.mass = 1.5; var s := CollisionShape3D.new(); var q := BoxShape3D.new(); q.size = Vector3(0.5, 0.06, 0.3) if weapon == "club" else Vector3(0.14, 0.04, 0.2); s.shape = q; b.add_child(s); demon.get_parent().add_child(b); b.global_transform = _prop.global_transform.orthonormalized(); _prop.reparent(b); _prop.transform = Transform3D.IDENTITY; _prop = null
 	if is_instance_valid(lost): lost.queue_free()
 	lost = b; lost_kind = weapon; demon.body.drop_weapon(); weapon = "bare"; doing = ""
 

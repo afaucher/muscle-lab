@@ -115,7 +115,8 @@ void vertex() {
 	t = dot(t, t) > 1e-8 ? normalize(t) : normalize(cross(n, abs(n.x) < 0.7 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0)));
 	vec3 b = cross(n, t);
 	float belly = 1.0 - smoothstep(0.05, 0.75, COLOR.r);
-	VERTEX += belly * (push.xyz + n * push.w);
+	float away = clamp((floor(CUSTOM2.w) - 127.0) / 120.0, -1.0, 1.0);   // 1 = this face looks out of the limb, -1 = it lies on something
+	VERTEX += belly * (push.xyz + n * (push.w * away));
 #ifdef MERGED
 	if (mood.z > 0.5) { VERTEX = vec3(0.0 / 0.0); }
 #endif
@@ -129,7 +130,7 @@ void vertex() {
 	v_along = vec4(mv * t, CUSTOM0.w);
 	v_across = mv * b;
 	v_rest = CUSTOM1;
-	v_fib = CUSTOM2;
+	v_fib = vec4(CUSTOM2.xyz, fract(CUSTOM2.w));
 	v_mask = COLOR.rg;
 	// smallest turn that takes the rest fibre direction to the current one
 	vec3 w = cross(rest_t, t); float c = dot(rest_t, t); float k = 1.0 / max(1.0 + c, 0.05);

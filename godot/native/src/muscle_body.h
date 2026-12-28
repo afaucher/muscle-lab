@@ -68,7 +68,7 @@ struct MuscleBody {
 	 bool autostep = true;    // autostep: take a step when a shove would topple it
 	RunGait stride; bool wantRun = false, run = false; double pace = 0, runZ = 0; V3 runAcc = V3::Zero(), ar[2], av[2], aa[2]; double since[2] = {0, 0}; int strides = 0; void startRun(const V3 &com, const V3 &vc); void planRun(const V3 &com, const V3 &vc); void touchDown(int k, const V3 &com, const V3 &vc);   // running: a foot in the air each, or both
 	double heading = 0, clock = 0, speed = 0; int sw = 0, steps = 0; bool going = false, moved = false; Eigen::Vector2d goal{0, 0}; double arrive = .4; // clock: seconds into this phase; sw: the foot in the air
-	bool plant[2] = {true, true}; Vec resid, asked, jointAcc, vigour; Eigen::Vector2d footAim{0, 0}, copWant{0, 0};
+	bool plant[2] = {true, true}; Vec resid, asked, jointAcc, vigour; double runBrake = 1.2, runLeast = .3, runToWalk = .55, walkOut = 1, runEven = .2; int slowing = 0; Eigen::Vector2d footAim{0, 0}, copWant{0, 0};
 	void walkTo(double x, double y, double metresPerSecond = 0, double stopWithin = .4); void turnTo(double x, double y); bool onSpot = false; void stop(); Eigen::Vector2d where() const; const char *phase() const;
 
 	// ---- arms and anything else that wants a say in the plan

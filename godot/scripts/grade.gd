@@ -22,18 +22,20 @@ const TESTS := [
 	["crawl", "On the floor", "Crawling, both legs dead", "falls, rolls over and reaches you from four metres", 75, "bare", "thigh glutes", "thigh glutes", "crawl", 4.0],
 	["crawl_one", "On the floor", "Crawling with one arm", "the same with one arm dead as well", 90, "bare", "thigh arm", "thigh", "crawl", 4.0],
 	["grab", "On the floor", "Grabbing your ankle", "crawls up and its hand gets there", 45, "bare", "thigh glutes", "thigh glutes", "grab", 1.6],
-	["prone", "On the floor", "Shooting from the floor", "a shot that passes within 30 cm of you at five metres", 40, "gun", "thigh glutes", "thigh glutes", "shoot", 5.0],
+	["pickup", "On the floor", "Picking its gun back up", "the fall knocks it away; it gets it back within 30 seconds", 32, "gun", "thigh glutes", "thigh glutes", "pickup", 5.0],
+	["prone", "On the floor", "Shooting from the floor", "a shot that hits you at five metres", 40, "gun", "thigh glutes", "thigh glutes", "shoot", 5.0],
 	["swipe", "Attacks", "Clawing and grabbing", "its first blow lands", 25, "bare", "", "", "hit", 1.4],
 	["swing", "Attacks", "Swinging the iron bar", "its first blow lands", 25, "club", "", "", "hit", 1.8],
 	["one_arm", "Attacks", "Clawing with one arm dead", "its first blow lands, with the other arm", 25, "bare", "arm", "", "hit", 1.4],
 	["bite", "Attacks", "Biting with both arms dead", "its first bite lands", 25, "bare", "arm", "arm", "hit", 1.2],
-	["aim", "Attacks", "Aiming a pistol", "first shot passes within 30 cm of you at six metres", 25, "gun", "", "", "shoot", 6.0],
-	["aim_one", "Attacks", "Aiming with one arm dead", "first shot passes within 30 cm of you at six metres", 25, "gun", "", "arm", "shoot", 6.0],
-	["switch", "Attacks", "Changing hands", "gun arm dies; it changes hands and its shot passes within 30 cm", 30, "gun", "arm+", "", "switch", 6.0]]
+	["aim", "Attacks", "Aiming a pistol", "its first shot hits you at six metres", 25, "gun", "", "", "shoot", 6.0],
+	["aim_one", "Attacks", "Aiming with one arm dead", "its first shot hits you at six metres", 25, "gun", "", "arm", "shoot", 6.0],
+	["switch", "Attacks", "Changing hands", "gun arm dies; it changes hands and hits you", 30, "gun", "arm+", "", "switch", 6.0]]
 var rows := []; var ds := []; var many := 20
 
-func _ready() -> void:
-	var a := OS.get_cmdline_user_args(); many = int(a[1]) if a.size() > 1 else 20; var out: String = a[2] if a.size() > 2 else "-"; var only: Array = Array(a[3].split(",")) if a.size() > 3 else []
+func _ready() -> void: _run_all()
+
+func _set_up() -> void:
 	Menace.styles = JSON.parse_string(FileAccess.get_file_as_string("res://data/styles.json"))
 	var floor_ := StaticBody3D.new(); var s := CollisionShape3D.new(); s.shape = WorldBoundaryShape3D.new(); floor_.add_child(s); add_child(floor_)
 	Crowd.map([], Rect2(-12, -12, 24, 150))
@@ -46,7 +48,13 @@ func _ready() -> void:
 		d.fighter.missed.connect(func(what, by):
 			if OS.has_environment("TALK"): print("     missed %s by %.2f, far %.2f, pelvis height, off heading %.2f, reached %.2f" % [what, by, d.fighter.distance(d.mind.feet), d.body.off_heading(d.to_local(d.mind.feet)), d.body.arm_state().get("top_speed", 0.0)])
 			if q.end == "" and q.kind == "hit": q.end = "missed by %d cm" % roundi(100 * by) if by < 5.0 else "knocked out of the blow")
-		d.fighter.fired.connect(func(from: Vector3, dir: Vector3, _e): if q.end == "" and q.kind in ["shoot", "switch"] and not (q.kind == "switch" and d.body.arm_state().weapon_side == 0): var to: Vector3 = d.mind.target - from; var by: float = (to - dir * to.dot(dir)).length(); q.end = "ok" if by < 0.3 and to.dot(dir) > 0.0 else "wide by %d cm" % roundi(100 * by))
+		d.fighter.fired.connect(func(from: Vector3, dir: Vector3, _e): _event(q, "shot", from, dir))
+		d.fighter.struck.connect(func(_a, _v, p): _event(q, "hit", p, Vector3.ZERO))
+		d.fighter.fired.connect(func(from: Vector3, dir: Vector3, _e): if q.end == "" and q.kind in ["shoot", "switch"] and not (q.kind == "switch" and d.body.arm_state().weapon_side == 0): var f: Vector3 = d.mind.feet; var near := Geometry3D.get_closest_points_between_segments(from, from + dir * 40.0, f + Vector3(0, 1.59, 0), f + Vector3(0, 0.5, 0)); var by: float = near[0].distance_to(near[1]); q.end = "ok" if by < 0.23 and (near[0] - from).dot(dir) > 0.05 else "wide by %d cm" % roundi(100 * (by - 0.23)))
+
+func _run_all() -> void:
+	var a := OS.get_cmdline_user_args(); many = int(a[1]) if a.size() > 1 else 20; var out: String = a[2] if a.size() > 2 else "-"; var only: Array = Array(a[3].split(",")) if a.size() > 3 else []
+	_set_up()
 	for t in TESTS:
 		if only.size() and not only.has(t[0]): continue
 		if t[8] == "run" and not ds[0].d.body.knows("run"): rows.append({id = t[0], group = t[1], what = t[2], pass_is = t[3], ok = 0, of = 0, secs = 0.0, why = {"not in the game yet" = 1}}); _line(rows[-1]); continue
@@ -58,6 +66,10 @@ func _ready() -> void:
 		for r in rows: brief[r.id] = [r.ok, r.of]
 		h.store_line(JSON.stringify({at = stamp, build = OS.get_environment("BUILD"), got = brief})); h.close()
 	get_tree().quit()
+
+func _seen(_q: Dictionary, _t: Array, _c: float) -> void: pass      # for clip.gd, which films the best try
+func _over(_q: Dictionary, _t: Array, _c: float) -> void: pass
+func _event(_q: Dictionary, _what: String, _at: Vector3, _dir: Vector3) -> void: pass
 
 func _line(r: Dictionary) -> void:
 	var worst := []; for k in r.why: worst.append([r.why[k], k])
@@ -79,9 +91,11 @@ func _test(t: Array) -> Dictionary:
 	while done < many:
 		for q in ds:
 			var d: DemonView = q.d; d.body.sync(); d.refresh(1.0); d.fighter.watch(); var c: float = d.body.status().time
+			if q.n >= 0 and c > 0.0: _seen(q, t, c)
 			if q.n >= 0 and q.end == "" : _judge(q, t, c)
 			if q.n >= 0 and q.end != "":
-				done += 1; if q.end == "ok": ok += 1; secs.append(c - q.get("from", 1.0))
+				if OS.has_environment("WHY") and q.end != "ok": print("   #%d %s: %s, aside %.2f, %s, did %s, tries %s" % [q.n, q.end, _gun(d), d.mind.aside(d.fighter.lost.global_position if d.fighter.lost_kind != "" and is_instance_valid(d.fighter.lost) else d.mind.feet), d.body.crawl_state(), d.mind.trail, q.get("log", [])])
+				_over(q, t, c); done += 1; if q.end == "ok": ok += 1; secs.append(c - q.get("from", 1.0))
 				else: why[q.end] = why.get(q.end, 0) + 1
 				q.n = -1
 			if q.n < 0:
@@ -93,8 +107,12 @@ func _test(t: Array) -> Dictionary:
 	return {id = t[0], group = t[1], what = t[2], pass_is = t[3], ok = ok, of = done, secs = snappedf(mean, 0.1), metres = t[9], why = why}
 
 func _live(q: Dictionary, t: Array, c: float) -> void:
-	if OS.has_environment("TALK") and q.n == 0 and fmod(c, 0.5) < 0.02: var s_: Dictionary = q.d.body.arm_state(); print("   %.1f %s  far %.2f floor %.2f lost %.2f head %.2f, arm side %d aim off %.0f, crawl %s, near %.2f can %s" % [c, q.d.mind.now, q.d.fighter.distance(q.d.mind.feet), q.d.mind.floor_distance(), q.d.lost_flesh(), q.d.body.status().head_height, s_.weapon_side, s_.aim_error, q.d.body.crawl_state().doing, s_.nearest, str(["reach_r","reach_l","swing_r","swing_l","grip_r","grip_l","upright"].map(func(k): return snappedf(q.d.can()[k], 0.01)))])
-	var d: DemonView = q.d; var far: float = t[9]; var feet: Vector3 = q.at + Vector3(sin(q.turn), 0, cos(q.turn)) * far; d.mind.feet = feet; d.mind.target = feet + Vector3(0, 1.39, 0); d.mind.others = [d]; d.mind.covers = []; d.mind.sees = true
+	if OS.has_environment("WHY") and c > 0.5: var g_: Dictionary = q.d.body.crawl_state(); if g_.doing != q.get("was_", ""): q.was_ = g_.doing; q.log = q.get("log", []) + ["%.0f %s%s" % [c, g_.doing, " near %.2f" % g_.nearest if g_.nearest < 5 else ""]]
+	if OS.get_environment("SEL") == str(q.n) and fmod(c + 0.001, 0.2) < 0.02 and c < 9.0 and c > 0.8: var gg: Dictionary = q.d.body.crawl_state(); print("   %.1f %s chest %.2f rolls %d off %.2f" % [c, gg.doing, gg.chest_down, gg.rolls, gg.off])
+	if c < 0.1: q.log = []; q.was_ = ""
+	if OS.has_environment("TALK") and q.n == 0 and fmod(c, 0.5) < 0.02: var s_: Dictionary = q.d.body.arm_state(); print("   %.1f %s  far %.2f floor %.2f lost %.2f head %.2f, arm side %d aim off %.0f, crawl %s, near %.2f can %s %s" % [c, q.d.mind.now, q.d.fighter.distance(q.d.mind.feet), q.d.mind.floor_distance(), q.d.lost_flesh(), q.d.body.status().head_height, s_.weapon_side, s_.aim_error, q.d.body.crawl_state().doing, s_.nearest, str(["reach_r","reach_l","swing_r","swing_l","grip_r","grip_l","upright"].map(func(k): return snappedf(q.d.can()[k], 0.01))), _gun(q.d)])
+	var d: DemonView = q.d; var far: float = t[9]; var feet: Vector3 = q.at + Vector3(sin(q.turn), 0, cos(q.turn)) * far; d.mind.feet = feet; d.mind.target = feet + Vector3(0, 1.17 if d.fighter.weapon == "gun" else 1.39, 0); d.mind.others = [d]; d.mind.covers = []; d.mind.sees = true
+	if d.fighter.lost_kind != "" and is_instance_valid(d.fighter.lost) and d.fighter.lost.global_position.y > 0.05: var l_: RigidBody3D = d.fighter.lost; l_.freeze = true; var yaw_ := l_.global_rotation.y; l_.global_transform = Transform3D(Basis(Vector3.UP, yaw_) * Basis(Vector3.RIGHT, 0.0), Vector3(l_.global_position.x, 0.03, l_.global_position.z))
 	if c > 0.3 and not q.hurt: q.hurt = true; if not t[6].ends_with("+"): _cripple(d, t[6], "right"); _cripple(d, t[7], "left")
 	if c > 1.5 and t[6].ends_with("+") and q.hurt and not q.pushed: q.pushed = true; _cripple(d, t[6], "right"); q.from = c
 	if q.kind == "up" and c > 0.6 and not q.pushed: q.pushed = true; q.from = c; var a: float = randf() * TAU; d.body.reel(Vector3(0, 1.25, 0), Vector3(cos(a), 0, sin(a)), 60.0); d.body.limp(true)
@@ -104,6 +122,10 @@ func _live(q: Dictionary, t: Array, c: float) -> void:
 	var w := d.body.walking(); d.gait_mix = move_toward(d.gait_mix, 1.0 if w.going or w.phase != "stand" or d.body.arm_state().aiming else 0.0, 0.03); var pose := Menace.pose(c, d.beat, true, smoothstep(0.0, 1.0, d.gait_mix))
 	if d.gait_mix > 0.0: var walk := d.manner.add(pose, c, 0.02, d, d.fighter.distance(feet), smoothstep(0.0, 1.0, d.gait_mix)); if walk.size(): d.body.set_walk(walk)
 	var low: float = pose.lower; pose.erase("lower"); d.body.set_pose(pose, low); d.due = 0
+
+func _gun(d: DemonView) -> String:
+	if d.fighter.lost_kind == "" or not is_instance_valid(d.fighter.lost): return "holds %s, feet %.2f m from its head, turned %.2f, falls %d" % [d.fighter.weapon, d.mind.floor_distance(), d.body.crawl_state().off, d.mind.falls]
+	var g: Vector3 = d.fighter.lost.global_position; var h: Vector3 = d.to_global(d.body.crawl_state().head); var a: float = d.body.crawl_state().off; return "gun %.2f m from its head at %.2f,%.2f height %.2f, turned %.2f" % [d.mind.to_floor(g), g.x - h.x, g.z - h.z, g.y, a]
 
 func _judge(q: Dictionary, t: Array, c: float) -> void:
 	var d: DemonView = q.d; var down: bool = d.body.is_limp(); var far: float = d.fighter.distance(d.mind.feet) if not down else d.mind.floor_distance(); var up: bool = d.body.status().head_height > 1.25 and not down
@@ -117,5 +139,8 @@ func _judge(q: Dictionary, t: Array, c: float) -> void:
 		"up":
 			if q.pushed and c > q.from + 1.0: q.up = q.up + 0.02 if up else 0.0
 			if q.up > 4.0: q.from += 4.0; q.end = "ok"
+		"pickup":
+			if down and d.fighter.weapon == "gun" and not q.pushed: q.pushed = true; d.fighter.let_go(); q.from = c
+			elif q.pushed and d.fighter.weapon == "gun": q.end = "ok"
 		"crawl": if down and far < 0.75: q.end = "ok"
-	if q.end == "" and c > t[4] + 1.0: q.end = "ok" if q.kind in ["stand", "shove"] else {up = "still down", walk = "too slow", hurry = "too slow", crawl = "didn't get there", grab = "never reached", hit = "never struck", shoot = "never fired", switch = "never fired with the other hand"}.get(q.kind, "ran out of time")
+	if q.end == "" and c > t[4] + 1.0: q.end = "ok" if q.kind in ["stand", "shove"] else {up = "still down", walk = "too slow", hurry = "too slow", crawl = "didn't get there", grab = "never reached", pickup = "never got it back", hit = "never struck", shoot = "never fired", switch = "never fired with the other hand"}.get(q.kind, "ran out of time")

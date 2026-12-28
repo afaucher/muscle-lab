@@ -275,7 +275,7 @@ void MuscleBody::touchDown(int k, const V3 &com, const V3 &vc) {              //
 }
 void MuscleBody::planRun(const V3 &com, const V3 &vc) {
 	const RunGait &g = stride; const double G = 9.81; double Ts = g.stance, Tf = g.flight, Tsw = Ts + 2 * Tf; V2 v = vc.head<2>(); double D = (goal - com.head<2>()).norm(); if (going && D < arrive) going = false;
-	double want = wantRun && going ? min(g.speed, max(.5, sqrt(2 * 1.2 * max(0., D - arrive)) + .4)) : .4; want *= max(.3, 1 - 3 * reel.norm()); pace += clamp(want - pace, -2.2 * dt, g.build * dt); pace = min(pace, max(.3, v.dot(fwdOf(aimYaw))) + .5); heading += clamp(wrap(aimYaw - heading), -.02, .02);
+	double want = wantRun && going ? min(g.speed, max(.4, sqrt(2 * runBrake * max(0., D - arrive)) + .3)) : runLeast; want *= max(.3, 1 - 3 * reel.norm()); pace += clamp(want - pace, -2.2 * dt, g.build * dt); pace = min(pace, max(.3, v.dot(fwdOf(aimYaw))) + .5); heading += clamp(wrap(aimYaw - heading), -.02, .02);
 	V2 f = fwdOf(aimYaw), vd = f * pace; int st = 1 - sw; for (int k = 0; k < 2; k++) since[k] += dt;
 	// where the next foot goes: under where the weight will be halfway through the stance, further out if it is going too fast
 	double left = mode == FLY ? max(.02, Tf - clock) : max(0., Ts - clock) + Tf; V2 sd = sideOf(aimYaw, sw), at = com.head<2>() + v * left; V2 er = v - vd; double va = v.dot(f), vs = v.dot(sd), ea = clamp(va - pace, -.35, .6);
@@ -296,7 +296,8 @@ void MuscleBody::planRun(const V3 &com, const V3 &vc) {
 	V2 c = centre(st), press = c + fwdOf(yawOf(feetR[st], flatR[st])) * (g.copFrom + (g.copTo - g.copFrom) * t / Ts); vector<V2> box; corners(st, box, .008); V2 xe = v - vd; copWant = clipHull(box, press + xe * .05); runAcc.head<2>() = (com.head<2>() - copWant) * (G + runAcc[2]) / max(.5, com[2]);
 	bool gone = (com.head<2>() - c).dot(f) > .48;
 	if (clock >= Ts || gone) {
-		if ((!wantRun || !going) && v.norm() < .95) { run = false; int s_ = sw; sw = st; plant[s_] = false; catching = true; caught = 0; V3 r0 = ar[s_], v0 = av[s_]; lift(s_); sr = r0; sv = v0; return; }   // slow enough to walk
+		slowing = !wantRun || !going ? slowing + 1 : 0; if ((!wantRun || !going) && v.norm() < runToWalk && (fabs(vs) < runEven || slowing > 8)) { run = false; if (!going && walkOut > 0) { going = true; goal = com.head<2>() + f * walkOut; arrive = .2; speed = now().speed; }   // out of a run at a walk, not to a dead stop
+			 int s_ = sw; sw = st; plant[s_] = false; catching = true; caught = 0; V3 r0 = ar[s_], v0 = av[s_]; lift(s_); sr = r0; sv = v0; return; }   // slow enough to walk
 		plant[st] = false; ar[st] = Map<V3>(d->xpos + 3 * bCal[st]); av[st].setZero(); aa[st].setZero(); since[st] = 0; mode = FLY; clock = 0;
 	}
 }

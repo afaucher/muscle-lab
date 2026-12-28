@@ -28,6 +28,17 @@ const CRATES := [
 	[[Vector3(1.45, 0, -5.0), 0.2, Vector3(1.2, 1.15, 1.15)], [Vector3(1.5, 1.165, -5.05), -0.2, Vector3(0.85, 0.8, 0.8)], [Vector3(-2.1, 0, -2.7), 0.3, Vector3(1.0, 0.9, 0.95)], [Vector3(-6.2, 0, -2.2), 0.1, Vector3(1.1, 1.1, 1.1)], [Vector3(5.7, 0, -8.6), 0.2, Vector3(1.2, 1.2, 1.1)], [Vector3(-0.6, 0, -13.6), 0.4, Vector3(1.2, 1.15, 1.2)], [Vector3(-0.65, 1.165, -13.6), 0.1, Vector3(0.9, 0.85, 0.9)]],
 	[[Vector3(-0.9, 0, -6.6), -0.1, Vector3(1.3, 1.2, 1.2)], [Vector3(-0.95, 1.215, -6.6), 0.15, Vector3(1.0, 0.9, 0.95)], [Vector3(1.9, 0, -1.9), 0.25, Vector3(0.9, 0.85, 0.9)], [Vector3(2.0, 0, -9.0), -0.3, Vector3(1.2, 1.1, 1.1)], [Vector3(2.05, 1.115, -9.0), -0.1, Vector3(0.9, 0.85, 0.85)], [Vector3(-6.3, 0, -4.4), 0.0, Vector3(1.0, 1.0, 1.0)], [Vector3(5.9, 0, -2.5), 0.3, Vector3(1.1, 1.0, 1.1)]],
 	[[Vector3(0.9, 0, -3.9), 0.1, Vector3(1.1, 1.1, 1.1)], [Vector3(0.95, 1.115, -3.9), 0.3, Vector3(0.8, 0.8, 0.8)], [Vector3(-1.9, 0, -8.4), -0.2, Vector3(1.2, 1.15, 1.2)], [Vector3(-1.9, 1.165, -8.4), 0.0, Vector3(0.9, 0.85, 0.9)], [Vector3(5.6, 0, -6.4), 0.2, Vector3(1.2, 1.2, 1.2)], [Vector3(-5.6, 0, -1.2), 0.5, Vector3(1.0, 0.95, 1.0)]]]
+## What you get down behind: low, and with gaps, so it stops most things and not everything. It stands left of where you stop, so they can still come at you on the right.
+const SHELTER := Vector3(-0.8, 0, 2.95)
+func _shelter(k: DockKit) -> void:
+	var crate := func(at: Vector3, turn: float, s: Vector3) -> void: var x := DockKit.at(SHELTER + at, turn); DockProps.crate(k, x, s); solid(x * DockKit.at(Vector3(0, s.y * 0.5, 0)), s, "wood", at.y == 0.0)
+	var drum := func(at: Vector3, col: Color) -> void: DockProps.drum(k, DockKit.at(SHELTER + at, k.rng.randf() * TAU), col, 0.45); solid(DockKit.at(SHELTER + at + Vector3(0, 0.44, 0)), Vector3(0.59, 0.88, 0.59), "metal", true, true)
+	match variant:
+		0: var x := DockKit.at(SHELTER, 0.07); DockProps.barrier(k, x, 1.4); solid(x * DockKit.at(Vector3(0, 0.455, 0)), Vector3(1.4, 0.91, 0.4), "stone", true)
+		1: drum.call(Vector3(-0.36, 0, 0), DockProps.BLUE); drum.call(Vector3(0.36, 0, 0.05), Color(0.24, 0.07, 0.045))
+		2: crate.call(Vector3(-0.32, 0, 0), 0.08, Vector3(0.75, 0.88, 0.6)); crate.call(Vector3(0.42, 0, 0.04), -0.15, Vector3(0.6, 0.66, 0.55))
+		3: crate.call(Vector3(0.28, 0, 0), -0.06, Vector3(0.8, 0.86, 0.6)); drum.call(Vector3(-0.5, 0, 0.04), Color(0.1, 0.16, 0.1))
+
 const DRUMS := [[], [Vector3(-0.2, 0, -8.0), Vector3(-0.75, 0, -8.35), Vector3(5.0, 0, -3.2), Vector3(5.6, 0, -3.5), Vector3(-4.6, 0, -4.6), Vector3(2.6, 0, -8.6)], [Vector3(-4.5, 0, -1.9), Vector3(-5.1, 0, -2.2), Vector3(4.9, 0, -7.4), Vector3(0.4, 0, -11.6)], [Vector3(-3.9, 0, -3.5), Vector3(-4.4, 0, -4.0), Vector3(2.7, 0, -7.4), Vector3(2.3, 0, -7.9), Vector3(5.2, 0, -10.0), Vector3(-0.3, 0, -12.0)]]
 const BARRIERS := [[], [[Vector3(3.0, 0, -11.9), 1.2], [Vector3(-2.6, 0, -11.4), 0.1]], [[Vector3(-1.4, 0, -3.3), 0.08], [Vector3(4.6, 0, -10.4), 0.2]], [[Vector3(-1.6, 0, -4.9), -0.12], [Vector3(1.0, 0, -9.6), 0.1]]]
 
@@ -142,6 +153,7 @@ func _first_things(k: DockKit) -> void:
 	for q in [[Vector3(0.55, 0, -8.3), 0.10], [Vector3(-1.5, 0, -16.8), -0.2]]: var x := DockKit.at(q[0], q[1]); DockProps.barrier(k, x); solid(x * DockKit.at(Vector3(0, 0.455, 0)), Vector3(1.9, 0.91, 0.4), "stone", true)
 
 func _things(k: DockKit) -> void:
+	_shelter(k)
 	if variant > 0:
 		for q in CRATES[variant]:
 			var x := DockKit.at(q[0], q[1]); DockProps.crate(k, x, q[2]); solid(x * DockKit.at(Vector3(0, q[2].y * 0.5, 0)), q[2], "wood", q[0].y == 0.0)

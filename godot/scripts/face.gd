@@ -23,7 +23,7 @@ var holes: Array[Vector4] = []
 var _in: Array[Vector3] = []
 var _seed := 0.0; var _clock := 0.0; var _rng := RandomNumberGenerator.new()
 var _snarl := 0.0; var _scream := 0.0; var _scream_len := 1.0; var _bite := -1.0; var _gasp := -1.0; var _pain := 0.0; var _pain_side := 1.0
-var _twitch := 0.0; var _twitch_side := 0.0; var _next := 0.5; var _slack := 0.0; var _speed := 0.0
+var _strain := 0.0; var _strain_for := 0.0; var _twitch := 0.0; var _twitch_side := 0.0; var _next := 0.5; var _slack := 0.0; var _speed := 0.0
 var _habit := {}              # what is this one's own: how it holds its mouth
 var _mouth := MeshInstance3D.new(); var _brain: MeshInstance3D; var _broken: ShaderMaterial
 var _craters: Array[Vector4] = []; var _paths: Array[Vector3] = []; var _gone := PackedByteArray(); var _stem := 0; var _over := false; var _scalp := {}; var _bits := []; var _told := false
@@ -82,7 +82,8 @@ func setup(v: DemonView, own_seed := -1) -> void:
 func scream(seconds := 1.4) -> void: if alive: _scream = seconds; _scream_len = maxf(seconds, 0.05); _bite = -1.0
 func snarl(amount: float) -> void: _snarl = clampf(amount, 0.0, 1.0)
 func bite() -> void: if alive: _bite = 0.0; _told = false; _scream = 0.0
-func gasp() -> void: if alive: _gasp = 0.0
+func gasp() -> void: if alive and _gasp < 0.0: _gasp = 0.0
+func strain(amount: float, seconds := 0.3) -> void: if alive and amount >= _strain: _strain = amount; _strain_for = seconds       # teeth bared with effort: a blow, hauling itself up
 func hurt(amount: float) -> void: _pain = clampf(_pain + amount, 0.0, 1.0); _pain_side = -1.0 if _rng.randf() < 0.5 else 1.0
 func dead() -> void: alive = false; _scream = 0.0; _bite = -1.0; _gasp = -1.0
 
@@ -102,6 +103,8 @@ func step(dt: float) -> void:
 	_twitch *= exp(-dt * 9.0); _twitch_side *= exp(-dt * 5.0)
 	var want: float = _habit.rest + _habit.deep * sin(t * _habit.breath) + _twitch; side += _twitch_side; show += _twitch * 1.6; lift = 0.25 * sin(t * _habit.breath + 0.8) + 0.2 * sin(t * 0.7); curl = 0.15 * sin(t * 1.1)
 	if _snarl > 0.0: want += 0.05 * _snarl + 0.012 * _snarl * sin(t * 31.0)
+	_strain_for -= dt; if _strain_for <= 0.0: _strain = move_toward(_strain, 0.0, dt * 3.0)
+	if _strain > 0.0: want += _strain * (0.13 + 0.02 * sin(t * 37.0)); show = maxf(show, _strain); quick = 20.0
 	if _pain > 0.0: want += 0.20 * _pain; show = maxf(show, 0.9 * _pain); side += 0.006 * _pain * _pain_side; quick = 30.0
 	if _gasp >= 0.0:
 		_gasp += dt; var g := fposmod(_gasp, 0.95); var pull := smoothstep(0.0, 0.22, g) * (1.0 - smoothstep(0.32, 0.9, g)); want += 0.34 * pull; lift = -0.5 * pull; out = -0.15 * pull; quick = 24.0

@@ -71,7 +71,7 @@ func setup() -> bool:
 	if shared.is_empty():
 		var skin := Skin.new()
 		for i in bl.size(): skin.add_bind(i, body.bind(i))
-		var src: Shader = load("res://shaders/muscle.gdshader"); var h := ShaderMaterial.new(); h.shader = src; var ms := Shader.new(); ms.code = src.code.replace("#define WOUNDS", "#define MERGED");
+		var src: Shader = load("res://shaders/muscle.gdshader"); var h := ShaderMaterial.new(); h.shader = src; var ms := Shader.new(); ms.code = src.code.replace("#define WOUNDS", "#define MERGED").replace("cull_disabled", "cull_back");
 		var o := PackedInt32Array(); var n := PackedInt32Array()
 		for i in parts.size(): (o if parts[i].x >= 0.03 else n).append(i)
 		shared = {skin = skin, hurt = h, merged = ms, bone = load("res://shaders/bone.gdshader"), outer = _mesh(DemonFace.fit(body.merged_mesh(o), o, parts), 3), inner = _mesh(DemonFace.fit(body.merged_mesh(n), n, parts), 3), bones = _mesh(DemonFace.fit_bones(body.merged_bones()), 3), part = {}}
@@ -109,6 +109,7 @@ func refresh(k: float) -> void:
 	body.show_on(skel, k)
 	head.transform = body.bone_pose(head_bone) * body.bind(head_bone); state.update(Image.create_from_data(parts.size(), 2, false, Image.FORMAT_RGBAF, body.state_bytes(glow))); body.push_state(1.0, glow); face.push()
 
+var born := 0.0; var clings := false      # flesh it came without; holds on to its gun when it goes down
 var waited := 0.0   # milliseconds spent waiting for this demon's physics last frame
 var due := 0
 
@@ -119,7 +120,9 @@ func gather(dt: float) -> void:
 
 func launch(pose: Callable) -> void: if due > 0: pose.call(self, body.status().time); body.advance(due)
 
-func shoot(from: Vector3, dir: Vector3) -> Dictionary: return body.raycast(to_local(from), (global_basis.inverse() * dir).normalized())
+func shoot(from: Vector3, dir: Vector3) -> Dictionary:
+	var h: Dictionary = body.raycast(to_local(from), (global_basis.inverse() * dir).normalized()); if h.has("distance"): h.distance *= scale.x      # they are not all the same height
+	return h
 
 ## Share of its muscle, by volume, that is torn through.
 func lost_flesh() -> float:
@@ -192,7 +195,7 @@ func come_apart(dir: Vector3, force: float) -> RigidBody3D:
 ## The shaders for bodies with something missing. Made once, before the first shot: making them takes a while.
 static func ready_cuts() -> void:
 	if shared.has("merged_cut"): return
-	for q in [["merged_cut", shared.merged.code, "#define MERGED"], ["hurt_cut", shared.hurt.shader.code, "#define WOUNDS"]]: var sh := Shader.new(); sh.code = q[1].replace(q[2], q[2] + "\n#define SEVER"); shared[q[0]] = sh
+	for q in [["merged_cut", shared.merged.code, "#define MERGED"], ["hurt_cut", shared.hurt.shader.code, "#define WOUNDS"]]: var sh := Shader.new(); sh.code = q[1].replace("cull_back", "cull_disabled").replace(q[2], q[2] + "\n#define SEVER"); shared[q[0]] = sh
 	var bs := Shader.new(); bs.code = shared.bone.code.replace("shader_type spatial;", "shader_type spatial;\n#define CRACK\n#define SEVER\nrender_mode cull_disabled;"); shared.bone_cut = bs
 
 ## Let go of everything kept between demons, on the way out.

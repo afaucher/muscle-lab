@@ -10,7 +10,7 @@ func tick(actor: Node, board: Blackboard) -> int:
 	for k in now: known[k] = now[k] if not known.has(k) or now[k] < known[k] or now[k] > known[k] + DITHER else known[k]
 	board.set_value("can", known); d.mind.can = known; board.set_value("far", d.fighter.distance(d.mind.target) if not d.body.is_limp() else d.mind.floor_distance())
 	board.set_value("weak_leg", minf(known.leg_r, known.leg_l)); board.set_value("strong_leg", maxf(known.leg_r, known.leg_l))
-	if d.lost_flesh() > 0.4: d.dead = true
-	if d.body.is_limp() and not d.fallen and d.fighter.weapon == "gun" and (randf() < 0.5 or OS.has_environment("DROP")): d.fighter.let_go()   # half the time the fall knocks it out of the hand
+	if d.lost_flesh() - d.born > 0.4: d.dead = true
+	if d.body.is_limp() and not d.fallen and d.fighter.weapon == "gun" and not d.clings and (randf() < 0.5 or OS.has_environment("DROP")): d.fighter.let_go()   # half the time the fall knocks it out of the hand
 	d.fallen = d.body.is_limp()
 	return FAILURE

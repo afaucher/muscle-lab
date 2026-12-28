@@ -29,7 +29,9 @@ func _call() -> void:   # a scream, and the ones near enough take it up
 	demon.say("scream"); var at := demon.to_global(demon.body.position())
 	for o in others: if o != demon and not o.dead and o.to_global(o.body.position()).distance_to(at) < 7.0: o.mind.heard = o.body.status().time
 func _mouth() -> void:   # teeth bared as it closes in, and a scream now and then
-	var t: float = demon.body.status().time; demon.face.snarl(clampf((3.0 - demon.fighter.distance(target)) / 2.0, 0.1, 1.0)); if _cry == 0.0: _cry = t + randf_range(0.5, 5.0)
+	var t: float = demon.body.status().time; demon.face.snarl(clampf((3.0 - demon.fighter.distance(target)) / 2.0, 0.1, 1.0)); demon.eyes.aiming = now in ["aim and fire", "shoot from there"]
+	if now in ["get up", "crawl", "grab at ankle"]: demon.face.strain(0.55 if now == "crawl" else 0.8)
+	if _cry == 0.0: _cry = t + randf_range(0.5, 5.0)
 	if t > _cry and demon.fighter.doing == "": _cry = t + randf_range(6.0, 14.0); _call() if randf() < 0.45 else demon.say("growl")
 
 ## The next corner on the way to somewhere, or the place itself. Worked out again now and then, not every moment, so it walks in straight stretches.
@@ -77,6 +79,13 @@ func wants_run() -> bool:
 
 func no_arms() -> bool: return maxf(minf(can.get("reach_r", 1.0), can.get("swing_r", 1.0)), minf(can.get("reach_l", 1.0), can.get("swing_l", 1.0))) < 0.3
 func floor_distance() -> float: return to_floor(feet)
+## Where something on the floor is, against the way it lies: + is to its left, in radians. Its nearer usable hand can get at anything ahead or beside it.
+func aside(at: Vector3) -> float:
+	var c: Dictionary = demon.body.crawl_state(); var h: Vector3 = demon.to_global(c.head); var t: Vector3 = demon.to_global(demon.body.bone_middle(demon._bone("torso"))); var f := h - t; var g := at - t; return Vector2(f.z, f.x).angle_to(Vector2(g.z, g.x))
+func near_hand(at: Vector3) -> int:   # the usable hand on that side, or the other one if it lies ahead
+	var a := aside(at); var first := 1 if a > 0.0 else 0; var ok := func(s: int) -> bool: var z := "_r" if s == 0 else "_l"; return can.get("reach" + z, 0.0) > 0.35 and can.get("grip" + z, 0.0) > 0.3
+	if absf(a) < 1.6 and ok.call(first): return first
+	return 1 - first if absf(a) < 0.45 and ok.call(1 - first) else -1
 func to_floor(at: Vector3) -> float: var h: Vector3 = demon.to_global(demon.body.crawl_state().head); h.y = 0.0; at.y = 0.0; return h.distance_to(at)
 func spare_hand() -> int:   # the better hand that can still hold something, or -1
 	var r := minf(can.get("reach_r", 0.0), can.get("grip_r", 0.0)); var l := minf(can.get("reach_l", 0.0), can.get("grip_l", 0.0)); return -1 if maxf(r, l) < 0.3 else (0 if r >= l else 1)
@@ -102,7 +111,7 @@ func choose_attack(far: float) -> Dictionary:
 	var t: float = demon.body.status().time; if t < _until and _pick.size(): return _pick
 	var best := {}; var top := 0.0
 	for a in Fighter.attacks:
-		if (a == "grab") != (far < 0.5) or a == "brace" or far > demon.fighter.reach(a) + (-0.18 if a == "club" else 0.02): continue
+		if (a == "grab") != (far < 0.5) or a == "brace" or far > demon.fighter.reach(a) + (-0.18 if a == "club" and demon.settled < 1.2 else 0.02): continue
 		if demon.fighter.weapon == "club" and a != "club": continue
 		for side in 2:
 			if not demon.fighter.able(a, side): continue
