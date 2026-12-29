@@ -65,7 +65,7 @@ Credits and licences for everything borrowed: [`THIRD_PARTY.md`](THIRD_PARTY.md)
 
 ## Training
 
-Start `coach.cmd` and leave it. It practises in slices of a few minutes and picks the next skill by itself: whatever matters most, still fails often and is still improving. A result is kept only if it does better on tries it never practised on. `coach/status.txt` shows how things stand, and `coach/plan.txt` can steer it while it runs (the commands are at the top of `coach.ps1`). The game loads what was learned when it starts.
+Start `coach.cmd` and leave it. It practises in slices of a few minutes and picks the next skill by itself: whatever matters most, still fails often and is still improving. A result is kept only if it does better on tries it never practised on. When a skill stops improving it starts again from several different places at once (the best so far searched wide, a mix with its nearest relative, bold tries that were fast but fell, the hand-made settings, somewhere far off), compares them on the same starts and drops the weak ones; the working files are in `gaits/search/`. Half of the running practice starts in the middle of a run, and the speed asked for goes up as he manages it. `coach/status.txt` shows how things stand, and `coach/plan.txt` can steer it while it runs (the commands are at the top of `coach.ps1`). The game loads what was learned when it starts.
 
 ## How a demon decides
 
