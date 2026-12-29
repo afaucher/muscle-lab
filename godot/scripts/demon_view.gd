@@ -131,7 +131,7 @@ var due := 0
 ## Collect the finished physics and show it. Physics runs on its own thread between gather() and launch().
 func gather(dt: float) -> void:
 	var t := Time.get_ticks_usec(); body.sync(); waited = (Time.get_ticks_usec() - t) / 1000.0
-	acc += dt; due = mini(int(acc / TICK), 5); acc = minf(acc - due * TICK, TICK); face.step(dt); refresh(clampf(acc / TICK, 0.0, 1.0))
+	acc += dt; due = mini(int(acc / TICK), 5); acc = minf(acc - due * TICK, TICK); face.step(dt); refresh(clampf(acc / TICK, 0.0, 1.0)); if guts: guts.step(dt)
 
 func launch(pose: Callable) -> void: if due > 0: pose.call(self, body.status().time); body.advance(due)
 
@@ -183,7 +183,8 @@ func can() -> Dictionary:
 		elif z in ["_r", "_l"]: c["leg" + z] *= 0.1; c["step" + z] *= 0.2
 	for q in cuts:
 		var z := "_r" if q.limb % 2 == 1 else "_l"
-		if q.limb < 3: c["grip" + z] = 0.0; c["swing" + z] = 0.0; c["reach" + z] = 0.0
+		if q.limb == 6: for y in ["_r", "_l"]: c["leg" + y] = 0.0; c["step" + y] = 0.0
+		elif q.limb < 3: c["grip" + z] = 0.0; c["swing" + z] = 0.0; c["reach" + z] = 0.0
 		elif q.limb < 5: c["leg" + z] = 0.0; c["step" + z] = 0.0
 	return c
 
@@ -216,13 +217,19 @@ static func ready_cuts() -> void:
 ## Let go of everything kept between demons, on the way out.
 static func forget_all() -> void: shared.clear(); sounds.clear(); recorded.clear()
 
+## Cut in two at the waist. Everything below is gone; what is left has a stump of spine and its guts hanging out.
+const WAIST := 1.075
+var guts: Guts = null
+func halved() -> bool: return cuts.any(func(c): return c.limb == 6)
+func halve() -> void:
+	if halved(): return
+	cuts.append({limb = 6, at = Vector3(0, WAIST, 0), dir = Vector3.DOWN}); body.halve(WAIST); _show_cuts(); guts = Guts.new(); add_child(guts); guts.setup(self, WAIST)
+
 const FOLLOW := ["wound", "wound_2", "wound_3", "wound_age", "tear", "seized", "jaw", "head_x", "head_y", "head_z"]
 func _off(which: int, at: Vector3, l: Dictionary, dir: Vector3, force: float) -> RigidBody3D:
 	if l.limb < 3 and fighter.weapon != "bare" and body.arm_state().weapon_side == l.limb - 1: fighter.let_go()
 	cuts.append({limb = l.limb, at = at, dir = l.dir}); body.sever(which, at, l.dir)
-	ready_cuts()
-	if hurt_mat == shared.hurt: hurt_mat = ShaderMaterial.new(); hurt_mat.shader = shared.hurt_cut; for i in own: own[i].material_override = hurt_mat
-	outer.material_override.shader = shared.merged_cut; bone.material_override.shader = shared.bone_cut; _tell_cuts([outer.material_override, hurt_mat, bone.material_override], -1)
+	_show_cuts()
 	# the piece: the same meshes, frozen in the pose they were in, showing only what is past the cut
 	var X := body.bone_pose(which) * body.bind(which); var tip: Vector3 = X * (at + l.dir * 0.2)
 	if l.limb < 3: tip = body.hand_pose(l.limb - 1).origin
@@ -247,6 +254,9 @@ func _off(which: int, at: Vector3, l: Dictionary, dir: Vector3, force: float) ->
 	if l.limb == 5: head.reparent(piece); face.dead()
 	piece.linear_velocity = dir * clampf(force * 0.12, 0.6, 3.5) + Vector3(0, 1.4, 0); piece.angular_velocity = Vector3(randf_range(-5, 5), randf_range(-3, 3), randf_range(-5, 5)); pieces.append(piece); return piece
 
+func _show_cuts() -> void:
+	ready_cuts(); if hurt_mat == shared.hurt: hurt_mat = ShaderMaterial.new(); hurt_mat.shader = shared.hurt_cut; for i in own: own[i].material_override = hurt_mat
+	outer.material_override.shader = shared.merged_cut; bone.material_override.shader = shared.bone_cut; _tell_cuts([outer.material_override, hurt_mat, bone.material_override], -1)
 var pieces := []; var hurt_mat: ShaderMaterial
 static var _names := {}
 func _bone(n: String) -> int:
@@ -258,11 +268,12 @@ func _copy(src: MeshInstance3D, m: Material, sk: Skeleton3D) -> void:
 func _tell_cuts(mats: Array, keep: int) -> void:
 	var at := []; var to := []
 	for i in 4: at.append(Vector4(cuts[i].at.x, cuts[i].at.y, cuts[i].at.z, cuts[i].limb) if i < cuts.size() else Vector4.ZERO); to.append(Vector4(cuts[i].dir.x, cuts[i].dir.y, cuts[i].dir.z, 0) if i < cuts.size() else Vector4.ZERO)
-	for m in mats: m.set_shader_parameter("sever_at", at); m.set_shader_parameter("sever_dir", to); m.set_shader_parameter("sever_keep", keep)
+	for m in mats: m.set_shader_parameter("sever_stub", 0.06 if m.shader == shared.bone_cut else 0.0); m.set_shader_parameter("sever_at", at); m.set_shader_parameter("sever_dir", to); m.set_shader_parameter("sever_keep", keep)
 func _rejoin() -> void:
 	if head.get_parent() != self: head.reparent(self)
 	for q in pieces: if is_instance_valid(q): q.queue_free()
-	pieces.clear(); if cuts.is_empty(): return
+	pieces.clear(); if guts: guts.queue_free(); guts = null
+	if cuts.is_empty(): return
 	cuts.clear(); hurt_mat = shared.hurt; outer.material_override.shader = shared.merged; bone.material_override.shader = shared.bone
 
 func cramp(i: int) -> void: flinch(i); body.seize(i, true); wounded[i] = true

@@ -8,6 +8,8 @@
 #include <regex>
 #include <thread>
 #include <algorithm>
+#include <fstream>
+#include <iostream>
 using Eigen::VectorXd; mjModel *base; VectorXd stand;
 static const char *CASE[][2] = {{"legs dead", "LEGS"}, {"both quads torn", "(recfem|vas).*"}, {"unhurt", "-"}, {"right arm dead", "ARM_R"}, {"legs dead, right forearm torn", "LEGS+FORE_R"}, {"right quads torn", "(recfem|vas).*_r"}, {"left quads torn", "(recfem|vas).*_l"}, {"right glutes torn", "gl.*_r"}, {"right calf torn", "(gas|soleus).*_r"}, {"right shin torn", "(tibant|edl|ehl).*_r"}, {"right arm dead, both thighs torn", "ARM_R+T"}};
 static void hurt(MuscleBody &b, const std::string &w) { for (int i = 0; i < b.nu; i++) { int leg = 0, arm = 0; const char *nm = mj_id2name(b.m, mjOBJ_ACTUATOR, i); std::string s = nm; bool r = s.size() > 2 && s.substr(s.size() - 2) == "_r"; for (int k = 0; k < b.d->moment_rownnz[i]; k++) { int j = b.d->moment_colind[b.d->moment_rowadr[i] + k]; std::string J = mj_id2name(b.m, mjOBJ_JOINT, j); if (J.find("hip_") == 0 || J.find("knee_angle_r") == 0 || J.find("knee_angle_l") == 0 || J.find("ankle") == 0) leg = 1; if (J.find("elbow") == 0 || J.find("shoulder_elv") == 0) arm = 1; }
@@ -44,6 +46,7 @@ int main(int c, char **v) {
 	base = mj_loadModel(v[1], nullptr); MuscleBody::prepare(base); { FILE *f = fopen(v[2], "r"); std::vector<double> q; double x; while (fscanf(f, "%lf", &x) == 1) q.push_back(x); stand = Eigen::Map<VectorXd>(q.data(), q.size()); }
 	if (c > 3 && std::string(v[3]) == "falls") { int ok = 0, all = 0, n = c > 4 ? atoi(v[4]) : 4; for (int cs = 0; cs < 4; cs++) for (int s = 0; s < n; s++) { MuscleBody b; fall(b, cs, s * 7 + cs); Crawler q(b); if (c > 5) loadv(v[5], q.r.data(), q.r.N); if (c > 6) loadv(v[6], q.g.data(), q.g.N); double c0 = q.chestDown(), f0 = q.facing(); auto at = q.head(); q.goTo(0, -4.3, .5); q.start(); double tr = -1, d0 = (q.goal - at).norm(); for (int k = 0; k < 1500; k++) { q.tick(); if (tr < 0 && q.what == Crawler::CRAWL) tr = k * .01; } double d1 = (q.goal - q.head()).norm(); all++; ok += tr >= 0; printf("%-18s chest down %5.2f facing %4.0f | crawling after %5.1f s, %d rolls | %.1f m from you -> %.1f m, off by %.0f deg\n", CASE[cs][0], c0, f0 * 57.3, tr, q.rolls, d0, d1, q.headingError() * 57.3); fflush(stdout); } printf("%d of %d got onto their front\n", ok, all); return 0; }
 	std::string mode = c > 3 ? v[3] : "";
+#include "half.inc"
 	if (mode == "onearm") { double sum = 0; for (double a : {0., 60., -60., 150., -150.}) { MuscleBody b; b.init(base); b.touch.init(base); b.start(stand); hurt(b, CASE[10][1]); Crawler k(b); VectorXd z; k.lie(z); k.only = 1; k.goTo(3.5 * sin(a / 57.3), -3.5 * cos(a / 57.3), .5); k.start(); double d0 = (k.goal - k.head()).norm(); int n = 0; for (; n < 2500; n++) { k.tick(); if ((k.goal - k.head()).norm() < .7) break; } double d = (k.goal - k.head()).norm(); printf("%4.0f: %.1f->%.1f (%.0fs)  ", a, d0, d, n * .01); sum += d; } printf("| %.2f\n", sum / 5); return 0; }
 	if (mode == "up") {                                                    // up minutes file: from lying on its front to standing
 		UpGait u0; const int N = u0.N; loadv(v[5], u0.data(), N); double mins = atof(v[4]); int seeds = getenv("SEEDS") ? atoi(getenv("SEEDS")) : 3, base_ = getenv("SEED") ? atoi(getenv("SEED")) : 0;

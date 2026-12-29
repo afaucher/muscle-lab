@@ -106,3 +106,6 @@ public:   // (for the tests)
 	Vec grounded(const Vec &bias, const std::vector<Col> &floor); Vec lamF, yw; void solveWhole(Vec rest, const double *stillBias);
 	void solve(const Vec &b, const Vec &prev, const Vec &ub, int nmus, Vec &out);
 };
+// Cut in two at the waist: hips, legs and the lowest of the spine weigh and touch nothing any more. Returns the muscles that ran across the cut or lay past it
+std::vector<int> halveModel(mjModel *m, mjData *scratch, std::vector<char> &gone);
+

@@ -30,6 +30,7 @@ $skills = [ordered]@{
     up = @{ file = "gaits/up.txt"; weight = 3.0; what = "getting up after a fall and walking on" }
     crawl = @{ file = "gaits/crawl.txt"; weight = 2.0; what = "rolling over and crawling to you" }
     crawl1 = @{ file = "gaits/crawl1.txt"; weight = 1.5; what = "crawling to you on one arm" }
+    half = @{ file = "gaits/half.txt"; weight = 3.0; what = "cut off at the waist, dragging itself to you" }
     rake = @{ file = "gaits/rake.txt"; weight = 1.5; what = "claws drawn back over the shoulder, raked down your face" }
     overhead = @{ file = "gaits/overhead.txt"; weight = 1.0; what = "a blow straight down" }
     backhand = @{ file = "gaits/backhand.txt"; weight = 1.0; what = "a backhand across the face" }
@@ -126,7 +127,9 @@ while ($true) {
     if (@(Get-Process -Name "Godot*" -ErrorAction SilentlyContinue).Count -gt 0 -and $plan.threads -le 0) { $threads = [Math]::Max(1, [int]($cores / 2) - 2) }   # the game is open: leave it room
     $before = Rate $pick; $turn++; $m = $minutes.ToString("0.##", $inv); $seed = ($turn * 97) % 4000
     foreach ($v in "FALLS", "GOOD", "SEEDS", "SEED", "JUDGES", "EACH", "SIGMA", "PER", "THREADS", "ONE") { [Environment]::SetEnvironmentVariable($v, $null) }
-    if ($pick -eq "up" -or $pick -like "crawl*") {
+    if ($pick -eq "half") {
+        $exe = Newest "crawl" $plan.crawl; $env:THREADS = "$threads"; New-Item -ItemType Directory -Force (Join-Path $here "gaits/search") | Out-Null; $a = "godot/data/demon.mjb", "godot/native/stand.txt", "half", $m, "gaits"
+    } elseif ($pick -eq "up" -or $pick -like "crawl*") {
         $exe = Newest "crawl" $plan.crawl; $env:THREADS = "$threads"; $env:SEED = "$seed"
         if ($pick -eq "up") { $env:FALLS = "1"; $env:GOOD = "150"; $env:SEEDS = "12"; $env:JUDGES = "100"; $env:EACH = "2"; $env:SIGMA = "0.3"; $a = "godot/data/demon.mjb", "godot/native/stand.txt", "up", $m, "gaits/up.txt" }
         else { $env:JUDGES = "1"; $env:PER = $(if ($pick -eq "crawl1") { "20" } else { "8" }); if ($pick -eq "crawl1") { $env:ONE = "1" }; $a = "godot/data/demon.mjb", "godot/native/stand.txt", "whole", $m, "gaits" }

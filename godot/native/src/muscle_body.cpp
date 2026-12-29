@@ -401,3 +401,10 @@ void MuscleBody::solveWhole(VectorXd rest, const double *stillBias) {
 	}
 	t = v.cwiseMax(0.).cwiseMin(ub); a.setZero(nu); VectorXd f = -rest; floorN = 0; for (int j = 0; j < na; j++) { const Col &c = C[id[j]]; for (int p = 0; p < c.k; p++) f[c.idx[p]] += c.v[p] * t[j]; if (id[j] < nu) a[id[j]] = t[j]; else floorN += 100 * t[j]; } jointAcc = Mr.llt().solve(f); asked = need; resid = need - rest - f;
 }
+
+std::vector<int> halveModel(mjModel *m, mjData *scratch, std::vector<char> &gone) {
+	gone.assign(m->nbody, 0); int hips = mj_name2id(m, mjOBJ_BODY, "pelvis"); gone[hips] = 1; for (int k = hips + 1; k < m->nbody; k++) if (gone[m->body_parentid[k]]) gone[k] = 1; for (const char *n : {"sacrum", "lumbar5", "lumbar4"}) { int k = mj_name2id(m, mjOBJ_BODY, n); if (k > 0) gone[k] = 2; }
+	for (int k = 1; k < m->nbody; k++) if (gone[k]) { double f = gone[k] == 2 ? .15 : .03; m->body_mass[k] *= f; for (int j = 0; j < 3; j++) m->body_inertia[3 * k + j] *= std::max(f, .1); }
+	for (int g = 0; g < m->ngeom; g++) if (gone[m->geom_bodyid[g]]) m->geom_contype[g] = m->geom_conaffinity[g] = 0; mj_setConst(m, scratch); int sacrum = mj_name2id(m, mjOBJ_BODY, "sacrum");
+	std::vector<int> cut; for (int i = 0; i < m->nu; i++) { if (m->actuator_trntype[i] != mjTRN_TENDON) continue; int t = m->actuator_trnid[2 * i]; for (int k = m->tendon_adr[t]; k < m->tendon_adr[t] + m->tendon_num[t]; k++) if (m->wrap_type[k] == mjWRAP_SITE) { int b_ = m->site_bodyid[m->wrap_objid[k]]; if (gone[b_] == 1 || b_ == sacrum) { cut.push_back(i); break; } } } return cut;
+}

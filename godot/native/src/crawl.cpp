@@ -30,8 +30,8 @@ bool Crawler::faceDown() const { Matrix3d T = Map<const Matrix<double, 3, 3, Row
 void Crawler::lie(VectorXd &q) { q = b.qr; q[b.jointIndex("root_rx")] = 88 * D; q[b.jointIndex("root_z")] += -.75; for (int s = 0; s < 2; s++) { set(q, A[s][0], 60); set(q, A[s][1], 140); set(q, A[s][3], 50); set(q, L[s][4], -35); } b.full(q, b.d->qpos); mj_forward(b.m, b.d); double l = 1e9; for (int g = 0; g < b.m->ngeom; g++) if (b.m->geom_contype[g]) { double r = b.low(g); if (b.m->geom_type[g] == mjGEOM_CAPSULE || b.m->geom_type[g] == mjGEOM_ELLIPSOID || b.m->geom_type[g] == mjGEOM_SPHERE) l = min(l, b.d->geom_xpos[3 * g + 2] - r); } q[b.jointIndex("root_z")] -= l - .002; b.full(q, b.d->qpos); mju_zero(b.d->qvel, b.nv); mj_forward(b.m, b.d); }
 void Crawler::start() { what = chestDown() < .35 ? ROLL : CRAWL; rolls = 0; if (what == ROLL) pickSide(); phase = 0; t = 0; from.resize(b.n); for (int k = 0; k < b.n; k++) from[k] = b.d->qpos[b.ind[k]]; b.y.resize(0); }
 void Crawler::tick() {
-	if ((only >= 0) != usingOne) { swap(g, oneArm); usingOne = only >= 0; }   // the crawl for two arms goes round in circles on one
-	const RollGait &r = legs < .3 ? limpRoll : this->r;
+	int way_ = half && knowsHalf ? 2 : only >= 0 ? 1 : 0; if (way_ != usingWay) { if (usingWay == 0) both = g; g = way_ == 2 ? halfCrawl : way_ == 1 ? oneArm : both; usingWay = way_; usingOne = way_ == 1; }   // the crawl for two arms goes round in circles on one
+	const double apart = way_ == 2 ? halfApart : .5; const RollGait &r = way_ == 2 ? halfRoll : legs < .3 ? limpRoll : this->r;
 	mj_forward(b.m, b.d);
 	flipped = chestDown() < -.1 ? flipped + b.dt : 0; if ((what == CRAWL || what == SHOOT || what == SWEEP) && flipped > .35) { what = ROLL; t = 0; rolls = 0; pickSide(); tips++; for (int k = 0; k < b.n; k++) from[k] = b.d->qpos[b.ind[k]]; }   // tipped onto its back again
 	if (what == CRAWL && t > 4) tips = 0;
@@ -130,7 +130,7 @@ void Crawler::tick() {
 	double er = steer ? headingError() / D : 0; if (fabs(er) > 100) { if (!turnWay) turnWay = er < 0 ? -1 : 1; er = turnWay * fabs(er); } else if (fabs(er) < 70 || er * turnWay > 0) turnWay = 0;     // you are behind it: pick a side and keep turning that way
 	double tu = min(1., max(0., fabs(er) - 7) / g.turnFull) * (er < 0 ? -1 : 1) * min(1., max(0., (chestDown() - .35) / .4));   // no hard turns while it is tipping                      // + is to its left
 	for (int s = 0; s < 2; s++) {
-		double p = phase + (s ? .5 : 0); p -= floor(p); static const double at[5] = {0, .2, .62, .82, 1}; int i = 0; while (i < 3 && p >= at[i + 1]) i++; double x = (p - at[i]) / (at[i + 1] - at[i]); x = x * x * (3 - 2 * x);
+		double p = phase + (s ? apart : 0); p -= floor(p); static const double at[5] = {0, .2, .62, .82, 1}; int i = 0; while (i < 3 && p >= at[i + 1]) i++; double x = (p - at[i]) / (at[i + 1] - at[i]); x = x * x * (3 - 2 * x);
 		{ double in = max(0., s ? tu : -tu) * (only == s ? oneHold : 1.), out = max(0., s ? -tu : tu); for (int c = 0; c < 4; c++) set(q, A[s][c], (1 - in) * ((1 - x) * g.arm[i][c] + x * g.arm[(i + 1) % 4][c] + (c ? 0 : out * g.wide)) + in * g.hold[c]); } set(q, A[s][4], g.palm); set(q, A[s][5], 0); set(q, A[s][6], 0);
 		double w = wave(g.legAt + (s ? .5 : 0)); set(q, L[s][0], g.hip + g.hipSwing * max(0., w)); set(q, L[s][1], -g.spread - .5 * g.hipSwing * max(0., w)); set(q, L[s][3], g.knee + g.kneeSwing * w); set(q, L[s][4], -30);
 	}
