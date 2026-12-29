@@ -75,9 +75,16 @@ func _body_of_you() -> PlayerBody: return demon.mind.yours if demon.mind and dem
 func _bump() -> void:
 	var y := _body_of_you()
 	if y == null or demon.body.is_limp(): return
+	if demon.mind and demon.body.status().time - demon.mind._rammed < 0.5:      # it has run into you: your weight takes the way off it
+		for n in 2: demon.body.press(n, demon.global_basis.inverse() * (demon.mind._going * -SOAK).limit_length(500.0), 0.02)
 	for q in [[0, 0.34], [1, 0.32], [2, 0.26]]:
 		var at := demon.to_global(demon.body.lumps()[q[0]]); var off := at - y.axis(at.y); off.y = 0.0; var l := off.length()
 		if l < q[1] and l > 0.01: demon.body.press(q[0], demon.global_basis.inverse() * (off / l * minf(260.0, (q[1] - l) * 2200.0)), 0.02)
+const SOAK := 100.0
+## Got you by running into you: the hand is already there.
+func clinch() -> void:
+	if grip_side < 0 or holding: return
+	holding = true; _grip_until = demon.body.status().time + 3.5; held.emit(grip_side)
 
 func _hang_on() -> void:
 	if grip_side < 0: return

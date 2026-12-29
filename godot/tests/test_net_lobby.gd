@@ -56,7 +56,7 @@ func run_client() -> void:
 			"watch_countdown":
 				await until(func() -> bool: return Session.match_net.countdown_at > 0.0, 10.0)
 				report("countdown", Session.match_net.countdown_at)
-				if index == 1:
+				if Net.my_seat() == 1:      # whoever sits there: they do not always join in order
 					await until(func() -> bool: return Session.match_net.state == NetMatch.PLAYING, 20.0)
 					# The seed first: the host reads it once "playing" arrives (the link can release them a frame apart).
 					report("seed", int(Session.match_net.launch.get("seed", 0)))

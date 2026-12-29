@@ -163,13 +163,13 @@ func _wound(h: Dictionary, d: Vector3, kind: int, hard: bool) -> void:
 	if kind == SHOVE: return
 	if w.has("stun"): demon.body.stun(h.bone, w.stun.x, w.stun.y); demon.body.reel(h.point, d, w.kick)
 	if kind == SEIZE: if p >= 0: demon.cramp(p); _note(demon.title(p) + " seized"); return
-	if h.bone == demon.head_bone: demon.face.hurt(0.6); demon.eyes.stun(1.6)
+	if h.bone == demon.head_bone: demon.face_at(h).hurt(0.6); demon.eyes_at(h).stun(1.6)
 	elif h.bone == demon._bone("torso") and randf() < 0.4: demon.face.gasp()
 	if w.blast > 0.0 or w.pellets > 1: demon.waist_shot(h, w.rip)
 	if demon.fighter.disarmed_by(h.bone, d, w.kick): _note("Shot out of its hand"); demon.say("pain")
-	if demon.face.shot(h, d, w.hole * w.skull): _note("Head shot, %d%% of the brain left" % roundi((1.0 - demon.face.gone_share) * 100.0)); if w.blast <= 0.0: return
+	if demon.face_at(h).shot(h, d, w.hole * w.skull): _note("Head shot, %d%% of the brain left" % roundi((1.0 - demon.face_at(h).gone_share) * 100.0)); if w.blast <= 0.0: return
 	if w.blast > 0.0: _explode(h, d, w); return
-	if p < 0: demon.chip(h.rest, w.hole * 0.8); _burst(h, d, true, w.hole / HOLE); _note("Hit bone"); return
+	if p < 0: demon.chip_at(h, w.hole * 0.8); _burst(h, d, true, w.hole / HOLE); _note("Hit bone"); return
 	var left := demon.tear(h, w.hole); _burst(h, d, false, w.hole / HOLE); _note(demon.title(p) + (" torn through" if left <= 0.0 else ", %d%% left" % roundi(left * 100.0)))
 
 ## What the bullet does to the limb it goes through, whether or not there is any flesh left in its way. Returns whose limb it was.
@@ -193,8 +193,8 @@ func _spray_bone(at: Vector3, d: Vector3) -> void: _burst({point = demon.to_loca
 
 func _explode(h: Dictionary, d: Vector3, w: Dictionary) -> void:
 	var at: Vector3 = h.point + d * 0.025; var gone := 0
-	for q in demon.body.blast(at, w.blast): demon.body.kick(q.part, ((h.point - at).normalized() + Vector3(0, 0.4, 0)) * 1.8 * q.share); if q.share > 0.15 and demon.tear(q, w.hole * (0.5 + 1.0 * q.share)) <= 0.0: gone += 1
-	if h.part < 0: demon.chip(h.rest, 0.04)
+	for q in demon.near(at, w.blast): demon.body.kick(q.part, ((h.point - at).normalized() + Vector3(0, 0.4, 0)) * 1.8 * q.share); if q.share > 0.15 and demon.tear(q, w.hole * (0.5 + 1.0 * q.share)) <= 0.0: gone += 1
+	if h.part < 0: demon.chip_at(h, 0.04)
 	_burst(h, d, false, 2.6); _burst(h, d, true, 1.6); flash.light_energy = 7.0; _note("Blast tore through %d muscle%s" % [gone, "" if gone == 1 else "s"])
 
 func _note(s: String) -> void: log_lines.push_front(s); if log_lines.size() > 3: log_lines.pop_back()

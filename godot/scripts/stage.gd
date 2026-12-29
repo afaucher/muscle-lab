@@ -112,7 +112,7 @@ func _ready() -> void:
 	if not InputMap.has_action("fire"): InputSetup.setup(true)      # started on its own, without the menu
 	super(); cam.fov = 58; walk_cam = true; coming = true; flash.visible = false; _aim_cam()
 	gun = FirstPerson.new(); cam.add_child(gun); gun.hold(0, true); you = PlayerBody.new(); add_child(you); pool.append(demon); demons.clear(); _park(demon); demon = null
-	var a := OS.get_cmdline_user_args(); watching = a.size() > 0 and a[0] in ["stage", "shots", "routes", "off", "ring", "look", "damage", "hitch", "walk", "hide", "film"]
+	var a := OS.get_cmdline_user_args(); watching = a.size() > 0 and a[0] in ["stage", "shots", "routes", "off", "ring", "look", "damage", "hitch", "walk", "hide", "film", "two", "duel"]
 	if hosted: watching = false
 	add_to_group("settings"); take_settings(GameSettings.load_settings())
 	if not watching:
@@ -126,6 +126,8 @@ func _ready() -> void:
 			"walk": _walk_pics(a[1])
 			"hide": _hide_pics(a[1])
 			"film": _film(a[1], a[2])
+			"two": _two(a[1])
+			"duel": _duel(a[1])
 			"shots": _shots()
 			"off": _offs(a[1])
 			"routes": _routes(float(a[1]))
@@ -142,7 +144,8 @@ func _warm_up() -> void:
 	if OS.has_environment("NO_WARM_UP"): _ready_now(); return      # pictures on a machine without a graphics card, which runs out of memory making every shader
 	for h in [1, 2, 3]: _hang(h); _find_ways(); await get_tree().process_frame
 	_hang(0); _find_ways()
-	_aim_cam(); var p := pool[0]; p.restore(); p.position = Vector3(0, 0, 0.6); p.visible = true; p._record()
+	_aim_cam(); var p := pool[0]; p.restore(); p.position = Vector3(0, 0, 0.6); p.visible = true; pool[-1].restore(); pool[-1].position = Vector3(1.2, 0, -0.4); pool[-1].visible = true; pool[-1].body.sync(); pool[-1].grow_head(); pool[-1].refresh(1.0); for n in pool[-1].twin.necks: n._open(TwoHeads.made.mine.keys()[14]); n.face.crack(Vector3(0.02, 1.655, 0.055), 0.012)
+	pool[-1].twin.show_now(0.0); p._record()
 	for i in 3: p.body.set_pose({}, 0.0); p.body.advance(2); p.body.sync(); p.refresh(1.0)
 	for i in range(0, p.parts.size(), 9): p._open(i)
 	var o := cam.global_position; var q := p.to_global(p.body.bone_middle(p.head_bone)); var h := p.shoot(o, (q - o).normalized()); if not h.is_empty(): p.face.shot(h, (q - o).normalized(), 0.012)
@@ -228,6 +231,7 @@ func _unhandled_input(e: InputEvent) -> void:
 			KEY_J: queue.append(_enter.bind("shotgun"))
 			KEY_U: queue.append(_enter.bind("rifle"))
 			KEY_H: queue.append(_enter_torn)
+			KEY_Y: queue.append(_enter_two)
 			KEY_N: queue.append(func(): left_here = 0; for d in demons.duplicate(): _leave(d))
 			KEY_0: owned = [true, true, true, true]; spare = [-1, 60, 300, 60]
 			KEY_EQUAL, KEY_KP_ADD: most = mini(most + 1, 12); _say("Up to %d at once" % most)
@@ -287,6 +291,7 @@ func _direct() -> void:
 	if left_here > 0 and clock > next_at and alive < most and danger < want:
 		left_here -= 1
 		if (randf() < 0.09 and hall + lap > 0 or OS.has_environment("TORN")) and rising.is_empty() and demons.all(func(d): return d.dead or not d.clings): _enter_torn("gun" if randf() < 0.4 else "bare")
+		elif (randf() < 0.07 and hall + 4 * lap > 1 or OS.has_environment("TWO")) and demons.all(func(d): return d.dead or d.twin == null): _enter_two(_who())
 		else: _enter(_who())
 		next_at = clock + (0.35 if randf() < 0.45 else randf_range(0.8, 1.9)) / (1.0 + 0.2 * lap)    # often two at once, from different sides
 	if left_here <= 0 and danger <= 0.05 and moving.is_empty() and trip == "" and not over:
@@ -342,6 +347,11 @@ func _enter_torn(what := "gun", at_ = null) -> void:
 	var d: DemonView = demons[-1]; d.body.sync(); d.visible = false; d.clings = true; rising[d] = clock + 0.8
 	d.halve(); _drips(d)
 	d.born = d.lost_flesh(); d.rotation.y = atan2(eye.x - d.position.x, eye.z - d.position.z); d.body.lay()
+## Two heads on one body. Both have to go, and when the first one does the other is furious.
+func _enter_two(what := "bare", at_ = null) -> void:
+	var had := demons.duplicate(); _enter(what, at_); if demons.size() == had.size(): return
+	var d: DemonView = demons[-1]; d.body.sync(); d.scale = Vector3.ONE * 1.06; d.grow_head()
+	d.twin.lost_one.connect(func(_k: int): hud.score += 2500 * maxi(1, hud.combo); tally.score = hud.score; shake = maxf(shake, 0.8); _say("One head left"))
 func _show_risen() -> void:
 	for d in rising.keys():
 		if not demons.has(d) or clock > rising[d] and (d.body.crawl_state().doing in ["crawling", "shooting"] or clock > rising[d] + 4.0): rising.erase(d); d.visible = true
@@ -510,6 +520,7 @@ func _hooks(d: DemonView) -> void:
 	d.fighter.held.connect(func(_z: int): held_by = d; tug = 1.0; shake = 1.2)
 	d.fighter.struck.connect(func(a: String, v: float, _at: Vector3): if not d.dead: _hurt(0.07 if a == "grab" else 0.16 if a == "bite" else clampf(0.05 + 0.025 * v, 0.07, 0.22), d.to_global(d.body.position())); _play("thump"))
 	d.fighter.fired.connect(_shot_at.bind(d))
+	d.mind.rammed.connect(func(v: float): if not d.dead: _hurt(clampf(0.08 + 0.06 * v, 0.1, 0.22), d.to_global(d.body.position())); shake = maxf(shake, 4.0); _play("thump"))
 
 ## Can this one see you, from its head or from over its gun? And you it.
 var saw := {}
@@ -574,7 +585,7 @@ func _crowd(dt: float) -> void:
 ## Your body goes where your eyes go; whoever has hold of you pulls it their way, and slows you down.
 func _my_body(t: float) -> void:
 	var at := Vector3.INF
-	if held_by: at = held_by.to_global(held_by.body.hand_pose(held_by.fighter.grip_side).origin) if not held_by.fighter.low else Vector3.INF
+	if held_by and held_by.fighter.grip_side >= 0: at = held_by.to_global(held_by.body.hand_pose(held_by.fighter.grip_side).origin) if not held_by.fighter.low else Vector3.INF
 	you.pull(at); you.elbows(gun.elbows()); you.stand(eye, face_yaw, t, tuck)
 
 func _tell_minds() -> void: Mind.you = {body = you, eye = eye, look = -cam.global_basis.z, busy = reloading > 0.0 or left[tool] == 0, held = held_by, moving = moving.size() > 0, clock = clock}
@@ -604,7 +615,9 @@ func _watch(a: PackedStringArray) -> void:
 	var out: String = a[1]; var secs := float(a[2]) if a.size() > 2 else 20.0; var shoot := a.size() > 3; var pics := [3.0, 7.0, 10.0, 14.0, 20.0, 28.0, 36.0]; var n := 0; var next := 1.0; var seen := 0
 	while clock < secs:
 		_tell_minds(); clock += 0.02; for d in demons: d.body.sync(); d.due = 0
-		for d in demons: d.refresh(1.0); d.eyes.step(0.02); d.face.step(0.02); d.fighter.watch(); _drive(d, 0.02)
+		for d in demons:
+			if d.twin: d.twin.show_now(0.02)
+			d.refresh(1.0); d.eyes.step(0.02); d.face.step(0.02); d.fighter.watch(); _drive(d, 0.02)
 		_between(); _direct(); if demons.size() > 1: Crowd.part(demons, 0.02)
 		for d in demons:
 			var low: bool = d.body.is_limp(); if low and not was_down.get(d, false): var p: Vector3 = d.to_global(d.body.position()); print("   %.1f DOWN at %.1f,%.1f doing %s, style %s for %.1f s, phase %s" % [clock, p.x, p.z, d.mind.now, d.manner.now, d.body.status().time - d.manner.since, d.body.walking().phase])
@@ -758,6 +771,49 @@ func _walk_pics(out: String) -> void:
 			for i in 4: _aim_cam(); gun.aim(cam.global_position + cam.global_basis * Vector3(0, 0, -12.0)); dark.color.a = 0.0; await get_tree().process_frame
 			await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(out + "/walk%d.png" % n); print("%s at %.1f: %s eye %s" % [n, t, trip, eye]); n += 1; RenderingServer.render_loop_enabled = false
 	get_tree().quit()
+
+## -- duel <dir|-> : the two-headed one comes at you; one head is shot out on the way, the other later. Through your eyes, 12.5 pictures a second
+func _duel(out: String) -> void:
+	if out != "-": DirAccess.make_dir_recursive_absolute(out)
+	left_here = 99; next_at = 1e9; owned = [true, true, true, true]
+	while warming: await get_tree().process_frame
+	for i in 3: await get_tree().process_frame
+	RenderingServer.render_loop_enabled = false; seed(int(OS.get_environment("SEED")) if OS.has_environment("SEED") else 3); clock = 1.0; eye = STAND + Vector3(0.3, 0, -0.2); up = eye; _enter_two("bare", Vector3(0.6, 0, -2.2)); var d: DemonView = demons[0]; d.mind.nature_name = "steady"; d.mind.nature = Mind.NATURES.steady
+	var began := clock; var i := 0; var n := 0; var first := 2.6; var last := 0.0; var over_at := INF; var fired := 0.0
+	while clock - began < (26.0 if not OS.has_environment("KEEP") else 15.0) and clock < over_at + 2.4:
+		var t := clock - began; i += 1; _tell_minds(); clock += 0.02; d.body.sync(); d.refresh(1.0); d.twin.show_now(0.02); _between(); if held_by and (not d.fighter.holding or d.dead): held_by = null
+		d.eyes.look = eye; d.eyes.step(0.02); d.face.step(0.02); d.fighter.watch(); _drive(d, 0.02); _pose(d, d.body.status().time)
+		if i % 50 == 0: print("%.1f far %.2f %s %s fast %s limp %s heads %d hurry %s style %s corners %d off %.2f run %s walking %s life %.2f" % [t, d.fighter.distance(eye), d.mind.now, d.fighter.doing, d.manner.fast, d.body.is_limp(), d.heads_left(), d.manner.hurry, d.manner.now, d.mind._corners.size(), d.body.off_heading(d.to_local(d.mind.target)), d.body.knows("run"), d.body.walking().get("style", ""), life])
+		var pick := 0 if d.twin.necks[0].alive else 1; var N = d.twin.necks[pick]; var spot: Vector3 = d.to_global(N.H * N.S * Vector3(0, 1.635, 0.02)); if not N.alive: spot = d.to_global(d.body.bone_middle(d._bone("torso")))
+		if d.heads_left() == 1 and last == 0.0: last = t
+		var to := spot.lerp(d.to_global(Vector3(0, 0, 0) + d.body.bone_middle(d._bone("torso"))), 0.25) - eye; face_yaw = lerp_angle(face_yaw, atan2(-to.x, -to.z), 0.10); face_pitch = lerpf(face_pitch, clampf(atan2(to.y, Vector2(to.x, to.z).length()), -1.3, 0.4), 0.10); cam.make_current(); _aim_cam()
+		if t > first and d.heads_left() == 2 and not OS.has_environment("SPARE") and t - fired > 0.45 or last > 0.0 and not OS.has_environment("KEEP") and d.heads_left() == 1 and t - fired > 0.5 and (d.body.status().time - d.mind._rammed < 9.0 and d.body.status().time - d.mind._rammed > 1.1 or t - last > 9.5): fired = t; tool = 0; left[0] = maxi(left[0], 3); reloading = 0.0; climb = 0.0; _pull(cam.unproject_position(spot)); _between(); print("%.1f shot at head %d: heads left %d" % [t, pick, d.heads_left()])
+		if d.mind._rammed > d.body.status().time - 0.01: print("%.1f rammed at %.2f m/s, far %.2f" % [t, d.mind._pace, d.fighter.distance(eye)])
+		if d.heads_left() == 0 and over_at == INF: over_at = clock
+		gun.aim(cam.global_position + cam.global_basis * Vector3(0, 0, -12.0)); gun.sway(0.02); _my_body(0.02); if gun.has_method("step"): gun.step(0.02)
+		shake = maxf(0.0, shake - 0.03); fx.step(0.02); loose.step(0.02); d.body.advance(2)
+		if out == "-" or i % 4: continue
+		RenderingServer.render_loop_enabled = true; dark.color.a = 0.0; hud.settle(); await get_tree().process_frame; await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_jpg("%s/d_%04d.jpg" % [out, n], 0.92); n += 1; RenderingServer.render_loop_enabled = false
+	print("%d pictures" % n); d.body.sync(); get_tree().quit()
+
+## -- two <dir> : the two-headed one in the hall, alive and with a head out
+func _two(out: String) -> void:
+	DirAccess.make_dir_recursive_absolute(out); left_here = 99; next_at = 1e9
+	while warming: await get_tree().process_frame
+	for i in 3: await get_tree().process_frame
+	RenderingServer.render_loop_enabled = false; seed(3); clock = 1.0; eye = STAND + Vector3(0.3, 0, -0.2); up = eye; _enter("bare", Vector3(0.25, 0, 2.75)); var d: DemonView = demons[0]; d.visible = true; d.grow_head(); var th := d.twin
+	d.eyes.look = eye; d.face.snarl(0.5)
+	for i in 60: d.body.advance(2); d.body.sync(); d.refresh(1.0); fx.step(0.02); th.show_now(0.02)
+	for shot in 4:
+		if shot == 2:
+			var N = th.necks[0]; N.face.crack(Vector3(-0.022, 1.652, 0.057), 0.016, Vector3(0, 0, -1)); N.face.brain_hit(Vector3(-0.022, 1.652, 0.03), 0.02); th.lose(0)
+			for i in 90: d.body.advance(2); d.body.sync(); d.refresh(1.0); fx.step(0.02); th.necks[1].face.scream(3.0); th.show_now(0.02)
+		print("shot ", shot)
+		cam.make_current(); _aim_cam(); var at := d.to_global(Vector3(0, 1.42 if shot % 2 == 0 else 1.2, 0)); var from := eye if shot % 2 == 0 else d.to_global(Vector3(1.6, 1.7, -1.5) if shot == 1 else Vector3(-1.0, 1.55, 1.5)); cam.look_at_from_position(from, at); gun.visible = shot % 2 == 0; if gun.visible: gun.aim(cam.global_position + cam.global_basis * Vector3(0, 0, -12.0))
+		hud.visible = gun.visible; cross.visible = gun.visible; dark.color.a = 0.0; RenderingServer.render_loop_enabled = true
+		for i in 6: await get_tree().process_frame
+		await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(out + "/two%d.png" % shot); RenderingServer.render_loop_enabled = false
+	d.body.sync(); get_tree().quit()
 
 ## -- film <dir> <stand|low> : one gets hold of you, seen through your eyes (1_*) and from beside you (3_*), 15 pictures a second
 func _film(out: String, kind: String) -> void:

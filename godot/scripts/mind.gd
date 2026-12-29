@@ -8,9 +8,11 @@ signal screamed
 const NATURES := {
 	reckless = {hide = 9.0, walk_on = 0.3, bad_leg = 0.02, care = 6.0, pace = 1.12, likes = {overhead = 2.0, swipe = 1.5, club = 2.0}},
 	steady = {hide = 0.12, walk_on = 0.4, bad_leg = 0.15, care = 3.0, pace = 1.0, likes = {swipe = 1.4, jab = 1.2}},
-	cautious = {hide = 0.04, walk_on = 0.55, bad_leg = 0.35, care = 1.8, pace = 0.95, likes = {jab = 2.0, backhand = 1.3}}}
+	cautious = {hide = 0.04, walk_on = 0.55, bad_leg = 0.35, care = 1.8, pace = 0.95, likes = {jab = 2.0, backhand = 1.3}},
+	furious = {hide = 99.0, walk_on = 0.25, bad_leg = 0.02, care = 8.0, pace = 1.3, likes = {overhead = 2.2, swipe = 1.8, club = 2.5}}}      # one of its two heads is gone
 
 var demon: DemonView; var falls := 0; var steady_at := 0.0; var grab_after := 0.0; var threat := 0.0; var up_after := 0.0; var last_blow := ""; var last_spot := -1; var walk_to_shoot := 14.0; var sees := true; var flushed := false; var others := []; var covers := []; var hide_after := 0.0; var target := Vector3.ZERO; var feet := Vector3.ZERO; var nature: Dictionary = NATURES.steady; var nature_name := "steady"
+var shaken := -9.0      # until then it only reels
 var no_shot_until := 0.0; var tree: BeehaveTree; var now := ""; var can := {};   # what it believes it can do
 var trail := []; var _pick := {}; var _until := 0.0
 
@@ -22,7 +24,8 @@ func think() -> void:   # only while the body's physics is idle
 	if demon.body.walking().phase == "stand": demon.settled += 0.016
 	else: demon.settled = 0.0
 	if demon.body.walking().steps > 6: falls = 0   # walking again: it may try getting up afresh next time
-	demon.body.look_at_point(demon.to_local(target), 0.0 if demon.dead else 1.0); _mouth(); demon.manner.fast = wants_run(); _dodge(demon.body.status().time); threat = 0.0; var was := now; tree.tick(); if now != was: trail.push_front(now); if trail.size() > 6: trail.pop_back()
+	demon.body.look_at_point(demon.to_local(target), 0.0 if demon.dead else 1.0); _mouth(); if demon.body.status().time < shaken and not demon.dead: threat = 0.0; demon.fighter.spoil(); demon.fighter.halt(); return
+	demon.manner.fast = wants_run(); _dodge(demon.body.status().time); threat = 0.0; _ram(); var was := now; tree.tick(); if now != was: trail.push_front(now); if trail.size() > 6: trail.pop_back()
 
 var _cry := 0.0
 func _call() -> void:   # a scream, and the ones near enough take it up
@@ -53,12 +56,31 @@ func _dodge(t: float) -> void:
 	if you.is_empty() or demon.dead: duck = 0.0; bob = 0.0; return
 	var h: Vector3 = demon.to_global(demon.body.crawl_state().head); var to: Vector3 = h - you.eye; var miss: float = (to - (you.look as Vector3) * to.dot(you.look)).length()
 	_aimed_for = _aimed_for + 0.016 if miss < 0.2 else 0.0
-	if _aimed_for > {reckless = 0.45, steady = 0.28, cautious = 0.16}[nature_name] and t > _duck_next: _duck_to = [-1.0, 1.0].pick_random(); _duck_end = t + randf_range(0.35, 0.7); _duck_next = _duck_end + randf_range(0.25, 0.9)
+	if _aimed_for > {furious = 0.12, reckless = 0.45, steady = 0.28, cautious = 0.16}[nature_name] and t > _duck_next: _duck_to = [-1.0, 1.0].pick_random(); _duck_end = t + randf_range(0.35, 0.7); _duck_next = _duck_end + randf_range(0.25, 0.9)
 	duck = move_toward(duck, _duck_to if t < _duck_end else 0.0, 0.016 * 7.0)
 	bob = sin(t * 4.3 * _sway + _sway * 40.0) * 0.6 + sin(t * 2.6 * _sway) * 0.4
 
+## It can't stop from a run, but you are in the way: it slams into you, and that stops it.
+signal rammed(speed: float)
+var _at := Vector3.INF; var _then := 0.0; var _pace := 0.0; var _going := Vector3.ZERO; var _rammed := -9.0
+func _ram() -> void:
+	var t: float = demon.body.status().time; var at := demon.to_global(demon.body.position()); at.y = 0.0; var on := Vector3(target.x, 0, target.z); var dt := t - _then
+	if _at == Vector3.INF or dt > 0.3 or dt < 0.0: _pace = 0.0; _going = Vector3.ZERO
+	elif dt > 0.0: _pace = lerpf(_pace, (_at.distance_to(on) - at.distance_to(on)) / dt, 0.15); _going = _going.lerp((at - _at) / dt, 0.25)
+	_at = at; _then = t
+	if demon.dead or demon.body.is_limp() or _pace < 0.9 or at.distance_to(on) > RAM or t - _rammed < 3.0: return
+	_rammed = t; rammed.emit(_pace); demon.say("growl")
+	if demon.fighter.weapon == "bare" and demon.fighter.doing == "":      # and takes hold of you with whichever hand is nearer
+		var which := 0 if demon.to_local(on).x - demon.to_local(at).x < 0.0 else 1; demon.fighter.seize(which, hold_point(which)); demon.fighter.clinch()
+const RAM := 0.62      # chest to chest
+
 ## Nothing between it and you, and already facing you: it can come at a run.
-func clear_run() -> bool: return _corners.is_empty() and _path_to != Vector3.INF and demon.fighter.distance(target) > (1.4 if demon.manner.hurry else 2.0) and absf(demon.body.off_heading(demon.to_local(target))) < (0.95 if demon.manner.hurry else 0.5)
+func clear_run() -> bool:
+	var to := target
+	if _corners.size():      # only a furious one runs at a corner
+		if nature_name != "furious" or demon.fighter.distance(_corners[0]) < (0.9 if demon.manner.hurry else 1.7): return false
+		to = _corners[0]
+	return _path_to != Vector3.INF and demon.fighter.distance(target) > (0.9 if demon.body.walking().running else 1.4 if demon.manner.hurry else 2.0) and absf(demon.body.off_heading(demon.to_local(to))) < (0.95 if demon.manner.hurry else 0.5)
 
 ## What it knows about you: {eye, look, busy (reloading or empty), held (who has hold of you), moving}. Set by the game.
 static var you := {}; var yours: PlayerBody = null      # tests give each demon a person of its own
@@ -71,7 +93,7 @@ func wants_run() -> bool:
 	else: eyed = maxf(0.0, eyed - 0.03)
 	var hers: bool = you.held != null and you.held != demon
 	match nature_name:
-		"reckless": go = true
+		"reckless", "furious": go = true
 		"steady": go = eyed < 0.9 or you.busy or hers or t - heard < 5.0                  # only a gun held on it makes it slow down
 		_: go = you.busy or off > 14.0 or hers
 	if go != _go and t - _go_since > 0.9: _go = go; _go_since = t
@@ -122,4 +144,4 @@ func choose_attack(far: float) -> Dictionary:
 	return best
 
 func brace() -> void: if demon.fighter.doing == "" and demon.fighter.weapon == "bare": var side := 0 if demon.can().reach_r >= demon.can().reach_l else 1; demon.body.strike(Fighter.attacks.brace, side, Vector3.ZERO, 1.0)
-func forget() -> void: now = ""; grab_after = 0.0; trail.clear(); sees = true; flushed = false; eyed = 0.0; heard = -9.0; _go = false; _go_since = -9.0; _path_at = 1e9; _cry = 0.0; _pick = {}; can = {}; no_shot_until = 0.0; hide_after = 0.0; falls = 0; steady_at = 0.0; up_after = 0.0; tree.blackboard.erase_value("can"); tree.interrupt()
+func forget() -> void: shaken = -9.0; _rammed = -9.0; _at = Vector3.INF; now = ""; grab_after = 0.0; trail.clear(); sees = true; flushed = false; eyed = 0.0; heard = -9.0; _go = false; _go_since = -9.0; _path_at = 1e9; _cry = 0.0; _pick = {}; can = {}; no_shot_until = 0.0; hide_after = 0.0; falls = 0; steady_at = 0.0; up_after = 0.0; tree.blackboard.erase_value("can"); tree.interrupt()

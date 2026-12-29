@@ -12,6 +12,10 @@ static var human := make("human", ["_r", "_l"], ["_r", "_l"], 1, ALL)
 ## Cut off at the waist: never on its feet, so nothing that needs standing.
 static var half := make("half", [], ["_r", "_l"], 1, ["stay down", "crawl", "grab at ankle", "lie and glare", "shoot from there", "pick it up"])
 
+## One body, two heads: it can do all a man can, and killing one head is only half the work.
+static var two := make("two-headed", ["_r", "_l"], ["_r", "_l"], 2, ALL)
+static var half_two := make("half, two-headed", [], ["_r", "_l"], 2, half.moves.keys())
+
 static func make(n: String, l: Array, h: Array, many: int, m: Array) -> BodyPlan:
 	var p := BodyPlan.new(); p.name = n; p.legs = l; p.hands = h; p.heads = many
 	for x in m: p.moves[x] = true

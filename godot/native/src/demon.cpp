@@ -4,6 +4,9 @@
 #include <sstream>
 #include <chrono>
 #include <cstring>
+#include <map>
+#include <array>
+#include <type_traits>
 #include <godot_cpp/classes/file_access.hpp>
 #include <godot_cpp/classes/json.hpp>
 #include <godot_cpp/classes/mesh.hpp>
@@ -194,7 +197,7 @@ Dictionary Demon::raycast(const Vector3 &o, const Vector3 &dir) const {
 	Dictionary r; float best = 1e9; vector<Transform3D> X(shown.size()); for (size_t i = 0; i < X.size(); i++) X[i] = shown[i] * A->bind[i]; int part = -1, bone = -1; Vector3 rest, nor; float sv = 0;
 	if (fleshPose != shown) { fleshPose = shown; fleshed.assign(A->parts.size(), 0); flesh.resize(A->parts.size()); }      // nine pellets meet the same pose
 	for (size_t i = 0; i < A->parts.size(); i++) {
-		if (hidden[i]) continue; { const auto &R = A->reach[i]; Vector3 c; for (auto &q : R) c += X[q.bone].xform(q.c) / R.size(); float r = 0; for (auto &q : R) r = std::max(r, (float)X[q.bone].xform(q.c).distance_to(c) + q.r); if (!passes(o, dir, c, r + .003f)) continue; }
+		if (hidden[i] || (!skipPart.empty() && skipPart[i])) continue; { const auto &R = A->reach[i]; Vector3 c; for (auto &q : R) c += X[q.bone].xform(q.c) / R.size(); float r = 0; for (auto &q : R) r = std::max(r, (float)X[q.bone].xform(q.c).distance_to(c) + q.r); if (!passes(o, dir, c, r + .003f)) continue; }
 		const Part &p = A->parts[i]; float m = p.mirror ? -1 : 1; vector<Vector3> &P = flesh[i]; bool done = fleshed[i]; fleshed[i] = 1; P.resize(p.nv + 2); Vector3 lo(1e9, 1e9, 1e9), hi = -lo; if (done) { lo = P[p.nv]; hi = P[p.nv + 1]; }
 		else for (int k = 0; k < p.nv; k++) { const float *v = &A->V[18 * (p.v0 + k)]; const uint8_t *s = &A->S[8 * (p.sk + k)]; Vector3 a(v[0] * m, v[1], v[2]), q; for (int j = 0; j < 4; j++) if (s[4 + j]) q += X[s[j]].xform(a) * (s[4 + j] / 255.f); P[k] = q; lo = lo.min(q); hi = hi.max(q); }
 		P[p.nv] = lo; P[p.nv + 1] = hi;
@@ -207,9 +210,51 @@ Dictionary Demon::raycast(const Vector3 &o, const Vector3 &dir) const {
 			best = t; part = i; rest = q; sv = s; nor = e1.cross(e2).normalized();
 		}
 	}
-	for (size_t i = 0; i < A->bone.size(); i++) { if (!passes(o, dir, X[i].xform(A->boneReach[i].c), A->boneReach[i].r + .002f)) continue; auto g = A->bone[i]; Transform3D inv = X[i].affine_inverse(); Vector3 oo = inv.xform(o), dd = inv.basis.xform(dir); for (int k = 0; k < g[3]; k++) { const uint32_t *f = &A->bF[3 * (g[2] + k)]; auto P_ = [&](int j) { const float *v = &A->bV[8 * (g[0] + f[j])]; return Vector3(v[0], v[1], v[2]); }; Vector3 a = P_(0), e1 = P_(1) - a, e2 = P_(2) - a; float t, u, v; if (tri(oo, dd, a, e1, e2, t, u, v) && t < best && !off(limbOf[i], oo + dd * t, true)) { best = t; part = -1; bone = i; rest = oo + dd * t; nor = X[i].basis.xform(e1.cross(e2)).normalized(); } } }
+	for (size_t i = 0; i < A->bone.size(); i++) { if ((!skipBone.empty() && skipBone[i]) || !passes(o, dir, X[i].xform(A->boneReach[i].c), A->boneReach[i].r + .002f)) continue; auto g = A->bone[i]; Transform3D inv = X[i].affine_inverse(); Vector3 oo = inv.xform(o), dd = inv.basis.xform(dir); for (int k = 0; k < g[3]; k++) { const uint32_t *f = &A->bF[3 * (g[2] + k)]; auto P_ = [&](int j) { const float *v = &A->bV[8 * (g[0] + f[j])]; return Vector3(v[0], v[1], v[2]); }; Vector3 a = P_(0), e1 = P_(1) - a, e2 = P_(2) - a; float t, u, v; if (tri(oo, dd, a, e1, e2, t, u, v) && t < best && !off(limbOf[i], oo + dd * t, true)) { best = t; part = -1; bone = i; rest = oo + dd * t; nor = X[i].basis.xform(e1.cross(e2)).normalized(); } } }
 	if (best > 1e8) return r; if (nor.dot(dir) > 0) nor = -nor; r["distance"] = best; r["point"] = o + dir * best; r["normal"] = nor; r["part"] = part; r["rest"] = rest; r["s"] = sv;
 	if (part >= 0) { Vector3 pt = o + dir * best; float bd = 1e9; const Part &p = A->parts[part]; for (int j = 0; j < 4; j++) if (p.cw[j] > .05f) { float d = pt.distance_to(shown[p.cb[j]].origin); if (d < bd) { bd = d; bone = p.cb[j]; } } } r["bone"] = bone; return r;
+}
+Dictionary Demon::raycast_but(const Vector3 &o, const Vector3 &dir, const PackedByteArray &parts, const PackedByteArray &bones) const {      // as raycast, but blind to these parts and bones
+	skipPart.assign(parts.ptr(), parts.ptr() + parts.size()); skipBone.assign(bones.ptr(), bones.ptr() + bones.size()); Dictionary r = raycast(o, dir); skipPart.clear(); skipBone.clear(); return r;
+}
+// ---- a second neck: where a point of the body at rest goes when its neck is bent out to one side. c: side, lean, root, nod, size, from, to (two_heads.gd explains them)
+struct Carry { float side, lean, root, nod, size, from, to; };
+static float ss(float a, float b, float x) { float t = std::min(1.f, std::max(0.f, (x - a) / (b - a))); return t * t * (3 - 2 * t); }
+static Vector3 bendPoint(const Vector3 &p, const Carry &c, bool gather) {
+	float L = c.to - c.from, u = std::min(1.f, std::max(0.f, (p.y - c.from) / L)), th = c.lean * ss(0, 1, u), x = c.root * ss(0, .75f, u), y = c.from, f = 0, stop = std::min(p.y, c.to) - c.from; const int n = 8;
+	if (stop > 0) for (int i = 0; i < n; i++) { float q = (i + .5f) / n * stop / L, a = c.lean * ss(0, 1, q); x += sinf(a) * stop / n; y += cosf(a) * stop / n; f += sinf(c.nod * q) * stop / n; } else y = p.y;
+	float over = std::max(p.y - c.to, 0.f) * c.size, k = 1 + (c.size - 1) * u, wide = p.x * c.side * k, deep = p.z * k, tilt = c.nod * u, fz = deep * cosf(tilt) + over * sinf(tilt), fy = over * cosf(tilt) - (deep + .02f) * sinf(tilt);
+	Vector3 o(x + wide * cosf(th) + fy * sinf(th), y - wide * sinf(th) + fy * cosf(th), fz + f), r(p.x * c.side, p.y, p.z); r = r.lerp(o, std::max(ss(1.45f, 1.52f, p.y), 1 - ss(.045f, .125f, wide)));
+	const float m = .016f; if (gather && p.y > c.from && r.x < m) r.x += (m * expf((r.x - m) / m) - .003f - r.x) * ss(c.from, c.from + .05f, p.y);
+	return Vector3(r.x * c.side, r.y, r.z);
+}
+Vector3 Demon::bend_point(const Vector3 &p, const PackedFloat32Array &q, int how) {
+	Carry c{q[0], q[1], q[2], q[3], q[4], q[5], q[6]}; if (how < 2) return bendPoint(p, c, how == 0);
+	float h = (1 - ss(-.03f, .03f, p.z)) * (1 - ss(.03f, .125f, fabsf(p.x))); return h <= 0 ? p : p.lerp(bendPoint(p, c, false), h);      // the flesh of the back that stays with the body, opening along the fork
+}
+Array Demon::bend_mesh(const Array &in, const PackedFloat32Array &q, int how, int from, int to) {
+	Array a = in.duplicate(); PackedVector3Array P = a[Mesh::ARRAY_VERTEX], N = a[Mesh::ARRAY_NORMAL]; PackedFloat32Array T = a[Mesh::ARRAY_TANGENT]; Vector3 *pp = P.ptrw(), *nn = N.ptrw(); float *tt = T.ptrw(); const float e = .003f; if (to < 0) to = P.size();
+	for (int i = from; i < to; i++) {
+		Vector3 p = pp[i], n = nn[i], t(tt[4 * i], tt[4 * i + 1], tt[4 * i + 2]); if (p.y < q[5]) continue; Vector3 b = n.cross(t).normalized(); if (b.length_squared() < .5f) b = n.cross(Vector3(0, 1, 0)).normalized();
+		Vector3 g = b.cross(n), o = bend_point(p, q, how), nb = (bend_point(p + b * e, q, how) - o).cross(bend_point(p + g * e, q, how) - o), nt = bend_point(p + t * e, q, how) - o; pp[i] = o;
+		if (nb.length_squared() > 1e-16f) { nb.normalize(); nn[i] = nb.dot(n) + .35f < 0 ? -nb : nb; } if (nt.length_squared() > 1e-16f) { nt.normalize(); tt[4 * i] = nt.x; tt[4 * i + 1] = nt.y; tt[4 * i + 2] = nt.z; }
+	}
+	a[Mesh::ARRAY_VERTEX] = P; a[Mesh::ARRAY_NORMAL] = N; a[Mesh::ARRAY_TANGENT] = T; return a;
+}
+// keep just the triangles for which side[t] == want
+Array Demon::part_of_mesh(const Array &in, const PackedByteArray &side, int want) {
+	PackedInt32Array I = in[Mesh::ARRAY_INDEX]; int n = PackedVector3Array(in[Mesh::ARRAY_VERTEX]).size(); vector<int> map(n, -1), keep; PackedInt32Array nx; for (int t = 0; t < side.size(); t++) if (side[t] == want) for (int j = 0; j < 3; j++) { int i = I[3 * t + j]; if (map[i] < 0) { map[i] = keep.size(); keep.push_back(i); } nx.push_back(map[i]); }
+	Array o; o.resize(in.size()); int K = keep.size();
+	auto pick = [&](auto src) { int w = src.size() / n; decltype(src) d; d.resize(K * w); auto *dp = d.ptrw(); const auto *sp = src.ptr(); for (int j = 0; j < K; j++) for (int q = 0; q < w; q++) dp[j * w + q] = sp[keep[j] * w + q]; return d; };
+	for (int k = 0; k < in.size(); k++) { if (k == Mesh::ARRAY_INDEX) continue; switch (in[k].get_type()) { case Variant::PACKED_VECTOR3_ARRAY: o[k] = pick(PackedVector3Array(in[k])); break; case Variant::PACKED_VECTOR2_ARRAY: o[k] = pick(PackedVector2Array(in[k])); break; case Variant::PACKED_COLOR_ARRAY: o[k] = pick(PackedColorArray(in[k])); break; case Variant::PACKED_FLOAT32_ARRAY: o[k] = pick(PackedFloat32Array(in[k])); break; case Variant::PACKED_INT32_ARRAY: o[k] = pick(PackedInt32Array(in[k])); break; default: break; } }
+	o[Mesh::ARRAY_INDEX] = nx; return o;
+}
+// which triangles hang together, for everything above a height: a number per triangle (-1 below), points at the same spot count as one
+PackedInt32Array Demon::pieces_of_mesh(const Array &in, double above) {
+	PackedInt32Array I = in[Mesh::ARRAY_INDEX], out; PackedVector3Array P = in[Mesh::ARRAY_VERTEX]; int n = P.size(); vector<int> root(n); for (int i = 0; i < n; i++) root[i] = i; auto top = [&](int i) { while (root[i] != i) { root[i] = root[root[i]]; i = root[i]; } return i; };
+	std::map<std::array<int, 3>, int> at; for (int i = 0; i < n; i++) if (P[i].y > above) { std::array<int, 3> k{(int)(P[i].x * 20000), (int)(P[i].y * 20000), (int)(P[i].z * 20000)}; auto f = at.find(k); if (f == at.end()) at[k] = i; else root[top(i)] = top(f->second); }
+	out.resize(I.size() / 3); int32_t *w = out.ptrw(); for (int t = 0; t < out.size(); t++) if (P[I[3 * t]].y > above) for (int j = 1; j < 3; j++) root[top(I[3 * t + j])] = top(I[3 * t]);
+	for (int t = 0; t < out.size(); t++) w[t] = P[I[3 * t]].y > above ? top(I[3 * t]) : -1; return out;
 }
 Dictionary Demon::raycast_bone(const Vector3 &o, const Vector3 &dir) const {         // the first bone, whatever flesh is in the way
 	Dictionary r; float best = 1e9; int bone = -1; Vector3 rest, nor;
@@ -280,8 +325,10 @@ void Demon::gun_shape(double kg, double fore, const Vector3 &mouth) { arms->gunK
 void Demon::hold_weapon(int kind, int side) { arms->take((Arms::Weapon)kind, side); recheck = true; } void Demon::drop_weapon() { arms->drop(); recheck = true; }
 double Demon::fire(double ns) { arms->recoil(ns); return arms->aimError; }
 Dictionary Demon::arm_state() const { Dictionary r; r["busy"] = arms->busy(); r["behind"] = arms->behind; r["fetching"] = arms->act == Arms::FETCH; r["apart"] = arms->weapon == Arms::BARE ? 9. : arms->apart(); r["aiming"] = arms->act == Arms::AIM; r["hit"] = arms->hit; r["hit_speed"] = arms->hitSpeed; r["hit_at"] = upv(arms->hitAt); r["nearest"] = arms->nearest; r["near_t"] = arms->nearT; r["target"] = upv(arms->target); r["shoulder"] = upv(Eigen::Map<Eigen::Vector3d>(b.d->xpos + 3 * arms->bShoulder[arms->side])); r["top_speed"] = arms->topSpeed; r["aim_error"] = arms->aimError; r["out_of_reach"] = arms->short_; r["side"] = arms->side; r["weapon"] = (int)arms->weapon; r["weapon_side"] = arms->armed; r["muzzle"] = upv(arms->muzzle()); r["aim"] = upv(arms->aim()); r["time"] = arms->t; r["length"] = arms->length(); return r; }
-Transform3D Demon::hand_pose(int s) const { auto g = arms->grip(s); return Transform3D(upR(b.d->xmat + 9 * arms->bHand[s]), upv(g)); }
+Transform3D Demon::hand_pose(int s) const { if (s < 0 || s > 1) return Transform3D(); auto g = arms->grip(s); return Transform3D(upR(b.d->xmat + 9 * arms->bHand[s]), upv(g)); }
 void Demon::_bind_methods() {
 #define M(n, ...) ClassDB::bind_method(D_METHOD(#n, ##__VA_ARGS__), &Demon::n)
+	M(raycast_but, "from", "dir", "parts", "bones"); ClassDB::bind_static_method("Demon", D_METHOD("bend_point", "point", "carry", "how"), &Demon::bend_point); ClassDB::bind_static_method("Demon", D_METHOD("bend_mesh", "mesh", "carry", "how", "from", "to"), &Demon::bend_mesh);
+	ClassDB::bind_static_method("Demon", D_METHOD("part_of_mesh", "mesh", "side", "want"), &Demon::part_of_mesh); ClassDB::bind_static_method("Demon", D_METHOD("pieces_of_mesh", "mesh", "above"), &Demon::pieces_of_mesh);
 	M(setup, "dir"); M(parts); M(bones); M(part_mesh, "part"); M(merged_mesh, "parts"); M(merged_bones); M(state_bytes, "glow"); M(set_instance, "part", "rid"); M(bind, "bone"); M(bone_pose, "bone"); M(bone_middle, "bone"); M(halve, "height"); M(lumps); M(press, "lump", "force", "secs"); M(gun_shape, "kg", "fore", "mouth"); M(reset); M(reset_soon); M(set_pose, "degrees", "lower"); M(advance, "ticks"); M(sync); M(show_on, "skeleton", "alpha"); M(push_state, "wobble", "glow"); M(raycast, "origin", "direction"); M(raycast_bone, "origin", "direction"); M(wound, "part", "rest", "s", "radius"); M(seize, "part", "on"); M(break_bone, "bone", "left"); M(level, "bone", "rest"); M(sever, "bone", "rest", "dir"); M(set_solids, "solids"); M(knows, "gait"); M(look_at_point, "at", "eager"); M(touching); M(blast, "at", "radius"); M(heal, "part"); M(shove, "bone", "point", "force", "seconds"); M(kick, "part", "velocity"); M(set_hidden, "part", "hidden"); M(health); M(seized); M(part_box, "part"); M(activation); M(status); M(abilities); M(limp, "on"); M(crawl_to, "at"); M(stop_crawl); M(get_up); M(lay); M(prone_aim, "at"); M(lash, "side"); M(cling, "on"); M(lash_at, "side", "at"); M(crawl_state); M(walk_to, "at", "speed", "stop_within"); M(halt); M(turn_to, "at"); M(set_walk, "settings"); M(reel, "at", "dir", "ns"); M(stun, "bone", "local", "overall"); M(off_heading, "at"); M(position); M(facing); M(walking); M(load_gait, "file"); M(default_gait); M(strike, "move", "side", "at", "pace"); M(aim_at, "at", "both_hands"); M(rest_arms); M(fetch); M(hold_weapon, "kind", "side"); M(drop_weapon); M(fire, "recoil_ns"); M(arm_state); M(hand_pose, "side"); M(is_limp);
 }

@@ -46,7 +46,7 @@ class Gait extends RefCounted:
 		var clear: bool = fast and weapon != "gun" and d.mind.clear_run(); if clear != hurry and (t - since > 1.5 or not clear): hurry = clear; fits = false
 		if not fits or t > change_at:
 			from = cur.duplicate(true); was = now; now = _pick(weapon); mix = 0.0; since = t; change_at = t + randf_range(9.0, 18.0); changed = Menace.styles[now].walk.duplicate(); changed["_"] = 0
-			if changed.has("run") and randf() > (dash if dash >= 0.0 else float({reckless = 0.8, steady = 0.5}.get(d.mind.nature_name, 0.3))): changed.erase("run")     # it still falls about one time in three, so not every rush is a run; dash: how often, for tests
+			if changed.has("run") and randf() > (dash if dash >= 0.0 else float({furious = 0.95, reckless = 0.8, steady = 0.5}.get(d.mind.nature_name, 0.3))): changed.erase("run")     # it still falls about one time in three, so not every rush is a run; dash: how often, for tests
 		var s: Dictionary = Menace.styles[now]; mix = minf(1.0, mix + dt / 2.2); var m := smoothstep(0.0, 1.0, mix)
 		var w := d.body.walking(); if d.fighter.grip_side < 0: grab = 0.0
 		if w.steps != step_was: step_was = w.steps; beat_to = 1.0 if w.foot == 0 else -1.0

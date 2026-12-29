@@ -105,6 +105,9 @@ func _open(i: int) -> MeshInstance3D:   # give a part its own mesh
 		var o := MeshInstance3D.new(); o.mesh = shared.part[i]; o.material_override = hurt_mat; _hang(o); o.visible = parts[i].L >= layer; own[i] = o; body.set_instance(i, o.get_instance())
 	inner.visible = true; return own[i]
 
+func chip_at(h: Dictionary, size: float) -> void:
+	if h.has("neck") and twin: twin.necks[h.neck].chip(h.rest, size)
+	else: chip(h.rest, size)
 func chip(at: Vector3, size: float) -> void:
 	chips.push_front(Vector4(at.x, at.y, at.z, size)); if chips.size() > 8: chips.pop_back()
 	bone.material_override.set_shader_parameter("chips", chips + range(8 - chips.size()).map(func(_i): return Vector4.ZERO))
@@ -131,13 +134,30 @@ var due := 0
 ## Collect the finished physics and show it. Physics runs on its own thread between gather() and launch().
 func gather(dt: float) -> void:
 	var t := Time.get_ticks_usec(); body.sync(); waited = (Time.get_ticks_usec() - t) / 1000.0
-	acc += dt; due = mini(int(acc / TICK), 5); acc = minf(acc - due * TICK, TICK); face.step(dt); refresh(clampf(acc / TICK, 0.0, 1.0)); if guts: guts.step(dt)
+	acc += dt; due = mini(int(acc / TICK), 5); acc = minf(acc - due * TICK, TICK); face.step(dt); refresh(clampf(acc / TICK, 0.0, 1.0)); if twin: twin.show_now(dt)
+	if guts: guts.step(dt)
 
 func launch(pose: Callable) -> void: if due > 0: pose.call(self, body.status().time); body.advance(due)
 
 func shoot(from: Vector3, dir: Vector3) -> Dictionary:
-	var h: Dictionary = body.raycast(to_local(from), (global_basis.inverse() * dir).normalized()); if h.has("distance"): h.distance *= scale.x      # they are not all the same height
+	var o := to_local(from); var d := (global_basis.inverse() * dir).normalized(); var h: Dictionary = twin.ray(o, d) if twin else body.raycast(o, d); if h.has("distance"): h.distance *= scale.x      # they are not all the same height
 	return h
+
+## What a face needs to know about the body it is on. TwoHeads.Neck answers the same questions for its own head.
+func ray(o: Vector3, d: Vector3) -> Dictionary: return body.raycast(o, d)
+func near(at: Vector3, r: float) -> Array: return twin.near(at, r) if twin else body.blast(at, r)
+func face_at(h: Dictionary) -> DemonFace: return twin.necks[h.neck].face if h.has("neck") and twin else face
+func eyes_at(h: Dictionary) -> DemonEyes: return twin.necks[h.neck].eyes if h.has("neck") and twin else eyes
+
+## A second head. Gone again at the next restore().
+var twin: TwoHeads = null
+func grow_head() -> void:
+	if twin: return
+	plan = BodyPlan.two; twin = TwoHeads.new(); add_child(twin); twin.setup(self); for n in twin.necks: n.eyes.style = eyes.style
+## One of its heads has been shot out from beside it.
+func enrage() -> void:
+	mind.nature_name = "furious"; mind.nature = Mind.NATURES.furious; eyes.fear = 1.0; say("scream"); body.stun(_bone("torso"), 0.8, 0.5); mind.shaken = body.status().time + 0.9
+	if fighter.weapon == "gun": fighter.let_go(); fighter.lost_kind = ""      # it wants its hands on you
 
 ## Share of its muscle, by volume, that is torn through.
 static var _low := {}      # which parts lie below the waist
@@ -158,6 +178,7 @@ func flinch(i: int) -> void:
 	if parts[i].side == ("right" if fighter.side == 0 else "left"): fighter.spoil()
 
 func tear(hit: Dictionary, radius: float) -> float:
+	if hit.has("neck") and twin: return twin.necks[hit.neck].tear(hit, radius)
 	var i: int = hit.part; _open(i); wounded[i] = true; flinch(i); return body.wound(i, hit.rest, hit.s, radius)
 
 ## The limbs as a bullet meets them: from joint to joint, how thick, how much the bone takes before it breaks, and how much ripping before the limb parts.
@@ -173,7 +194,12 @@ func limb_on(from: Vector3, dir: Vector3, far: float) -> Dictionary:
 			var l: Array = LIMBS[i]; var b := _bone(l[0] + z); var a := body.bone_pose(b).origin; var e := body.bone_pose(_bone(l[1] + z)).origin; var p := Geometry3D.get_closest_points_between_segments(o, o + d * far, a, e); var off := p[0].distance_to(p[1]) / float(l[2])
 			if off < 1.0: _nearer(best, {bone = b, name = l[0] + z, i = i, distance = o.distance_to(p[0]), at = p[1], off = off})
 	var h := body.bone_pose(head_bone).origin; var c := h - body.bone_pose(_bone("torso")).basis.y.normalized() * 0.11; var q := Geometry3D.get_closest_points_between_segments(o, o + d * far, c, h); var off2 := q[0].distance_to(q[1]) / 0.06
-	if off2 < 1.0: _nearer(best, {bone = _bone("neck"), name = "neck", i = -1, distance = o.distance_to(q[0]), at = q[1], off = off2})
+	if twin:
+		for n in twin.necks:
+			if not n.alive: continue
+			var l := n.bone_line(); var p := Geometry3D.get_closest_points_between_segments(o, o + d * far, l[0], l[1]); var o3 := p[0].distance_to(p[1]) / 0.052; var g := o.distance_to(p[0])
+			if o3 < 1.0 and (best.is_empty() or g < best.distance): best = {bone = _bone("neck"), name = "neck%d" % n.k, i = -1, distance = g, at = p[1], off = o3, neck = n.k, rest = Vector3(0, 1.48, -0.02)}
+	elif off2 < 1.0: _nearer(best, {bone = _bone("neck"), name = "neck", i = -1, distance = o.distance_to(q[0]), at = q[1], off = off2})
 	return best
 func _nearer(best: Dictionary, h: Dictionary) -> void:
 	var rest: Vector3 = body.bind(h.bone).affine_inverse() * (body.bone_pose(h.bone).affine_inverse() * h.at)
@@ -203,6 +229,7 @@ func waist_shot(h: Dictionary, rip: float) -> void:
 func limb_shot(h: Dictionary, dir: Vector3, bone_: float, rip: float) -> bool:
 	var n: String = h.name; harm[n] = harm.get(n, 0.0) + bone_ * (1.0 if h.off < 0.55 else 0.55); ripped[n] = ripped.get(n, 0.0) + rip * (1.0 if h.off < 0.75 else 0.7)
 	if broken.has(n) or harm[n] < (0.6 if h.i < 0 else LIMBS[h.i][3]): return false
+	if h.has("neck"): harm[n] = -99.0; say("crack"); twin.lose(h.neck); return true
 	var X := body.bone_pose(h.bone) * body.bind(h.bone); broken[n] = {bone = h.bone, at = h.rest, i = h.i}; face.hurt(1.0); say("crack")
 	if h.i < 0: face.brain_gone.emit()
 	else: face.gap(h.rest, 0.017 if n.begins_with("femur") else 0.014, X.basis.inverse() * dir); body.break_bone(h.bone, 0.12); for x in ({tibia = ["patella", "talus", "calcn"], ulna = ["radius", "thirdmc"]}.get(n.left(-2), []) as Array): body.break_bone(_bone(x + n.right(2)), 0.12)
@@ -212,7 +239,7 @@ func limb_shot(h: Dictionary, dir: Vector3, bone_: float, rip: float) -> bool:
 const TORN_OFF := 0.7
 var cuts := []   # {limb, at, dir}
 func come_apart(dir: Vector3, force: float) -> RigidBody3D:
-	if ripped.get("waist", 0.0) >= 2.2 and not halved() and cuts.size() < 4 and plan == BodyPlan.human:
+	if ripped.get("waist", 0.0) >= 2.2 and not halved() and cuts.size() < 4 and plan.legs.size() > 0:
 		var at := (body.bone_pose(_bone("lumbar4")) * body.bind(_bone("lumbar4"))) * Vector3(0, WAIST, 0); var hips := body.bone_middle(_bone("pelvis")); halve(); return _loose(6, to_global(at), to_global(hips), dir, force)
 	for n in broken:
 		var b: Dictionary = broken[n]; if b.has("off") or cuts.size() >= 4: continue
@@ -239,7 +266,7 @@ var guts: Guts = null
 func halved() -> bool: return cuts.any(func(c): return c.limb == 6)
 func halve() -> void:
 	if halved(): return
-	cuts.append({limb = 6, at = Vector3(0, WAIST, 0), dir = Vector3.DOWN}); body.halve(WAIST); plan = BodyPlan.half; if not body.is_limp(): body.limp(true)
+	cuts.append({limb = 6, at = Vector3(0, WAIST, 0), dir = Vector3.DOWN}); body.halve(WAIST); plan = BodyPlan.half_two if twin else BodyPlan.half; if not body.is_limp(): body.limp(true)
 	_show_cuts(); guts = Guts.new(); add_child(guts); guts.setup(self, WAIST)
 
 const FOLLOW := ["wound", "wound_2", "wound_3", "wound_age", "tear", "seized", "jaw", "head_x", "head_y", "head_z"]
@@ -296,6 +323,7 @@ func _tell_cuts(mats: Array, keep: int) -> void:
 	for i in 4: at.append(Vector4(cuts[i].at.x, cuts[i].at.y, cuts[i].at.z, cuts[i].limb) if i < cuts.size() else Vector4.ZERO); to.append(Vector4(cuts[i].dir.x, cuts[i].dir.y, cuts[i].dir.z, 0) if i < cuts.size() else Vector4.ZERO)
 	for m in mats: m.set_shader_parameter("sever_stub", 0.06 if m.shader == shared.bone_cut else 0.0); m.set_shader_parameter("sever_at", at); m.set_shader_parameter("sever_dir", to); m.set_shader_parameter("sever_keep", keep)
 func _rejoin() -> void:
+	if twin: twin.leave()
 	if head.get_parent() != self: head.reparent(self)
 	for q in pieces: if is_instance_valid(q): q.queue_free()
 	pieces.clear(); if guts: guts.queue_free(); guts = null

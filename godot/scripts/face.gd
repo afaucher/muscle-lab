@@ -13,7 +13,7 @@ const STEM := 8               # or this many sample points of the brainstem
 const PIT := 0.42             # how wide the pit looks beside how far the damage reaches: narrower than the hole in the bone, so you see brain round it
 const TONGUE_PARTS := ["Hyoglossus", "Genioglossus"]   # the new tongue takes their place
 
-var view: DemonView
+var view      # a DemonView, or one neck of TwoHeads
 var jaw := Vector4.ZERO       # angle, forward, sideways, snarl: what the shaders get
 var tongue := Vector4.ZERO
 var alive := true
@@ -72,7 +72,7 @@ static func fit_bones(a: Array) -> Array:
 	a[Mesh.ARRAY_CUSTOM0] = c; return a
 
 # ---- life
-func setup(v: DemonView, own_seed := -1) -> void:
+func setup(v, own_seed := -1) -> void:
 	view = v; _load(); _rng.seed = own_seed if own_seed >= 0 else randi(); _seed = _rng.randf(); _clock = _rng.randf() * 60.0
 	_habit = {rest = _rng.randf_range(0.03, 0.11), breath = _rng.randf_range(1.5, 2.3), deep = _rng.randf_range(0.012, 0.03), lean = _rng.randf_range(-0.0016, 0.0016), sneer = _rng.randf_range(0.0, 0.35), wild = _rng.randf_range(0.6, 1.5), shiver = _rng.randf_range(7.0, 11.0)}
 	for i in _rng.randi() % 4: lost |= 1 << (_rng.randi() % _shared.teeth.size())
@@ -127,7 +127,7 @@ func step(dt: float) -> void:
 func push() -> void:
 	if view == null: return
 	_mouth.set_instance_shader_parameter("jaw", jaw); _mouth.set_instance_shader_parameter("tongue", tongue)
-	var b := view.head.transform.basis; var x := Vector4(b.x.x, b.y.x, b.z.x, 0.0); var y := Vector4(b.x.y, b.y.y, b.z.y, 0.0); var z := Vector4(b.x.z, b.y.z, b.z.z, 0.0)
+	var b: Basis = view.head.transform.basis; var x := Vector4(b.x.x, b.y.x, b.z.x, 0.0); var y := Vector4(b.x.y, b.y.y, b.z.y, 0.0); var z := Vector4(b.x.z, b.y.z, b.z.z, 0.0)
 	for o in [view.outer, view.inner, view.bone]: _tell(o, x, y, z)
 	for i in view.own: if _shared.at.has(int(view.parts[i].v[0])): _tell(view.own[i], x, y, z)
 	for i in _scalp: if view.own.has(i): var q: Array = _scalp[i]; for k in q.size(): view.own[i].set_instance_shader_parameter(["wound_3", "wound_2", "wound"][k], q[k])   # the add-on limits how big a hole a thin muscle can have; over a broken skull it has to be bigger
@@ -142,12 +142,12 @@ func in_braincase(at: Vector3) -> bool:   # is there brain just under this point
 ## Everything one bullet does. h: from Demon.raycast(); dir: which way it was going, in the demon's space; radius: of the hole in the bone.
 func shot(h: Dictionary, dir: Vector3, radius := 0.011, through := true) -> bool:
 	if h.is_empty() or h.bone != view.head_bone: return false
-	var at: Vector3 = h.rest; var X := view.head.transform; var d := (X.basis.inverse() * dir).normalized(); knock_out(at, radius * 0.9)
+	var at: Vector3 = h.rest; var X: Transform3D = view.head.transform; var d := (X.basis.inverse() * dir).normalized(); knock_out(at, radius * 0.9)
 	if not in_braincase(at): return false
 	crack(at, radius, d); _spray(h.point, (h.normal * 0.8 - dir * 0.6).normalized(), true, radius / 0.011); _spray(h.point, (h.normal - dir * 0.4).normalized(), false, radius / 0.011)
 	var far := at + d * 0.16
 	if through and radius > 0.007:   # look back from the other side for where it comes out
-		var o: Vector3 = h.point + dir * 0.45; var e := view.body.raycast(o, -dir)
+		var o: Vector3 = h.point + dir * 0.45; var e: Dictionary = view.ray(o, -dir)
 		if not e.is_empty() and e.bone == view.head_bone and in_braincase(e.rest) and at.distance_to(e.rest) > 0.05: far = e.rest; crack(far, radius * 1.45, -d); _spray(e.point, dir, true, 1.8 * radius / 0.011); _spray(e.point, dir, false, 2.4 * radius / 0.011)
 	_bore(at, far, radius * 1.7, d); hurt(1.0); return true
 
@@ -162,7 +162,7 @@ func crack(at_rest: Vector3, radius: float, along := Vector3.ZERO) -> bool:
 	if _brain == null:
 		_brain = MeshInstance3D.new(); _brain.mesh = _shared.brain; var m := ShaderMaterial.new(); m.shader = load("res://shaders/brain.gdshader"); _brain.material_override = m; _brain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(_brain)
 	_send_holes()
-	for q in view.body.blast(view.head.transform * at_rest, radius + 0.004):   # open the scalp over it, without cutting the whole muscle through
+	for q in view.near(view.head.transform * at_rest, radius + 0.004):   # open the scalp over it, without cutting the whole muscle through
 		var i: int = q.part; view._open(i); view.wounded[i] = true; if not _scalp.has(i): _scalp[i] = []
 		_scalp[i].push_front(Vector4(at_rest.x, at_rest.y, at_rest.z, radius * 2.7)); view.own[i].set_instance_shader_parameter("wound_age", 1.0); _scalp[i].resize(mini(_scalp[i].size(), 3))
 	push(); return true
