@@ -10,6 +10,8 @@ the new version and the section becomes the GitHub release notes.
 - A main menu, settings, controls you can change, a pause menu and a results board, from the
   [Godot multiplayer template](https://github.com/afaucher/Godot-multiplayer-template). Playing together is not switched on yet.
 - Gamepad controls.
+- He really runs at you now, some of the time: bold ones most, careful ones least. He can still trip.
+- Running is judged by average speed, getting up to speed, holding it and how often he finishes, and the copied run by how much it looks like the recording.
 - The trainer branches out when a skill is stuck, keeps useful failures to start from, and practises running from the middle of a run.
 - The game runs as a packaged Windows build.
 - Spare rounds on the screen; light from lamps you can see and one under your gun; real relief in walls and floor.

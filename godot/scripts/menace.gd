@@ -31,7 +31,7 @@ static var styles := {}
 ## How this demon carries itself on the way to you: arms, sway and way of walking, from data/styles.json. It shifts to another style now and then,
 ## swings its arms with its steps, and reaches for you once it gets close.
 class Gait extends RefCounted:
-	var now := ""; var was := ""; var mix := 1.0; var change_at := 0.0; var cur := {}; var from := {}; var seed_ := randf() * 100.0; var step_was := 0; var beat := 0.0; var beat_to := 0.0; var jerk := {}; var jerk_at := 0.0; var since := 0.0; var grab := 0.0; var hurry := false; var fast := false   # fast: comes at you in a hurry
+	var now := ""; var was := ""; var mix := 1.0; var change_at := 0.0; var cur := {}; var from := {}; var seed_ := randf() * 100.0; var step_was := 0; var beat := 0.0; var beat_to := 0.0; var jerk := {}; var jerk_at := 0.0; var since := 0.0; var grab := 0.0; var hurry := false; var dash := -1.0; var fast := false   # fast: comes at you in a hurry
 	const KEYS := ["elv", "raise", "turn", "elbow", "palm", "swing"]
 
 	func _pick(weapon: String) -> String:
@@ -46,6 +46,7 @@ class Gait extends RefCounted:
 		var clear: bool = fast and weapon != "gun" and d.mind.clear_run(); if clear != hurry and (t - since > 1.5 or not clear): hurry = clear; fits = false
 		if not fits or t > change_at:
 			from = cur.duplicate(true); was = now; now = _pick(weapon); mix = 0.0; since = t; change_at = t + randf_range(9.0, 18.0); changed = Menace.styles[now].walk.duplicate(); changed["_"] = 0
+			if changed.has("run") and randf() > (dash if dash >= 0.0 else float({reckless = 0.8, steady = 0.5}.get(d.mind.nature_name, 0.3))): changed.erase("run")     # it still falls about one time in three, so not every rush is a run; dash: how often, for tests
 		var s: Dictionary = Menace.styles[now]; mix = minf(1.0, mix + dt / 2.2); var m := smoothstep(0.0, 1.0, mix)
 		var w := d.body.walking(); if d.fighter.grip_side < 0: grab = 0.0
 		if w.steps != step_was: step_was = w.steps; beat_to = 1.0 if w.foot == 0 else -1.0

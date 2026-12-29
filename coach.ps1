@@ -47,6 +47,7 @@ function Rate($name) {   # share of tries that succeed, from the result file; 0 
     $n = Select-String -LiteralPath $f -Pattern '^n (\d+)' | Select-Object -First 1; if ($n -and [int]$n.Matches[0].Groups[1].Value -lt 51 -and $name -notlike "run*") { return 0.0 }   # from the first trainer, which marked its own homework
     $hit = Select-String -LiteralPath $f -Pattern '^arrived (\d+) of (\d+)' | Select-Object -Last 1
     if (-not $hit) { return 0.0 }; $of = [double]$hit.Matches[0].Groups[2].Value; if ($of -lt 1) { return 0.0 }
+    $g = Select-String -LiteralPath $f -Pattern '^grade ([\d.]+)' | Select-Object -Last 1; if ($g) { return [double]::Parse($g.Matches[0].Groups[1].Value, $inv) }   # running: how often he finishes, times how near he comes to the speed wanted
     return [double]$hit.Matches[0].Groups[1].Value / $of
 }
 function ReadPlan {
@@ -98,6 +99,8 @@ function Show($plan, $doing) {
     foreach ($k in $skills.Keys) { $t += ("{0,-22}{1,9:0}%{2,9}{3,9:0.000}{4,17:0}   {5}" -f $k, (100 * (Rate $k)), $memory[$k].slices, (Worth $k $plan), $seen[$k], $skills[$k].what) }
     $w = @(); foreach ($k in $skills.Keys) { $f = Join-Path $here "gaits/search/${k}_plan.txt"; if (Test-Path -LiteralPath $f) { $h = Select-String -LiteralPath $f -Pattern "^told (.+)" | Select-Object -First 1; if ($h) { $w += ("{0,-22}{1}" -f $k, $h.Matches[0].Groups[1].Value) } } }
     if ($w.Count) { $t += ""; $t += "Where the search is (when one is stuck it starts again from several different places, and drops the weak ones):"; $t += $w }
+    foreach ($k in "run", "run_copy") { $f = Join-Path $here "gaits/$k.txt"; if (Test-Path -LiteralPath $f) { $v = @{}; foreach ($l in (Select-String -LiteralPath $f -Pattern '^(finishes|speed|first|after|top|off) ([\d.]+)')) { $v[$l.Matches[0].Groups[1].Value] = [double]::Parse($l.Matches[0].Groups[2].Value, $inv) }
+        if ($v.top) { $t += ""; $t += ("{0}: finishes {1:0}%, averages {2:0.00} m/s (goal 1.60): {3:0.00} over the first 3 m, {4:0.00} after that, fastest second {5:0.00}{6}" -f $k, (100 * $v.finishes), $v.speed, $v.first, $v.after, $v.top, $(if ($v.off) { ", joints $([Math]::Round($v.off)) degrees off the recording" } else { "" })) } } }
     $t += ""; $t += "How they fail, lately (read this before giving a stuck one more time):"
     foreach ($k in $skills.Keys) { $f = Join-Path $here $skills[$k].file; if (Test-Path -LiteralPath $f) { $h = Select-String -LiteralPath $f -Pattern "^falls (.+)" | Select-Object -Last 1; if ($h) { $t += ("{0,-22}{1}" -f $k, $h.Matches[0].Groups[1].Value) } } }
     try { Set-Content -LiteralPath $statusFile -Value $t } catch { }
