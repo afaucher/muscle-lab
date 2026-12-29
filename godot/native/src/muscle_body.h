@@ -42,6 +42,10 @@ struct RunGait {                                                          // how
 	static const int N = 49; double *data() { return &stance; } const double *data() const { return &stance; }
 }; extern const GaitInfo strideInfo[RunGait::N];
 inline Gait saving() { Gait g; g.swing[0] = g.swing[1] = .32; g.balance = 150; g.upright = 3; g.pelvisHold = 4; g.crouch = .04; return g; }  // the first step after a shove: quick, and balance matters more than posture
+// Coming to a stop out of a run, short of a certain spot: a few strides of slowing down, then long planted steps out in front, then standing. The strides and the steps have settings of their own, and:
+// how hard it brakes on paper (m/s2) and how much sooner than that it starts (m); the slowest it asks for; below which speed the planted steps take over; how uneven it may be then (m/s sideways); how fast the
+// speed it asks for may drop; how far it walks on; how hard it may push back (m/s2); how much of being too fast goes into putting the foot out in front
+struct StopGait { RunGait stride; Gait step = saving(); double begin = 1, early = .6, least = .3, toWalk = .55, even = .2, drop = 2.2, walkOut = 0, cap = 2, fore = .6; static const int N = 51; double *at(int i); void set(const double *x); void get(double *x) { for (int i = 0; i < N; i++) x[i] = *at(i); } }; extern const GaitInfo stopInfo[StopGait::N];
 extern const GaitInfo gaitInfo[Gait::N];
 struct MuscleBody {
 	using Vec = Eigen::VectorXd; using Mat = Eigen::MatrixXd; using V3 = Eigen::Vector3d; using M3 = Eigen::Matrix3d;
@@ -64,11 +68,11 @@ struct MuscleBody {
 	struct Push { int body; V3 f; V3 at; double left; }; std::vector<Push> pushes; // a shove or a bullet's kick, for a short time
 
 	// ---- stepping
-	enum Mode { STAND, SHIFT, SWING, DOUBLE, FLY }; Mode mode = STAND; Gait gait, rescue = saving(); bool whole = true; bool catching = false; int rescueSteps = 1; bool useBare = false; const Gait &now() const { return catching ? rescue : gait; } // rescue: settings for the steps that save it after a shove
+	StopGait stopper; enum Mode { STAND, SHIFT, SWING, DOUBLE, FLY }; Mode mode = STAND; Gait gait, rescue = saving(); bool whole = true; bool catching = false; int rescueSteps = 1; bool useBare = false; bool gathering = false; int gathered = 0; const Gait &now() const { return gathering ? stopper.step : catching ? rescue : gait; } // rescue: settings for the steps that save it after a shove
 	 bool autostep = true;    // autostep: take a step when a shove would topple it
 	RunGait stride; bool wantRun = false, run = false; double pace = 0, runZ = 0; V3 runAcc = V3::Zero(), ar[2], av[2], aa[2]; double since[2] = {0, 0}; int strides = 0; void startRun(const V3 &com, const V3 &vc); void planRun(const V3 &com, const V3 &vc); void touchDown(int k, const V3 &com, const V3 &vc);   // running: a foot in the air each, or both
 	double heading = 0, clock = 0, speed = 0; int sw = 0, steps = 0; bool going = false, moved = false; Eigen::Vector2d goal{0, 0}; double arrive = .4; // clock: seconds into this phase; sw: the foot in the air
-	bool plant[2] = {true, true}; Vec resid, asked, jointAcc, vigour; double runBrake = 1.2, runLeast = .3, runToWalk = .55, walkOut = 1, runEven = .2; int slowing = 0; std::vector<Vec> ref; Vec refMean; double refSpeed = 2.75; bool learnRun(const char *file); double refRow() const; Vec refAt(double row) const; double runLeaning = 0, tipped = 0;   // tipped: shoulders tilted to one side while standing (rad, + = right shoulder up)
+	bool plant[2] = {true, true}; Vec resid, asked, jointAcc, vigour; double runBrake = 1.2, runLeast = .3, runToWalk = .55, walkOut = 1, runEven = .2; int slowing = 0; std::vector<Vec> ref; Vec refMean; double refSpeed = 2.75; bool learnRun(const char *file); double refRow() const; Vec refAt(double row) const; double runLeaning = 0, tipped = 0; RunGait cruising; bool canStop = false, stopping = false; double slowed = 0; void endStop() { stopping = gathering = false; gathered = 0; } std::vector<double> stopWith; void setRun(const RunGait &g) { cruising = g; if (!stopping) stride = g; if (stopWith.size()) setStop(stopWith.data()); } void setStop(const double *x) { std::vector<double> y(x, x + StopGait::N); stopWith = y; stopper.stride = cruising; stopper.set(stopWith.data()); canStop = true; }      // whatever stopping has no opinion of its own on stays as he runs   // tipped: shoulders tilted to one side while standing (rad, + = right shoulder up)
 	 Eigen::Vector2d footAim{0, 0}, copWant{0, 0};
 	void walkTo(double x, double y, double metresPerSecond = 0, double stopWithin = .4); void turnTo(double x, double y); bool onSpot = false; void stop(); Eigen::Vector2d where() const; const char *phase() const;
 

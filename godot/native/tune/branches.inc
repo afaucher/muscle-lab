@@ -14,7 +14,7 @@
 		const int cs = todo[ci], kind = CASES[cs].kind; const string name = CASES[cs].name, file = a["out"] + "/" + name + ".txt", planFile = sdir + "/" + name + "_plan.txt", stoneFile = sdir + "/" + name + "_stones.txt";
 		COPY = name == "run_copy"; setFor(kind); corners = kind >= 5; const bool running = kind == 7; BANK.empty();
 		Gait hurry = USUAL; hurry.speed = 1.15; hurry.maxStep = .62; hurry.both = .06; hurry.swing[0] = hurry.swing[1] = .42; hurry.lean += .05;
-		const Gait plain = kind == 4 ? saving() : running ? pack(RunGait()) : kind == 6 ? hurry : Gait();
+		const Gait plain = kind == 4 ? saving() : running ? pack(RunGait()) : kind == 6 ? hurry : kind == 9 ? stopStart() : Gait();
 		auto path = [&](const string &b) { return sdir + "/" + name + "_" + b + ".txt"; };
 		auto fresh = [&](int p) { return Search(plain, p, stod(a["sigma"])); };
 		mt19937 rng(random_device{}()); normal_distribution<double> nd; double endAt = spent() + (mins - spent()) / (todo.size() - ci);
