@@ -9,6 +9,9 @@ the new version and the section becomes the GitHub release notes.
 ### Added
 - A main menu, settings, controls you can change, a pause menu and a results board, from the
   [Godot multiplayer template](https://github.com/afaucher/Godot-multiplayer-template). Playing together is not switched on yet.
+- Demons cut off at the waist: they drag themselves along on their hands with their guts trailing behind, shoot from the floor and go for your ankles. They learned that crawl themselves.
+- Exploding rounds and the shotgun can blow a demon in two at the waist. The top half keeps coming.
+- One decision tree for every kind of body: each body says what it has and what it knows, and the tree skips the rest.
 - Gamepad controls.
 - The run he starts with falls half as often; practice now rewards getting up to speed, and compares him with the recording only once he is up to speed.
 - He really runs at you now, some of the time: bold ones most, careful ones least. He can still trip.

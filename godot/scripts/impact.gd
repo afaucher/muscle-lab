@@ -2,7 +2,7 @@ class_name Impact
 extends Node3D
 ## Everything a shot leaves behind or throws up: holes, sparks, dust, splinters, blood on the wall, tracers, and explosions. All made in code, and reused.
 
-const KIND := {stone = 0, wood = 1, metal = 2, blood = 3, scorch = 4, pool = 5}
+const KIND := {stone = 0, wood = 1, metal = 2, blood = 3, scorch = 4, pool = 5, smear = 6}
 const CHIP := {stone = Color(0.40, 0.39, 0.37), wood = Color(0.45, 0.30, 0.16), metal = Color(0.5, 0.5, 0.52)}
 var _marks: Array[MeshInstance3D] = []; var _next := 0; const MARKS := 140
 var _fresh := []      # marks still changing: [mesh, age]
@@ -52,6 +52,11 @@ func mark(kind: String, at: Vector3, normal: Vector3, size: float, on: Node3D = 
 	if kind != "blood" and absf(normal.y) < 0.9 and kind != "wood": b = b.rotated(normal, randf() * TAU)
 	o.global_transform = Transform3D(b.scaled_local(Vector3(size, size, 1)), at + normal * (0.003 + 0.0004 * (_next % 9))); o.visible = true
 	o.set_instance_shader_parameter("kind", float(KIND[kind])); o.set_instance_shader_parameter("seed", randf()); o.set_instance_shader_parameter("age", 0.0); if kind in ["blood", "pool"]: _fresh.append([o, 0.0]); if _fresh.size() > 30: _fresh.pop_front()
+
+## Blood dragged over the floor from one spot to the next.
+func smear(from: Vector3, to: Vector3, wide: float) -> void:
+	var l := from.distance_to(to); if l < 0.02: return
+	mark("smear", (from + to) * 0.5, Vector3.UP, 1.0); var o := _marks[(_next + MARKS - 1) % MARKS]; o.global_basis = Basis.looking_at(Vector3.DOWN, (to - from) / l) * Basis.from_scale(Vector3(wide, l * 1.7, 1))
 
 func sound(n: String, at: Vector3, loud := 0.0, pitch := 1.0) -> void:
 	if not _sounds.has(n): _sounds[n] = load("res://sound/%s.wav" % n)

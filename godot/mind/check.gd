@@ -4,7 +4,12 @@ extends ConditionLeaf
 
 @export_enum("dead", "falling", "down", "weapon arm useless", "can attack", "can move", "can aim", "at your feet", "can crawl", "can shoot lying", "gun on the floor", "wants cover") var question := "down"
 
-func tick(actor: Node, board: Blackboard) -> int: return SUCCESS if _yes(actor, board) else FAILURE
+## The move each question leads to: a body that never learned it need not ask.
+const LEADS := {"falling": "brace", "weapon arm useless": "switch hands", "can attack": "attack", "can move": "walk up", "can aim": "aim and fire", "at your feet": "grab at ankle", "can crawl": "drop to the floor", "can shoot lying": "shoot from there", "gun on the floor": "pick it up", "wants cover": "get behind cover"}
+
+func tick(actor: Node, board: Blackboard) -> int:
+	if LEADS.has(question) and not (actor as DemonView).plan.knows(LEADS[question]): return FAILURE
+	return SUCCESS if _yes(actor, board) else FAILURE
 
 func _yes(d: DemonView, board: Blackboard) -> bool:
 	var can: Dictionary = board.get_value("can", {}); var f := d.fighter; var m := d.mind
@@ -36,5 +41,5 @@ func _yes(d: DemonView, board: Blackboard) -> bool:
 			return d.lost_flesh() > m.nature.hide and f.distance(c) < 3.5
 		"can move":
 			var spot := Crowd.turn(d, m.others, m.target, m.stand_off())
-			return f.distance(spot.at) > spot.near + (0.05 if d.body.walking().phase != "stand" else 0.2) and board.get_value("strong_leg", 0.0) > m.nature.walk_on and not d.body.walking().lame and (d.body.walking().limp != "" or (minf(can.step_r, can.step_l) > 0.05 and board.get_value("weak_leg", 0.0) > m.nature.bad_leg))
+			return f.distance(spot.at) > spot.near + (0.05 if d.body.walking().phase != "stand" else 0.2) and board.get_value("strong_leg", 0.0) > m.nature.walk_on and not d.body.walking().lame and (d.body.walking().limp != "" or (d.plan.weakest(can, "step", d.plan.legs) > 0.05 and board.get_value("weak_leg", 0.0) > m.nature.bad_leg))
 	return false

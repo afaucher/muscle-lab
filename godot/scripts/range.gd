@@ -153,7 +153,7 @@ func _apply(h: Dictionary, d: Vector3, kind: int, hard: bool) -> void:
 
 ## Something came off.
 func _off_it(bit: RigidBody3D, d: Vector3) -> void:
-	_spray(bit.global_position, Vector3.UP, d, Color(0.22, 0.004, 0.006), 2.6, 110); demon.say("scream"); _note("Lost %s" % ["", "its right arm", "its left arm", "its right leg", "its left leg", "its head"][demon.cuts[-1].limb])
+	_spray(bit.global_position, Vector3.UP, d, Color(0.22, 0.004, 0.006), 2.6, 110); demon.say("scream"); _note("Lost %s" % ["", "its right arm", "its left arm", "its right leg", "its left leg", "its head", "everything below the waist"][demon.cuts[-1].limb])
 	if demon.cuts[-1].limb == 5 and not demon.dead: demon.face.brain_gone.emit()
 
 func _wound(h: Dictionary, d: Vector3, kind: int, hard: bool) -> void:
@@ -165,6 +165,7 @@ func _wound(h: Dictionary, d: Vector3, kind: int, hard: bool) -> void:
 	if kind == SEIZE: if p >= 0: demon.cramp(p); _note(demon.title(p) + " seized"); return
 	if h.bone == demon.head_bone: demon.face.hurt(0.6); demon.eyes.stun(1.6)
 	elif h.bone == demon._bone("torso") and randf() < 0.4: demon.face.gasp()
+	if w.blast > 0.0 or w.pellets > 1: demon.waist_shot(h, w.rip)
 	if demon.fighter.disarmed_by(h.bone, d, w.kick): _note("Shot out of its hand"); demon.say("pain")
 	if demon.face.shot(h, d, w.hole * w.skull): _note("Head shot, %d%% of the brain left" % roundi((1.0 - demon.face.gone_share) * 100.0)); if w.blast <= 0.0: return
 	if w.blast > 0.0: _explode(h, d, w); return

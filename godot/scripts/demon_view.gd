@@ -140,9 +140,16 @@ func shoot(from: Vector3, dir: Vector3) -> Dictionary:
 	return h
 
 ## Share of its muscle, by volume, that is torn through.
+static var _low := {}      # which parts lie below the waist
+func _below(i: int) -> bool:
+	if not _low.has(i): var c := centre(i); _low[i] = c.y < WAIST and absf(c.x) < 0.2
+	return _low[i]
 func lost_flesh() -> float:
 	var hp := body.health(); var all := 0.0; var gone := 0.0
-	for i in parts.size(): if parts[i].k == "muscle": all += parts[i].vol; gone += parts[i].vol * (1.0 - hp[i])
+	var half := halved()
+	for i in parts.size():
+		if parts[i].k != "muscle" or half and _below(i): continue
+		all += parts[i].vol; gone += parts[i].vol * (1.0 - hp[i])
 	return gone / maxf(all, 1.0)
 
 ## Reflex, not a decision: a hit on the arm that is busy spoils what it was doing. The tree hears about it as a failed action.
@@ -188,6 +195,10 @@ func can() -> Dictionary:
 		elif q.limb < 5: c["leg" + z] = 0.0; c["step" + z] = 0.0
 	return c
 
+## A blast or a load of shot in the belly: enough of it and it comes in two.
+func waist_shot(h: Dictionary, rip: float) -> void:
+	if h.has("rest") and absf(h.rest.y - WAIST) < 0.12 and absf(h.rest.x) < 0.17: ripped["waist"] = ripped.get("waist", 0.0) + rip
+
 ## The bullet does its work on the limb. True if the bone breaks here: then its muscles pull on a loose end and the limb is nearly useless.
 func limb_shot(h: Dictionary, dir: Vector3, bone_: float, rip: float) -> bool:
 	var n: String = h.name; harm[n] = harm.get(n, 0.0) + bone_ * (1.0 if h.off < 0.55 else 0.55); ripped[n] = ripped.get(n, 0.0) + rip * (1.0 if h.off < 0.75 else 0.7)
@@ -201,6 +212,8 @@ func limb_shot(h: Dictionary, dir: Vector3, bone_: float, rip: float) -> bool:
 const TORN_OFF := 0.7
 var cuts := []   # {limb, at, dir}
 func come_apart(dir: Vector3, force: float) -> RigidBody3D:
+	if ripped.get("waist", 0.0) >= 2.2 and not halved() and cuts.size() < 4 and plan == BodyPlan.human:
+		var at := (body.bone_pose(_bone("lumbar4")) * body.bind(_bone("lumbar4"))) * Vector3(0, WAIST, 0); var hips := body.bone_middle(_bone("pelvis")); halve(); return _loose(6, to_global(at), to_global(hips), dir, force)
 	for n in broken:
 		var b: Dictionary = broken[n]; if b.has("off") or cuts.size() >= 4: continue
 		var l := body.level(b.bone, b.at); if l.limb == 0 or l.torn < TORN_OFF and ripped.get(n, 0.0) < (0.75 if b.i < 0 else LIMBS[b.i][4]): continue
@@ -219,11 +232,15 @@ static func forget_all() -> void: shared.clear(); sounds.clear(); recorded.clear
 
 ## Cut in two at the waist. Everything below is gone; what is left has a stump of spine and its guts hanging out.
 const WAIST := 1.075
+var plan := BodyPlan.human
+var heads_gone := 0
+func heads_left() -> int: return plan.heads - heads_gone
 var guts: Guts = null
 func halved() -> bool: return cuts.any(func(c): return c.limb == 6)
 func halve() -> void:
 	if halved(): return
-	cuts.append({limb = 6, at = Vector3(0, WAIST, 0), dir = Vector3.DOWN}); body.halve(WAIST); _show_cuts(); guts = Guts.new(); add_child(guts); guts.setup(self, WAIST)
+	cuts.append({limb = 6, at = Vector3(0, WAIST, 0), dir = Vector3.DOWN}); body.halve(WAIST); plan = BodyPlan.half; if not body.is_limp(): body.limp(true)
+	_show_cuts(); guts = Guts.new(); add_child(guts); guts.setup(self, WAIST)
 
 const FOLLOW := ["wound", "wound_2", "wound_3", "wound_age", "tear", "seized", "jaw", "head_x", "head_y", "head_z"]
 func _off(which: int, at: Vector3, l: Dictionary, dir: Vector3, force: float) -> RigidBody3D:
@@ -235,12 +252,21 @@ func _off(which: int, at: Vector3, l: Dictionary, dir: Vector3, force: float) ->
 	if l.limb < 3: tip = body.hand_pose(l.limb - 1).origin
 	elif l.limb < 5: tip = body.bone_middle(_bone("talus_r" if l.limb == 3 else "talus_l"))
 	else: tip = body.bone_middle(head_bone)
-	var a := to_global(X * at); var c := to_global(tip); var piece := RigidBody3D.new(); piece.mass = [0.0, 2.5, 2.5, 6.0, 6.0, 4.5][l.limb]; get_parent().add_child(piece); piece.global_position = (a + c) * 0.5
+	return _loose(l.limb, to_global(X * at), to_global(tip), dir, force)
+
+## What has come off, as a thing of its own that falls and lies about.
+func _loose(limb: int, a: Vector3, c: Vector3, dir: Vector3, force: float) -> RigidBody3D:
+	var piece := RigidBody3D.new(); piece.mass = [0.0, 2.5, 2.5, 6.0, 6.0, 4.5, 28.0][limb]; get_parent().add_child(piece); piece.global_position = (a + c) * 0.5
 	var shape := CollisionShape3D.new(); var long := a.distance_to(c)
-	if l.limb == 5: var ball := SphereShape3D.new(); ball.radius = 0.1; shape.shape = ball; piece.add_child(shape); shape.global_position = c
+	if limb == 5: var ball := SphereShape3D.new(); ball.radius = 0.1; shape.shape = ball; piece.add_child(shape); shape.global_position = c
+	elif limb == 6:
+		var ball := SphereShape3D.new(); ball.radius = 0.125; shape.shape = ball; piece.add_child(shape); shape.global_position = c
+		for z in ["_r", "_l"]:
+			for q in [["femur", "tibia", 0.07], ["tibia", "talus", 0.05], ["talus", "toes", 0.04]]:
+				var p0 := to_global(body.bone_pose(_bone(q[0] + z)).origin); var p1 := to_global(body.bone_pose(_bone(q[1] + z)).origin); var k := CapsuleShape3D.new(); k.radius = q[2]; k.height = maxf(p0.distance_to(p1) + q[2], q[2] * 2.1); var s := CollisionShape3D.new(); s.shape = k; piece.add_child(s); s.global_transform = Transform3D(Basis(Quaternion(Vector3.UP, (p1 - p0).normalized())), (p0 + p1) * 0.5)
 	else:
-		var cap := CapsuleShape3D.new(); cap.radius = 0.04 if l.limb < 3 else 0.055; cap.height = maxf(long, cap.radius * 2.1); shape.shape = cap; piece.add_child(shape); shape.global_transform = Transform3D(Basis(Quaternion(Vector3.UP, (c - a).normalized())), (a + c) * 0.5)
-		if l.limb > 2: var foot := CollisionShape3D.new(); var ball := SphereShape3D.new(); ball.radius = 0.045; foot.shape = ball; piece.add_child(foot); foot.global_position = to_global(body.bone_middle(_bone("toes_r" if l.limb == 3 else "toes_l")))
+		var cap := CapsuleShape3D.new(); cap.radius = 0.04 if limb < 3 else 0.055; cap.height = maxf(long, cap.radius * 2.1); shape.shape = cap; piece.add_child(shape); shape.global_transform = Transform3D(Basis(Quaternion(Vector3.UP, (c - a).normalized())), (a + c) * 0.5)
+		if limb > 2: var foot := CollisionShape3D.new(); var ball := SphereShape3D.new(); ball.radius = 0.045; foot.shape = ball; piece.add_child(foot); foot.global_position = to_global(body.bone_middle(_bone("toes_r" if limb == 3 else "toes_l")))
 	var sk := Skeleton3D.new(); piece.add_child(sk); sk.global_transform = skel.global_transform
 	for i in body.bones().size(): sk.add_bone(body.bones()[i].n); sk.set_bone_global_pose(i, body.bone_pose(i))
 	var still := ImageTexture.create_from_image(Image.create_from_data(parts.size(), 2, false, Image.FORMAT_RGBAF, body.state_bytes(false))); var keep := cuts.size() - 1; var mats := []
@@ -251,7 +277,7 @@ func _off(which: int, at: Vector3, l: Dictionary, dir: Vector3, force: float) ->
 	var hm: ShaderMaterial = hurt_mat.duplicate(); mats.append(hm)
 	for i in own: _copy(own[i], hm, sk)
 	_tell_cuts(mats, keep)
-	if l.limb == 5: head.reparent(piece); face.dead()
+	if limb == 5: head.reparent(piece); face.dead()
 	piece.linear_velocity = dir * clampf(force * 0.12, 0.6, 3.5) + Vector3(0, 1.4, 0); piece.angular_velocity = Vector3(randf_range(-5, 5), randf_range(-3, 3), randf_range(-5, 5)); pieces.append(piece); return piece
 
 func _show_cuts() -> void:
@@ -282,7 +308,7 @@ func cramp(i: int) -> void: flinch(i); body.seize(i, true); wounded[i] = true
 func rest() -> void: fighter.hold("bare"); body.reset_soon()
 
 func restore() -> void:
-	dead = false; fallen = false; mind.forget(); fighter.hold("bare"); fighter.doing = ""; body.reset(); acc = 0.0; wounded.clear(); chips.clear(); chip(Vector3.ZERO, 0.0); chips.clear(); inner.visible = layer > 1
+	dead = false; fallen = false; plan = BodyPlan.human; heads_gone = 0; mind.forget(); fighter.hold("bare"); fighter.doing = ""; body.reset(); acc = 0.0; wounded.clear(); chips.clear(); chip(Vector3.ZERO, 0.0); chips.clear(); inner.visible = layer > 1
 	for i in own: body.set_instance(i, RID()); own[i].queue_free()
 	own.clear(); harm.clear(); ripped.clear(); broken.clear(); _rejoin(); face.restore()
 

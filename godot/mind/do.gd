@@ -16,6 +16,7 @@ func _hit(_a: String, _v: float, _at: Vector3) -> void: landed += 1
 
 func tick(actor: Node, board: Blackboard) -> int:
 	var d: DemonView = actor; var f := d.fighter; var m := d.mind; var t: float = d.body.status().time
+	if not d.plan.knows(what): return FAILURE
 	match what:
 		"stay down":
 			d.body.stop_crawl()

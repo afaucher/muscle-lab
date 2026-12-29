@@ -142,6 +142,11 @@ func finish() -> void:
 	if _done:
 		return
 	_done = true
+	# Sound lets go of what it was playing in real time, and tests run faster than that: stop it and give it a moment, or Godot counts the leftovers as leaks.
+	for k in ["AudioStreamPlayer", "AudioStreamPlayer2D", "AudioStreamPlayer3D"]:
+		for p in get_tree().root.find_children("*", k, true, false): p.stop()
+	for i in 4:
+		OS.delay_msec(50); await get_tree().process_frame
 	if _failures == 0:
 		print(">>> [TEST PASSED] %s <<<" % name)
 		get_tree().quit(0)

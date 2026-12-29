@@ -286,7 +286,7 @@ func _direct() -> void:
 	_show_risen(); var alive := demons.filter(func(d): return not d.dead).size(); var want := (2.1 + 0.4 * hall + 0.6 * lap + 0.12 * mini(hud.combo, 8)) * (0.45 if clock < calm_until else 1.0)
 	if left_here > 0 and clock > next_at and alive < most and danger < want:
 		left_here -= 1
-		if (randf() < 0.09 and hall + lap > 0 or OS.has_environment("TORN")) and rising.is_empty() and demons.all(func(d): return d.dead or not d.clings): _enter_torn()
+		if (randf() < 0.09 and hall + lap > 0 or OS.has_environment("TORN")) and rising.is_empty() and demons.all(func(d): return d.dead or not d.clings): _enter_torn("gun" if randf() < 0.4 else "bare")
 		else: _enter(_who())
 		next_at = clock + (0.35 if randf() < 0.45 else randf_range(0.8, 1.9)) / (1.0 + 0.2 * lap)    # often two at once, from different sides
 	if left_here <= 0 and danger <= 0.05 and moving.is_empty() and trip == "" and not over:
@@ -331,15 +331,16 @@ func _enter(weapon: String, at = null) -> void:
 	d.mind.nature_name = ["reckless", "steady", "steady", "cautious"].pick_random(); d.mind.nature = Mind.NATURES[d.mind.nature_name]; d.mind.walk_to_shoot = randf_range(5.5, 8.5); d.set_eyes("smoky" if randf() < 0.2 else "frantic"); d.eyes.fear = 0.2; d.fighter.hold(weapon)
 	was_up.erase(d); tries_seen.erase(d); hit_at.erase(d); gone_at.erase(d); seen[d] = clock; look_at.erase(d); idle_since.erase(d); nearest.erase(d); demons.append(d); if demon == null: demon = d
 
-## Half a demon: no legs, a gun, and close. It is made out of sight, lies down there, and only then can you see it.
+func _off_it(bit: RigidBody3D, d: Vector3) -> void:
+	super(bit, d); if demon.guts and demon.guts.smeared.get_connections().is_empty(): _drips(demon)
+func _drips(d: DemonView) -> void: d.guts.smeared.connect(func(from: Vector3, to: Vector3, wide: float): if d.visible: fx.smear(from, to, wide))
+## Half a demon: cut off at the waist, close, some with a gun. It is made out of sight, lies down there, and only then can you see it.
 var rising := {}
 func _enter_torn(what := "gun", at_ = null) -> void:
 	var near := [at_] if at_ != null else _covers().filter(func(p): return Vector2(p.x - eye.x, p.z - eye.z).length() < 6.5 and demons.all(func(o): return o.to_global(o.body.position()).distance_to(p) > 1.4)); if near.is_empty(): return
 	var had := demons.duplicate(); _enter(what, near.pick_random()); if demons.size() == had.size(): return
 	var d: DemonView = demons[-1]; d.body.sync(); d.visible = false; d.clings = true; rising[d] = clock + 0.8
-	for n in ["femur_r", "femur_l"]:
-		var b := d._bone(n); var at: Vector3 = (d.body.bone_pose(b) * d.body.bind(b)).affine_inverse() * d.body.bone_middle(b); var l: Dictionary = d.body.level(b, at); if l.limb == 0: continue
-		d.broken[n] = {bone = b, at = at, i = -1, off = true}; d.body.break_bone(b, 0.0); var piece := d._off(b, at, l, Vector3.BACK, 0.0); d.pieces.erase(piece); piece.queue_free()
+	d.halve(); _drips(d)
 	d.born = d.lost_flesh(); d.rotation.y = atan2(eye.x - d.position.x, eye.z - d.position.z); d.body.lay()
 func _show_risen() -> void:
 	for d in rising.keys():
@@ -662,13 +663,13 @@ func _shots() -> void:
 func _offs(out: String) -> void:
 	dock.quality = "low"; if out != "-": RenderingServer.render_loop_enabled = false
 	next_at = 1e9; left_here = 99; owned = [true, true, true, true]; var pic := 0
-	for c in [["club", "humerus_r", 1], ["bare", "ulna_l", 3], ["bare", "tibia_r", 0], ["gun", "femur_l", 1], ["bare", "humerus_l", 2], ["bare", "neck", 3]]:
+	for c in [["club", "humerus_r", 1], ["bare", "ulna_l", 3], ["bare", "tibia_r", 0], ["gun", "femur_l", 1], ["bare", "humerus_l", 2], ["bare", "neck", 3], ["bare", "lumbar2", 1], ["gun", "lumbar2", 3]]:
 		_enter(c[0], Vector3(0, 0, 1.2)); var d := demons[0]; tool = c[2]; for i in 60: d.body.sync(); d.fighter.watch(); d.refresh(1.0); _pose(d, d.body.status().time); d.body.advance(2)
 		var n := 0; var bone := d._bone(c[1]); var at_rest: Vector3 = d.body.bind(bone).affine_inverse() * (d.body.bone_pose(bone).affine_inverse() * d.body.bone_middle(bone))
 		while n < 40 and d.cuts.is_empty() and not d.dead:
 			n += 1; for i in 6: d.body.sync(); d.fighter.watch(); d.refresh(1.0); _between(); _pose(d, d.body.status().time); d.body.advance(2)
 			d.body.sync(); climb = 0.0; left[tool] = 9; reloading = 0.0; _pull(cam.unproject_position(d.to_global(d.body.bone_pose(bone) * d.body.bind(bone) * at_rest))); _between()
-		var l := d.body.level(bone, at_rest); print("%s at %s: %d shots, broken %s, torn there %.2f, off %d, dead %s, holding %s" % [TOOLS[c[2]].n, c[1], n, d.broken.keys(), l.torn, d.cuts.size(), d.dead, d.fighter.weapon])
+		var l := d.body.level(bone, at_rest); print("%s at %s: %d shots, broken %s, torn there %.2f, off %d, dead %s, holding %s" % [TOOLS[c[2]].n, c[1], n, d.broken.keys(), l.get("torn", 0.0), d.cuts.size(), d.dead, d.fighter.weapon])
 		if out != "-":
 			RenderingServer.render_loop_enabled = false     # tests only: nothing to see until the picture
 			for i in 12: d.body.sync(); d.fighter.watch(); d.refresh(1.0); d.face.step(0.02); _pose(d, d.body.status().time); d.body.advance(2); await get_tree().process_frame
@@ -764,7 +765,7 @@ func _film(out: String, kind: String) -> void:
 	while warming: await get_tree().process_frame
 	for i in 3: await get_tree().process_frame
 	RenderingServer.render_loop_enabled = false; seed(3); clock = 1.0; eye = STAND + Vector3(0.3, 0, -0.2); up = eye
-	if kind == "low": _enter_torn("bare", Vector3(0.15, 0, 1.9))
+	if kind == "low": _enter_torn("bare", Vector3(0.15, 0, 1.9 if not OS.has_environment("FAR") else -1.0))
 	if kind != "low": _enter("bare", Vector3(0.5, 0, 1.6))
 	var beside := Camera3D.new(); add_child(beside); beside.fov = 42; var lamp := OmniLight3D.new(); beside.add_child(lamp); lamp.omni_range = 5.0; lamp.light_energy = 7.0; lamp.light_color = Color(0.8, 0.88, 1.0); lamp.position = Vector3(-0.8, 0.8, 0); lamp.visible = false; var d: DemonView = demons[0]; var since := -1.0; var n := 0; var i := 0; var began := clock; var g0 := gun.transform; d.visible = true
 	while clock - began < 40.0 and since < 5.6:
@@ -773,17 +774,21 @@ func _film(out: String, kind: String) -> void:
 		if held_by and since < 0.0: since = 0.0; print("held at %.1f by %s" % [clock - began, d.fighter.grip_on])
 		if since >= 0.0: since += 0.02
 		if since > 1.8 and since < 4.6: up.x -= 0.02 * (0.55 if held_by else 1.2); bob += 0.03
-		eye = up; tug = maxf(0.0, tug - 0.008); if held_by and (not d.fighter.holding or d.dead): held_by = null; print("let go at %.1f, %.1f after" % [clock - began, since])
+		eye = up; if d.guts: d.guts.step(0.02)
+		tug = maxf(0.0, tug - 0.008); if held_by and (not d.fighter.holding or d.dead): held_by = null; print("let go at %.1f, %.1f after" % [clock - began, since])
 		var look := (d.to_global(d.body.bone_middle(d.head_bone)) if since < 0.0 or since > 3.4 else you.spot(d.fighter.grip_on) if d.fighter.grip_on != "" else d.to_global(d.body.bone_middle(d.head_bone))) - eye; var to_yaw := atan2(-look.x, -look.z); var to_pitch := atan2(look.y, Vector2(look.x, look.z).length())
 		if kind == "stand" and since >= 0.0 and since < 3.4: to_pitch = maxf(to_pitch, -0.95); var hd := d.to_global(d.body.bone_middle(d.head_bone)) - eye; var hy := atan2(-hd.x, -hd.z); to_yaw = hy + clampf(wrapf(to_yaw - hy, -PI, PI), -0.75, 0.75)
 		face_yaw = lerp_angle(face_yaw, to_yaw, 0.06); face_pitch = lerpf(face_pitch, clampf(to_pitch, -1.3, 0.4), 0.06)
 		cam.make_current(); _aim_cam(); gun.aim(cam.global_position + cam.global_basis * Vector3(0, 0, -12.0)); gun.sway(0.02); _my_body(0.02)
 		d.body.advance(2); 
-		if (since < 0.0 and d.fighter.distance(eye) > (0.8 if kind != "low" else 1.11)) or i % 4 or OS.has_environment("FAST"): continue
+		if (since < 0.0 and d.fighter.distance(eye) > (0.8 if kind != "low" else 1.11 if not OS.has_environment("FAR") else 4.6)) or i % 4 or OS.has_environment("FAST"): continue
+		if OS.has_environment("FROM") and n < int(OS.get_environment("FROM")): n += 1; continue
 		fx.step(0.08); RenderingServer.render_loop_enabled = true; dark.color.a = 0.0; hud.settle(); await get_tree().process_frame; await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_jpg("%s/1_%03d.jpg" % [out, n], 0.9)
+		if OS.has_environment("FAR") and n >= int(OS.get_environment("FAR")): n += 1; RenderingServer.render_loop_enabled = false; continue    # up close, only through your eyes
 		# the same moment from outside
 		var G := gun.global_transform; hud.visible = false; cross.visible = false; you.seen(true); _sleeves(gun, false); var b := Basis(Vector3.UP, face_yaw); gun.global_transform = Transform3D(b.scaled(Vector3.ONE * 0.8), eye + b * Vector3(-0.09, -0.05 - 0.10 * smoothstep(-0.2, -0.9, face_pitch), -0.07)); you.arms(gun.wrists()); you.stand(eye, face_yaw, 0.0, tuck)
-		var mid := (eye + d.to_global(d.body.position())) * 0.5; mid.y = 0.95 if kind == "stand" else 0.62; var from := mid + Vector3(2.45, 0.35, 0.9) if kind == "stand" else mid + Vector3(2.2, 0.5, 0.5); beside.look_at_from_position(from, mid); beside.make_current(); lamp.visible = true; await get_tree().process_frame; await RenderingServer.frame_post_draw; await get_tree().process_frame; await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_jpg("%s/3_%03d.jpg" % [out, n], 0.9)
+		var mid := (eye + d.to_global(d.body.position())) * 0.5; mid.y = 0.95 if kind == "stand" else 0.62; var from := mid + Vector3(2.45, 0.35, 0.9) if kind == "stand" else mid + Vector3(2.2, 0.5, 0.5); if OS.has_environment("FAR"): mid = d.to_global(d.body.position()); mid.y = 0.2; mid.z += 0.1; var turn := lerpf(2.6, 0.9, clampf((clock - began) / 16.0, 0, 1)); from = mid + Vector3(sin(turn) * 1.9, 0.75, cos(turn) * 1.9)
+		beside.look_at_from_position(from, mid); beside.make_current(); lamp.visible = true; await get_tree().process_frame; await RenderingServer.frame_post_draw; await get_tree().process_frame; await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_jpg("%s/3_%03d.jpg" % [out, n], 0.9)
 		lamp.visible = false; you.seen(false); _sleeves(gun, true); gun.transform = g0; hud.visible = true; cross.visible = true; cam.make_current(); n += 1; RenderingServer.render_loop_enabled = false
 	print("%d pictures, held for %.1f" % [n, since]); d.body.sync(); get_tree().quit()
 func _sleeves(g: Node, on: bool) -> void:

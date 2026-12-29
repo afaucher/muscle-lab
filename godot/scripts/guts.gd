@@ -6,7 +6,7 @@ extends Node3D
 
 const RING := 8
 var view: DemonView; var cut := 1.07; var ropes := []; var plug := MeshInstance3D.new(); var _mesh := ArrayMesh.new(); var _strings := MeshInstance3D.new(); var _from := 0; var _smear := Vector3.INF
-signal smeared(at: Vector3, size: float)      # it leaves a trail
+signal smeared(from: Vector3, to: Vector3, wide: float)      # it leaves a trail
 static var _wet: ShaderMaterial; static var _heap: ArrayMesh
 
 const LOOK := "shader_type spatial;
@@ -42,7 +42,10 @@ func _hang(root: Vector3) -> Vector3: return _place() * (root + Vector3(0, cut +
 func step(dt: float) -> void:
 	plug.transform = _place(); if not is_visible_in_tree(): return
 	var n := clampi(ceili(dt * 60.0), 1, 3); for i in n: _swing(minf(dt / n, 1.0 / 50.0))
-	_draw(); var at: Vector3 = ropes[0].p[4]; if at.y < 0.12 and (_smear == Vector3.INF or at.distance_to(_smear) > 0.16): _smear = at; smeared.emit(view.to_global(Vector3(at.x, 0, at.z)), randf_range(0.22, 0.36))
+	_draw(); var at: Vector3 = ropes[0].p[4]; at.y = 0.0
+	if ropes[0].p[4].y > 0.12: _smear = Vector3.INF
+	elif _smear == Vector3.INF: _smear = at
+	elif at.distance_to(_smear) > 0.24: smeared.emit(view.to_global(_smear), view.to_global(at), 0.2 + 0.08 * sin(at.x * 9.0 + at.z * 7.0)); _smear = at
 
 func _swing(dt: float) -> void:
 	for r in ropes:
@@ -78,7 +81,7 @@ static func _tube(p: PackedVector3Array, thick: float, lumpy: float, bend: float
 		for m in RING:
 			var g := TAU * m / RING; var o := up * cos(g) + side * sin(g); var flat := 1.0 if lumpy > 0.0 else lerpf(1.6, 0.28, absf(cos(g))); V.append(q + o * w * flat); N.append(o)
 			C.append(Color(lerpf(0.35, 1.0, smoothstep(0.0, 0.25, end)) if lumpy > 0.0 else 0.25, 0, 0)); R.append_array([seed_ + 0.04 * cos(g), u * 0.042, 0.04 * sin(g), 0.0])
-	for j in many - 1: for m in RING: var a := base + j * RING + m; var b := base + j * RING + (m + 1) % RING; I.append_array([a, b, a + RING, b, b + RING, a + RING])
+	for j in many - 1: for m in RING: var a := base + j * RING + m; var b := base + j * RING + (m + 1) % RING; I.append_array([a, a + RING, b, b, a + RING, b + RING])
 
 ## The heap in the opening: one long gut wound round and round, in rest space.
 func _pack() -> ArrayMesh:

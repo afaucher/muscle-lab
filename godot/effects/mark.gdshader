@@ -1,5 +1,5 @@
 shader_type spatial;
-// What a shot leaves on a wall, floor or crate. One flat square each, all drawn here: 0 stone, 1 wood, 2 metal, 3 blood, 4 scorch, 5 pool of blood.
+// What a shot leaves on a wall, floor or crate. One flat square each, all drawn here: 0 stone, 1 wood, 2 metal, 3 blood, 4 scorch, 5 pool of blood, 6 blood dragged along the floor (along the square).
 render_mode blend_mix, depth_draw_never, cull_disabled, shadows_disabled;
 instance uniform float kind = 0.0; instance uniform float seed = 0.0; instance uniform float age = 0.0;
 float h(vec2 p) { p = fract(p * vec2(123.34, 456.21) + seed); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -16,6 +16,7 @@ void fragment() {
 		s = max(s, smoothstep(0.34, 0.22, r + (jag - 0.5) * 0.35)); float run = smoothstep(0.03, 0.012, abs(p.x - (h(vec2(3.0, 3.0)) - 0.5) * 0.4)) * step(0.0, p.y) * smoothstep(0.2 + 0.7 * clamp(age, 0.0, 1.0), 0.1, p.y); s = max(s, run);
 		col = mix(vec3(0.11, 0.002, 0.003), vec3(0.035, 0.002, 0.002), clamp(age * 0.25, 0.0, 1.0)); al = s * 0.96; ROUGHNESS = mix(0.12, 0.6, clamp(age * 0.1, 0.0, 1.0)); SPECULAR = 0.7; }
 	else if (kind < 4.5) { float q = r + (f3(p * 5.0) - 0.5) * 0.6; col = vec3(0.012); al = smoothstep(0.95, 0.2, q) * 0.92; }
+	else if (kind > 5.5) { float w = 0.62 + 0.3 * (f3(vec2(p.y * 1.7, 4.0)) - 0.5); float streak = f3(vec2(p.x * 11.0, p.y * 0.7)); al = smoothstep(w, w - 0.35, abs(p.x)) * smoothstep(1.0, 0.55, abs(p.y)) * smoothstep(0.22, 0.52, streak + 0.12) * 0.94; col = mix(vec3(0.10, 0.002, 0.003), vec3(0.045, 0.002, 0.002), streak); ROUGHNESS = 0.6 + 0.25 * streak; SPECULAR = 0.2; }
 	else { float q = r + (f3(p * 3.0) - 0.5) * 0.35; al = smoothstep(clamp(age * 0.14, 0.05, 0.85), clamp(age * 0.14, 0.05, 0.85) - 0.05, q) * 0.97; col = vec3(0.07, 0.001, 0.002); ROUGHNESS = 0.06; SPECULAR = 0.8; }
 	ALBEDO = col; ALPHA = clamp(al, 0.0, 1.0) * smoothstep(1.0, 0.9, max(abs(p.x), abs(p.y)));
 }

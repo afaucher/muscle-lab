@@ -77,7 +77,7 @@ func wants_run() -> bool:
 	if go != _go and t - _go_since > 0.9: _go = go; _go_since = t
 	return _go and demon.fighter.weapon != "gun" and demon.body.knows("rush")
 
-func no_arms() -> bool: return maxf(minf(can.get("reach_r", 1.0), can.get("swing_r", 1.0)), minf(can.get("reach_l", 1.0), can.get("swing_l", 1.0))) < 0.3
+func no_arms() -> bool: return not demon.plan.can_strike(can)
 func floor_distance() -> float: return to_floor(feet)
 ## Where something on the floor is, against the way it lies: + is to its left, in radians. Its nearer usable hand can get at anything ahead or beside it.
 func aside(at: Vector3) -> float:
@@ -93,8 +93,8 @@ func nearest_cover() -> Variant:
 	var best = null
 	for c in covers: if best == null or demon.fighter.distance(c) < demon.fighter.distance(best): best = c
 	return best
-func legs_good() -> bool: return minf(can.get("leg_r", 0.0), can.get("leg_l", 0.0)) > 0.6 and minf(can.get("step_r", 0.0), can.get("step_l", 0.0)) > 0.4 and minf(can.get("reach_r", 0.0), can.get("reach_l", 0.0)) > 0.4 and can.get("upright", 1.0) > 0.6
-func can_drag() -> bool: return maxf(can.get("reach_r", 0.0), can.get("reach_l", 0.0)) > 0.2
+func legs_good() -> bool: return demon.plan.can_rise(can)
+func can_drag() -> bool: return demon.plan.can_drag(can)
 
 ## Where the next blow goes: face, neck, either shoulder, chest. Never the same place twice running.
 const SPOTS := [Vector3(0, 0.05, 0), Vector3(0.05, -0.09, 0), Vector3(-0.17, -0.16, 0), Vector3(0.17, -0.16, 0), Vector3(0, -0.24, 0), Vector3(-0.08, 0.02, 0), Vector3(0.08, 0.02, 0)]
