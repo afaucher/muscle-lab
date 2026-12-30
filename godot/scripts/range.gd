@@ -7,11 +7,12 @@ var cam := Camera3D.new(); var yaw := 0.35; var pitch := -0.02; var dist := 3.1;
 var tool := 0; var scale_t := 1.0; var frozen := false; var layer := 1; var queue := []; var shots := []; var replay := []; var log_lines := []
 var flash := OmniLight3D.new(); var spurts := []; var ui := {}; var fell_note := false; var snd := {}
 ## hole = radius torn in the muscle (metres), kick = push along the shot (newton-seconds), rate = shots a second (0 = one per click)
+## deep = how far a round goes: metres of flesh. Bone takes some of that too (BONE), torn flesh half. The exploding round bursts at the first thing it meets
 const TOOLS := [
-	{n = "Pistol", rip = 0.22, bone = 0.6, skull = 1.0, d = "One clean hole", hole = 0.021, kick = 8.0, stun = Vector2(0.7, 0.12), rate = 0.0, pellets = 1, spread = 0.0, blast = 0.0},
-	{n = "Exploding rounds", rip = 0.85, bone = 1.3, skull = 1.6, d = "Bursts inside the flesh and takes the deep muscles too", hole = 0.024, kick = 30.0, stun = Vector2(0.95, 0.45), rate = 0.0, pellets = 1, spread = 0.0, blast = 0.062},
-	{n = "Machine gun", rip = 0.12, bone = 0.35, skull = 0.8, d = "Hold to fire. The aim climbs", hole = 0.014, kick = 4.5, stun = Vector2(0.5, 0.08), rate = 11.0, pellets = 1, spread = 0.007, blast = 0.0},
-	{n = "Shotgun", rip = 0.09, bone = 0.3, skull = 0.75, d = "Nine pellets that spread with distance", hole = 0.013, kick = 4.5, stun = Vector2(0.8, 0.3), rate = 0.0, pellets = 9, spread = 0.03, blast = 0.0},
+	{n = "Pistol", deep = 0.16, rip = 0.22, bone = 0.6, skull = 1.0, d = "One clean hole", hole = 0.021, kick = 8.0, stun = Vector2(0.7, 0.12), rate = 0.0, pellets = 1, spread = 0.0, blast = 0.0},
+	{n = "Exploding rounds", deep = 0.0, rip = 0.85, bone = 1.3, skull = 1.6, d = "Bursts inside the flesh and takes the deep muscles too", hole = 0.024, kick = 30.0, stun = Vector2(0.95, 0.45), rate = 0.0, pellets = 1, spread = 0.0, blast = 0.062},
+	{n = "Machine gun", deep = 0.34, rip = 0.12, bone = 0.35, skull = 0.8, d = "Hold to fire. The aim climbs", hole = 0.014, kick = 4.5, stun = Vector2(0.5, 0.08), rate = 11.0, pellets = 1, spread = 0.007, blast = 0.0},
+	{n = "Shotgun", deep = 0.07, rip = 0.09, bone = 0.3, skull = 0.75, d = "Nine pellets that spread with distance", hole = 0.013, kick = 4.5, stun = Vector2(0.8, 0.3), rate = 0.0, pellets = 9, spread = 0.03, blast = 0.0},
 	{n = "Seize", d = "The muscle cramps and won't let go", hole = 0.0, kick = 1.0, rate = 0.0, pellets = 1, spread = 0.0, blast = 0.0},
 	{n = "Shove", d = "Pushes without hurting. Hold Shift to shove hard", hole = 0.0, kick = 11.0, rate = 0.0, pellets = 1, spread = 0.0, blast = 0.0}]
 const SEIZE := 4
@@ -156,21 +157,51 @@ func _off_it(bit: RigidBody3D, d: Vector3) -> void:
 	_spray(bit.global_position, Vector3.UP, d, Color(0.22, 0.004, 0.006), 2.6, 110); demon.say("scream"); _note("Lost %s" % ["", "its right arm", "its left arm", "its right leg", "its left leg", "its head", "everything below the waist"][demon.cuts[-1].limb])
 	if demon.cuts[-1].limb == 5 and not demon.dead: demon.face.brain_gone.emit()
 
+const BONE := {humerus = 0.09, ulna = 0.07, radius = 0.05, femur = 0.11, tibia = 0.09, pelvis = 0.12, sacrum = 0.12, lumbar5 = 0.10, lumbar4 = 0.10, lumbar3 = 0.10, lumbar2 = 0.10, lumbar1 = 0.10, neck = 0.08, torso = 0.025, scapula = 0.035, clavicle = 0.04, patella = 0.05, head = 0.05}
+var _deep := -1.0; var _left_over := 0.0; var _out_at := Vector3.ZERO      # what a bullet has left when it comes out at the back, and where that is
+## h: the first thing it meets, in the demon's own space. d: which way it flies, in the world.
 func _wound(h: Dictionary, d: Vector3, kind: int, hard: bool) -> void:
-	var w: Dictionary = TOOLS[kind]; var p: int = h.part; var secs := 0.15 if kind == SHOVE else 0.03; demon.body.shove(h.bone, h.point, d * (w.kick * (5.5 if hard and kind == SHOVE else 1.0) / secs), secs)
+	var w: Dictionary = TOOLS[kind]; var p: int = h.part; var secs := 0.15 if kind == SHOVE else 0.03; var l := (demon.global_basis.inverse() * d).normalized(); _left_over = 0.0      # l: the same, as the demon sees it, whichever way it stands
+	demon.body.shove(h.bone, h.point, l * (w.kick * (5.5 if hard and kind == SHOVE else 1.0) / secs), secs)
 	if kind != SHOVE: demon.eyes.hurt(clampf(w.kick * 0.12, 0.25, 1.0)); demon.eyes.fear = minf(1.0, demon.eyes.fear + 0.08)
-	if p >= 0: demon.body.kick(p, d * clampf(w.kick * 0.3, 0.4, 2.0))
+	if p >= 0: demon.body.kick(p, l * clampf(w.kick * 0.3, 0.4, 2.0))
 	if kind == SHOVE: return
-	if w.has("stun"): demon.body.stun(h.bone, w.stun.x, w.stun.y); demon.body.reel(h.point, d, w.kick)
+	if w.has("stun"): demon.body.stun(h.bone, w.stun.x, w.stun.y); demon.body.reel(h.point, l, w.kick)
 	if kind == SEIZE: if p >= 0: demon.cramp(p); _note(demon.title(p) + " seized"); return
 	if h.bone == demon.head_bone: demon.face_at(h).hurt(0.6); demon.eyes_at(h).stun(1.6)
 	elif h.bone == demon._bone("torso") and randf() < 0.4: demon.face.gasp()
 	if w.blast > 0.0 or w.pellets > 1: demon.waist_shot(h, w.rip)
 	if demon.fighter.disarmed_by(h.bone, d, w.kick): _note("Shot out of its hand"); demon.say("pain")
-	if demon.face_at(h).shot(h, d, w.hole * w.skull): _note("Head shot, %d%% of the brain left" % roundi((1.0 - demon.face_at(h).gone_share) * 100.0)); if w.blast <= 0.0: return
-	if w.blast > 0.0: _explode(h, d, w); return
-	if p < 0: demon.chip_at(h, w.hole * 0.8); _burst(h, d, true, w.hole / HOLE); _note("Hit bone"); return
-	var left := demon.tear(h, w.hole); _burst(h, d, false, w.hole / HOLE); _note(demon.title(p) + (" torn through" if left <= 0.0 else ", %d%% left" % roundi(left * 100.0)))
+	if w.blast > 0.0:
+		if demon.face_at(h).shot(h, l, w.hole * w.skull): _note("Head shot, %d%% of the brain left" % roundi((1.0 - demon.face_at(h).gone_share) * 100.0))
+		_explode(h, d, w); return
+	_travel(h, d, l, w)
+
+## The way of a bullet through a body: it tears every muscle on its line, and goes through bone, for as long as it has any push left.
+func _travel(h: Dictionary, d: Vector3, l: Vector3, w: Dictionary) -> void:
+	var deep: float = _deep if _deep >= 0.0 else w.deep; var push := deep; var tore := 0; var name_ := ""; var out: Vector3 = h.point; var chips := 0; var skull := false; var says := ""
+	var way := demon.pierce(h.point - l * 0.01, l); if way.is_empty(): way = [h]
+	for q: Dictionary in way:
+		if push <= 0.0: break
+		var size: float = w.hole * lerpf(0.75, 1.0, push / maxf(deep, 0.01))
+		if q.part >= 0:
+			var much := minf(q.get("thick", 0.02), float(demon.parts[q.part].r) * 2.2 + 0.006)
+			if q.get("left", 1.0) > 0.0: var left := demon.tear(q, size); tore += 1; if name_ == "": name_ = demon.title(q.part) + (" torn through" if left <= 0.0 else ", %d%% left" % roundi(left * 100.0))
+			else: much *= 0.5
+			if tore > 1: demon.body.kick(q.part, l * 0.8)
+			push -= much
+		else:
+			var n: String = demon.body.bones()[q.bone].n
+			if q.bone == demon.head_bone and not skull:
+				skull = true; var f := demon.face_at(q); if f.shot(q, l, w.hole * w.skull) or push > 0.05 and f.shot_through(q, l, w.hole * w.skull * 0.85): says = "Head shot, %d%% of the brain left" % roundi((1.0 - f.gone_share) * 100.0)
+				elif chips < 2: chips += 1; demon.chip_at(q, w.hole * 0.8)
+			elif chips < 2: chips += 1; demon.chip_at(q, w.hole * 0.8)
+			push -= BONE.get(n.get_slice("_", 0), 0.02)
+		out = q.get("exit", q.point)
+	_burst(h, d, h.part < 0, w.hole / HOLE)
+	if push > 0.0 and way[0].has("exit"):      # out at the back
+		_burst({point = out, normal = l}, d, false, 1.3 * w.hole / HOLE); _left_over = push; _out_at = demon.to_global(out)
+	_note(says if says != "" else name_ + (" and %d more" % (tore - 1) if tore > 1 else "") if tore > 0 else "Hit bone")
 
 ## What the bullet does to the limb it goes through, whether or not there is any flesh left in its way. Returns whose limb it was.
 func _limb(o: Vector3, d: Vector3, far: float, kind: int, only: DemonView = null) -> DemonView:
@@ -180,7 +211,7 @@ func _limb(o: Vector3, d: Vector3, far: float, kind: int, only: DemonView = null
 		if v.to_global(v.body.position()).distance_to(o) > far + 2.0: continue
 		var h: Dictionary = v.limb_on(o, d, far); if not h.is_empty() and (best.is_empty() or h.distance < best.distance): best = h; who = v
 	if who == null: return null
-	demon = who; var at := who.to_global(best.at); if who.limb_shot(best, d, w.bone, w.rip): _spray_bone(at, d); _note("Broke the %s" % best.name.replace("_r", ", right side").replace("_l", ", left side"))
+	demon = who; var at := who.to_global(best.at); if who.limb_shot(best, (who.global_basis.inverse() * d).normalized(), w.bone, w.rip): _spray_bone(at, d); _note("Broke the %s" % best.name.replace("_r", ", right side").replace("_l", ", left side"))
 	who.eyes.hurt(0.3); _torn[who] = [d, w.kick * w.pellets]
 	return who
 
@@ -192,7 +223,7 @@ func _fall_off() -> void:
 func _spray_bone(at: Vector3, d: Vector3) -> void: _burst({point = demon.to_local(at), normal = -d}, d, true, 2.0)
 
 func _explode(h: Dictionary, d: Vector3, w: Dictionary) -> void:
-	var at: Vector3 = h.point + d * 0.025; var gone := 0
+	var at: Vector3 = h.point + (demon.global_basis.inverse() * d).normalized() * 0.025; var gone := 0
 	for q in demon.near(at, w.blast): demon.body.kick(q.part, ((h.point - at).normalized() + Vector3(0, 0.4, 0)) * 1.8 * q.share); if q.share > 0.15 and demon.tear(q, w.hole * (0.5 + 1.0 * q.share)) <= 0.0: gone += 1
 	if h.part < 0: demon.chip_at(h, 0.04)
 	_burst(h, d, false, 2.6); _burst(h, d, true, 1.6); flash.light_energy = 7.0; _note("Blast tore through %d muscle%s" % [gone, "" if gone == 1 else "s"])

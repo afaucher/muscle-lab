@@ -78,6 +78,14 @@ func _ink(n: String, grain: String, size: float, v: Dictionary) -> void:
 		m.set_shader_parameter(k, v[k])
 	_inks[n] = m
 
+## For a gun that lies about instead of being in your hands: without the trick that draws it nearer than it is. With it, it shows through walls.
+static var _lying := {}
+static func lying(m: Material) -> Material:
+	if not m is ShaderMaterial: return m
+	if not _lying.has("shader"): var s := Shader.new(); s.code = (load("res://player/surface.gdshader") as Shader).code.replace("Z_CLIP_SCALE = 0.5;", ""); _lying.shader = s
+	if not _lying.has(m): var q: ShaderMaterial = m.duplicate(); q.shader = _lying.shader; _lying[m] = q
+	return _lying[m]
+
 func _make_inks() -> void:
 	_ink("steel", "metal", 0.03, {base = Color(0.115, 0.12, 0.13), worn = Color(0.62, 0.64, 0.67), wear = 0.35, metal = 0.9, rough = 0.42, grain_deep = 0.5})
 	_ink("dark", "metal", 0.03, {base = Color(0.07, 0.072, 0.078), worn = Color(0.5, 0.5, 0.52), wear = 0.35, metal = 0.85, rough = 0.42, grain_deep = 0.5})

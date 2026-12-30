@@ -32,7 +32,8 @@ static func _look(kind: String, i: int) -> Array:   # [[mesh, material], ...]
 		"carton": var b := BoxMesh.new(); b.size = q.size; out.append([b, _flat(Color(0.36, 0.25, 0.15), 0.95)]); var t := BoxMesh.new(); t.size = Vector3(q.size.x * 1.004, q.size.y * 1.004, 0.05); out.append([t, _flat(Color(0.5, 0.42, 0.3), 0.5)])
 		"bottle", "jar":
 			var pr := [Vector2(0, 0), Vector2(0.034, 0), Vector2(0.036, 0.01), Vector2(0.036, 0.15), Vector2(0.03, 0.18), Vector2(0.014, 0.205), Vector2(0.013, 0.255), Vector2(0.016, 0.258), Vector2(0.016, 0.27), Vector2(0, 0.27)] if kind == "bottle" else [Vector2(0, 0), Vector2(0.052, 0), Vector2(0.055, 0.01), Vector2(0.055, 0.12), Vector2(0.045, 0.135), Vector2(0.047, 0.16), Vector2(0, 0.16)]
-			k.lathe("glass", low, pr, 18); var g := _flat([Color(0.05, 0.16, 0.06, 0.62), Color(0.2, 0.09, 0.02, 0.7), Color(0.4, 0.5, 0.5, 0.35)][i % 3], 0.05); g.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; g.cull_mode = BaseMaterial3D.CULL_DISABLED; g.metallic_specular = 0.8; out.append([k.mesh("glass"), g])
+			k.lathe("glass", low, pr, 18); var g := _flat([Color(0.05, 0.16, 0.06, 0.62), Color(0.2, 0.09, 0.02, 0.7), Color(0.4, 0.5, 0.5, 0.35)][i % 3], 0.05); g.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; g.cull_mode = BaseMaterial3D.CULL_BACK; g.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_ALWAYS; g.render_priority = -1; g.metallic_specular = 0.8;      # glass comes before steam and smoke and hides what is behind it from them, so it does not matter which one is nearer
+			out.append([k.mesh("glass"), g])
 	for m in ["metal", "wood"]: if k.bufs.has(m): out.append([k.mesh(m), _stock[m]])
 	_stock[key] = out; return out
 

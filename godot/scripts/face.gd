@@ -151,6 +151,14 @@ func shot(h: Dictionary, dir: Vector3, radius := 0.011, through := true) -> bool
 		if not e.is_empty() and e.bone == view.head_bone and in_braincase(e.rest) and at.distance_to(e.rest) > 0.05: far = e.rest; crack(far, radius * 1.45, -d); _spray(e.point, dir, true, 1.8 * radius / 0.011); _spray(e.point, dir, false, 2.4 * radius / 0.011)
 	_bore(at, far, radius * 1.7, d); hurt(1.0); return true
 
+## In through the face, where there is no brain under the bone: if it goes on far enough on its way it still gets there, from inside.
+func shot_through(h: Dictionary, dir: Vector3, radius := 0.011) -> bool:
+	var a: Vector3 = h.rest; var X: Transform3D = view.head.transform; var d := (X.basis.inverse() * dir).normalized(); var long := a.distance_to(h.get("last", a + d * 0.16))
+	for i in 20:
+		var at := a + d * long * (i + 1) / 20.0; if not in_braincase(at): continue
+		_spray(h.point, (h.normal * 0.8 - dir * 0.6).normalized(), true, radius / 0.011); _spray(h.point, (h.normal - dir * 0.4).normalized(), false, radius / 0.011); _bore(at, at + d * 0.14, radius * 1.5, d); hurt(1.0); return true
+	return false
+
 ## A hole in the skull. Also opens the scalp over it. False if this isn't the braincase or there is already a hole there (that one gets a bit wider).
 func crack(at_rest: Vector3, radius: float, along := Vector3.ZERO) -> bool:
 	if not in_braincase(at_rest): return false

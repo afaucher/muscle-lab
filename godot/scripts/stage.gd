@@ -64,7 +64,7 @@ func _shape_of(w: String) -> Node3D:   # the very gun you will hold, or a case
 	if not w in ["shotgun", "mg", "explosive"]: return Loose.supplies(w)
 	var f := FirstPerson.new(); add_child(f); var g: Node3D = f._guns[{shotgun = 3, mg = 2, explosive = 0}[w]].duplicate(); f.queue_free(); var n := Node3D.new(); var t := Node3D.new(); n.add_child(t); t.add_child(g); g.visible = true; g.transform = Transform3D.IDENTITY
 	var box := AABB(); var first := true
-	for m in g.find_children("*", "MeshInstance3D", true, false): m.layers = 3; m.visible = true
+	for m in g.find_children("*", "MeshInstance3D", true, false): m.layers = 3; m.visible = true; m.material_override = FirstPerson.lying(m.material_override)
 	for m in g.find_children("*", "MeshInstance3D", true, false):
 		var x := Transform3D.IDENTITY; var p: Node = m
 		while p != g: x = p.transform * x; p = p.get_parent()
@@ -463,7 +463,7 @@ func _shine(t: float) -> void:
 func _wall(o: Vector3, d: Vector3, far: float) -> Dictionary: return dock.ray(o, d, far)
 
 func _aimed(o: Vector3, d: Vector3, kind: int, hard: bool) -> void:
-	var from := o; var far := 40.0; var tries := 0; var w: Dictionary = TOOLS[kind]; var start := gun.muzzle()
+	var from := o; var far := 40.0; var tries := 0; _deep = -1.0; var w: Dictionary = TOOLS[kind]; var start := gun.muzzle()
 	while tries < 4:
 		tries += 1; var best := {}; var who: DemonView = null
 		for v in demons:
@@ -487,13 +487,14 @@ func _aimed(o: Vector3, d: Vector3, kind: int, hard: bool) -> void:
 		if tries == 1: fx.tracer(start, from + d * best.distance)
 		if aims: aims.landed(who, best)
 		hit_at[who] = clock; demon = who; combo_until = clock + 2.4; hud.combo += 1 if w.pellets == 1 else 0; hud.score += 100 * maxi(1, hud.combo); tally.score = hud.score; tally.hits += 0 if _counted else 1; _counted = true; _apply(best, d, kind, hard); if not who.dead and randf() < 0.5: who.say("pain")
-		return
+		if w.pellets > 1 or _left_over < 0.04: _deep = -1.0; return
+		_deep = _left_over * 0.8; from = _out_at + d * 0.03; continue      # right through, and on to whoever stands behind
 
 var _blood := 0
 func _burst(h: Dictionary, d: Vector3, chips: bool, size := 1.0) -> void:
-	var at := demon.to_global(h.point)
-	if chips: fx.throw("chips", at, (h.normal * 0.8 - d * 0.5).normalized(), Color(0.75, 0.66, 0.55), size)
-	elif _blood < 3: _blood += 1; fx.blood(at, h.normal, d, clampf(size, 0.4, 2.0), _wall)      # nine pellets don't each need their own cloud
+	var at := demon.to_global(h.point); var out: Vector3 = (demon.global_basis * (h.normal as Vector3)).normalized()
+	if chips: fx.throw("chips", at, (out * 0.8 - d * 0.5).normalized(), Color(0.75, 0.66, 0.55), size)
+	elif _blood < 3: _blood += 1; fx.blood(at, out, d, clampf(size, 0.4, 2.0), _wall)      # nine pellets don't each need their own cloud
 func _spray(at: Vector3, normal: Vector3, d: Vector3, col: Color, size: float, many: int, glow := 0.0) -> void:
 	if glow > 0.0: fx.throw("sparks", at, normal, null, size); fx.sound("metal%d" % (randi() % 3), at)
 	else: fx.blood(at, normal, d, 2.0, _wall); fx.mark("pool", Vector3(at.x, 0, at.z), Vector3.UP, 0.9)
@@ -512,7 +513,7 @@ func _boom(at: Vector3, size: float) -> void:
 		for i in mini(4 if size > 0.5 else 1, hits.size()):
 			if hits[i][0] > reach * 0.62: break
 			var h := d.shoot(at - hits[i][1] * 0.05, hits[i][1]); if not h.is_empty(): _apply(h, hits[i][1], 1, false)
-		var push: Vector3 = (hits[0][1] + Vector3.UP * 0.35).normalized(); var c := d.to_global(d.body.bone_middle(d._bone("torso"))); d.body.shove(d._bone("torso"), d.to_local(c), push * (150.0 * share * size / 0.06), 0.06); d.body.reel(d.to_local(c), push, 34.0 * share * size); d.body.stun(d._bone("torso"), 0.95 * share, 0.7 * share); if not d.dead and share > 0.15: d.eyes.stun(3.0 * share)
+		var push: Vector3 = (hits[0][1] + Vector3.UP * 0.35).normalized(); var c := d.to_global(d.body.bone_middle(d._bone("torso"))); var here := (d.global_basis.inverse() * push).normalized(); d.body.shove(d._bone("torso"), d.to_local(c), here * (150.0 * share * size / 0.06), 0.06); d.body.reel(d.to_local(c), here, 34.0 * share * size); d.body.stun(d._bone("torso"), 0.95 * share, 0.7 * share); if not d.dead and share > 0.15: d.eyes.stun(3.0 * share)
 		if not d.dead and share > 0.3: d.say("scream")
 	var near := eye.distance_to(at); shake = maxf(shake, 5.0 * size * clampf(1.3 - near / 9.0, 0.0, 1.0)); if near < reach * 0.9 and _wall(at, (eye - at).normalized(), near - 0.2).is_empty(): _hurt(0.3 * (1.0 - near / reach), at)
 

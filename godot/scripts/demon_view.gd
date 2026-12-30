@@ -143,6 +143,13 @@ func shoot(from: Vector3, dir: Vector3) -> Dictionary:
 	var o := to_local(from); var d := (global_basis.inverse() * dir).normalized(); var h: Dictionary = twin.ray(o, d) if twin else body.raycast(o, d); if h.has("distance"): h.distance *= scale.x      # they are not all the same height
 	return h
 
+## Everything on a bullet's line, nearest first, in my own space: Demon.through(). A second neck gives only the first thing it meets.
+func pierce(o: Vector3, d: Vector3) -> Array:
+	if twin == null: return body.through(o, d, PackedByteArray(), PackedByteArray())
+	var a := body.through(o, d, TwoHeads.made.skip.all, TwoHeads.made.skip.b_all)
+	for n in twin.necks: var h: Dictionary = n.ray(o, d); if not h.is_empty(): h.thick = 0.03; h.exit = h.point + d * 0.12; a.append(h)
+	a.sort_custom(func(x, y): return x.distance < y.distance); return a
+
 ## What a face needs to know about the body it is on. TwoHeads.Neck answers the same questions for its own head.
 func ray(o: Vector3, d: Vector3) -> Dictionary: return body.raycast(o, d)
 func near(at: Vector3, r: float) -> Array: return twin.near(at, r) if twin else body.blast(at, r)
