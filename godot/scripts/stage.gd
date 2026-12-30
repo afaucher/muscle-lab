@@ -97,6 +97,7 @@ func _sounds() -> void:
 	for k in ["dry", "clack"]: var p := AudioStreamPlayer.new(); p.stream = load("res://sound/%s.wav" % k); p.volume_db = -6; p.bus = "SFX"; add_child(p); snd[k] = p
 
 ## Run by the menu (scripts/game/demons/mode.gd): get everything ready, wait for begin(), and leave dying, pausing and starting again to it.
+var aims: AimLog = null      # records how you play, for the stand-in player
 var hosted := false; var warmed := false; var begun := false; var quick := 1.0; var shakes := 1.0
 var tally := {score = 0, killed = 0, halls = 0, shots = 0, hits = 0}
 func begin() -> void: begun = true; Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -112,7 +113,7 @@ func _ready() -> void:
 	if not InputMap.has_action("fire"): InputSetup.setup(true)      # started on its own, without the menu
 	super(); cam.fov = 58; walk_cam = true; coming = true; flash.visible = false; _aim_cam()
 	gun = FirstPerson.new(); cam.add_child(gun); gun.hold(0, true); you = PlayerBody.new(); add_child(you); pool.append(demon); demons.clear(); _park(demon); demon = null
-	var a := OS.get_cmdline_user_args(); watching = a.size() > 0 and a[0] in ["stage", "shots", "routes", "off", "ring", "look", "damage", "hitch", "walk", "hide", "film", "two", "duel"]
+	var a := OS.get_cmdline_user_args(); watching = a.size() > 0 and a[0] in ["stage", "shots", "routes", "off", "ring", "look", "damage", "hitch", "walk", "hide", "film", "two", "duel", "trial"]
 	if hosted: watching = false
 	add_to_group("settings"); take_settings(GameSettings.load_settings())
 	if not watching:
@@ -168,7 +169,7 @@ func _warm_up() -> void:
 func _ready_now() -> void:
 	tally = {score = 0, killed = 0, halls = 0, shots = 0, hits = 0}; warming = false; warmed = true; hud_name()
 	while hosted and not begun: await get_tree().process_frame
-	next_at = clock + 1.0; set_process(true)
+	next_at = clock + 1.0; aims = AimLog.new(self); set_process(true)
 
 func _park(d: DemonView) -> void: d.visible = false; d.position = Vector3(0, 0, -60); d.rest()
 
@@ -446,6 +447,7 @@ func _pull(at = null) -> void:
 		_play(EMPTY_SOUND); trigger = false; hud.reload(true)
 		if spare[tool] == 0: _say("Out of %s" % ["", "exploding rounds", "machine gun rounds", "shotgun shells"][tool]); _take(0)
 		return
+	if aims: aims.fired()
 	tally.shots += 1; _counted = false; left[tool] -= 1; gun.fire(left[tool] == 0); _count_rounds(); cross.spread = minf(cross.spread + [7, 9, 3, 14][tool], 22); aim(get_viewport().get_visible_rect().size * 0.5 if at == null else at)
 
 func aim(at: Vector2) -> void: var was := climb; climb = 0.0; super(at); climb = minf(was + [0.9, 1.3, 0.45, 2.2][tool], 4.0)
@@ -483,6 +485,7 @@ func _aimed(o: Vector3, d: Vector3, kind: int, hard: bool) -> void:
 			return
 		if who == null: return
 		if tries == 1: fx.tracer(start, from + d * best.distance)
+		if aims: aims.landed(who, best)
 		hit_at[who] = clock; demon = who; combo_until = clock + 2.4; hud.combo += 1 if w.pellets == 1 else 0; hud.score += 100 * maxi(1, hud.combo); tally.score = hud.score; tally.hits += 0 if _counted else 1; _counted = true; _apply(best, d, kind, hard); if not who.dead and randf() < 0.5: who.say("pain")
 		return
 
@@ -570,7 +573,7 @@ func _process(dt: float) -> void:
 	if clock > combo_until and hud.combo > 0: hud.combo = 0
 	if _note_until > 0.0 and clock > _note_until and not over: _note_until = 0.0; hud_name()
 	_walk_on(t); dark.color.a = fade; _aim_cam(); gun.aim(cam.global_position + cam.global_basis * Vector3(0, 0, -12.0)); _shine(t); _my_body(t); fx.step(t, s); loose.step(t); PhysicsServer3D.set_active(s > 0.0)
-	_crowd(t); _warnings()
+	_crowd(t); _warnings(); if aims: aims.step(t)
 
 func _crowd(dt: float) -> void:
 	_tell_minds()

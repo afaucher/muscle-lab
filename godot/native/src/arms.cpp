@@ -39,9 +39,18 @@ double Arms::reach(int s, VectorXd &q, const V3 &at, int what, const V3 *dir, in
 	return miss;
 }
 double Arms::length() const { return mv.keys.empty() ? 0 : mv.keys.back().t / pace; }
+static const double CLOSEST = .36;      // coming in at a run its shoulder never gets nearer to you than this (m)
 void Arms::strike(const Move &m, int s, const V3 &at, double pc) {
 	mv = m; act = STRIKE; side = s; target = at; pace = pc; t = 0; topSpeed = hitSpeed = behind = 0; nearest = 9; hit = false; touch = -1; haveTip = false; b.guard = 2; for (int o = 0; o < 2; o++) { from[o].resize(7); for (int i = 0; i < 7; i++) from[o][i] = armJ[o][i] >= 0 ? b.d->qpos[b.ind[armJ[o][i]]] : 0; }
-	if (mv.seek && mv.strike >= 0 && mv.strike < (int)mv.keys.size()) { Move::Key &h = mv.keys[mv.strike]; double sg = s ? -1 : 1; VectorXd q(7), q1; for (int i = 0; i < 7; i++) q[i] = h.arm[i] * D; q1 = q; V3 sh = Map<const V3>(b.d->xpos + 3 * bShoulder[s]), past = at + (at - sh).normalized() * mv.far + V3(0, 0, mv.up); short_ = max(0., (at - sh).norm() - (weapon == CLUB && s == armed ? 1.05 : .72)); reach(s, q1, past, 0, nullptr, 30, sg * h.twist, h.lean); for (int i = 0; i < 7; i++) h.arm[i] += min(50., max(-50., (q1[i] - q[i]) / D)); }
+	coming = false; if (mv.seek && mv.strike >= 0 && mv.strike < (int)mv.keys.size()) { for (int i = 0; i < 7; i++) raw[i] = mv.keys[mv.strike].arm[i]; seek(V3(0, 0, 0), 1e9); }
+}
+// Bends the pose of the blow so that it reaches the target, from where the shoulder will be by then (lead: how far it still travels)
+void Arms::seek(const V3 &lead, double most) {
+	Move::Key &h = mv.keys[mv.strike]; int s = side; double sg = s ? -1 : 1; VectorXd q(7), q1; for (int i = 0; i < 7; i++) q[i] = raw[i] * D; q1 = q; V3 sh = Map<const V3>(b.d->xpos + 3 * bShoulder[s]), ld = lead; { V3 gap = target - sh; gap[2] = 0; double L = ld.norm(), most_ = max(0., gap.norm() - CLOSEST); if (L > most_) ld *= most_ / max(1e-6, L); } V3 at = target - ld, past = at + (at - sh).normalized() * mv.far + V3(0, 0, mv.up); short_ = max(0., (at - sh).norm() - (weapon == CLUB && s == armed ? 1.05 : .72)); reach(s, q1, past, 0, nullptr, 30, sg * h.twist, h.lean);
+	for (int i = 0; i < 7; i++) { double want = raw[i] + min(50., max(-50., (q1[i] - q[i]) / D)); h.arm[i] += min(most, max(-most, want - h.arm[i])); }
+}
+void Arms::runIn() {
+	if (act != STRIKE || !mv.seek || mv.strike < 0) return; coming = true; seekIn = 0; Matrix3Xd J(3, own->nv); Matrix<double, 3, Dynamic, RowMajor> Jr(3, own->nv); mj_jacBodyCom(own, b.d, Jr.data(), nullptr, 1); shV = Jr * Map<const VectorXd>(b.d->qvel, own->nv); shV[2] = 0; shWas = Map<const V3>(b.d->xpos + 3 * bShoulder[side]); seek(shV * (.8 * mv.keys[mv.strike].t / pace), 1e9);
 }
 VectorXd Arms::handTo(int s, const V3 &at) {
 	VectorXd q(7); for (int i = 0; i < 7; i++) q[i] = armJ[s][i] >= 0 ? b.d->qpos[b.ind[armJ[s][i]]] : 0; Act was = act; act = STRIKE; reach(s, q, at, 1, nullptr, 6, 0, 0); act = was; return q;
@@ -64,7 +73,8 @@ static const double STRONG[7] = {55, 65, 35, 45, 7, 7, 7};                  // m
 static double ease(double x) { x = min(1., max(0., x)); return x * x * x * (10 - 15 * x + 6 * x * x); }
 void Arms::track(int s, const VectorXd &q, const VectorXd &v, const VectorXd &a, double kp, double w) {
 	kp *= ARM[3]; w *= ARM[4]; b.guard = ARM[5];
-	double worst = 0; for (int i = 0; i < 7; i++) { int j = armJ[s][i]; if (j < 0) continue; double e = q[i] - b.d->qpos[b.ind[j]], ev = v[i] - b.d->qvel[b.ind[j]], M = b.Mr.rows() == b.n ? max(1e-3, b.Mr(j, j)) : 1, cap = min(400., (act == STRIKE ? mv.strong : 1) * ARM[2] * STRONG[i] / M), acc = min(cap, max(-cap, a[i] + kp * e + ARM[1] * sqrt(kp) * ev)); b.hold[j] = 0; b.H(j, j) += w; b.rhs[j] += w * acc; double fw = act == STRIKE && mv.fast > 0 ? mv.fast : ARM[7]; b.wish[j] = min(fw, max(-fw, v[i] + ARM[0] * sqrt(kp) * e)); if (i < 4) worst = max(worst, fabs(e)); } if (s == side) behind = worst;
+	const double hang = armJ[s][1] >= 0 ? min(1., max(.15, sin(max(0., b.d->qpos[b.ind[armJ[s][1]]])))) : 1;      // with the arm hanging down, which way it is raised means next to nothing: not worth waiting for
+	double worst = 0; for (int i = 0; i < 7; i++) { int j = armJ[s][i]; if (j < 0) continue; double e = q[i] - b.d->qpos[b.ind[j]], ev = v[i] - b.d->qvel[b.ind[j]], M = b.Mr.rows() == b.n ? max(1e-3, b.Mr(j, j)) : 1, cap = min(400., (act == STRIKE ? mv.strong : 1) * ARM[2] * STRONG[i] / M), acc = min(cap, max(-cap, a[i] + kp * e + ARM[1] * sqrt(kp) * ev)); b.hold[j] = 0; b.H(j, j) += w; b.rhs[j] += w * acc; double fw = act == STRIKE && mv.fast > 0 ? mv.fast : ARM[7]; b.wish[j] = min(fw, max(-fw, v[i] + ARM[0] * sqrt(kp) * e)); if (i < 4) worst = max(worst, fabs(e) * (coming && (i == 0 || i == 2) ? hang : 1)); } if (s == side) behind = worst;
 }
 void Arms::tasks(MuscleBody &) {
 	if (act == REST) return; VectorXd z = VectorXd::Zero(7), q(7), v = z, a = z;
@@ -78,6 +88,9 @@ void Arms::tasks(MuscleBody &) {
 			int o = 1 - side; double w = ease((t - LONG[4]) / .8); if (t < LONG[4]) return; V3 h = g + (target - g).normalized() * fore + out * -.03 + V3(0, 0, LONG[3]); if (w < .02) { static const double UP[7] = {95, 72, 15, 30, 40, 0, 0}; for (int i = 0; i < 7; i++) { from[o][i] = b.d->qpos[b.ind[armJ[o][i]]]; goalQ[o][i] = UP[i] * D; } } reach(o, goalQ[o], h, 1, nullptr, 3, twist / D, 0); track(o, (1 - w) * from[o] + w * goalQ[o], z, z, 90, LONG[5]); return; }
 		if (brace) { int o = 1 - side; V3 h = fore > 0 ? V3(grip(side) + (target - grip(side)).normalized() * fore + V3(0, 0, LONG[3])) : V3(grip(side) - V3(0, 0, .04) + out * -.02); reach(o, goalQ[o], h, 1, nullptr, 3, 0, 0); track(o, (1 - u) * from[o] + u * goalQ[o], z, z, fore > 0 ? LONG[4] : 160, fore > 0 ? LONG[5] : 1.5); } return;
 	}
+	if (coming) {      // still on its way in: where will it be when the blow lands?
+		V3 sh = Map<const V3>(b.d->xpos + 3 * bShoulder[side]); V3 now_ = (sh - shWas) / b.dt; shWas = sh; now_[2] = 0; shV += .08 * (now_ - shV); double left = (mv.keys[mv.strike].t - t) / pace; if (left > .08 && ++seekIn % 4 == 0) seek(shV * (.8 * left), 5);
+	}
 	// smooth curve through the poses, slowed by a lagging arm
 	int n = mv.keys.size(); auto K = [&](int i, int c) { return i < 0 ? (c < 7 ? from[side][c] : 0.) : (c < 7 ? mv.keys[i].arm[c] * D : c == 7 ? mv.keys[i].twist : mv.keys[i].lean); }; auto Tm = [&](int i) { return i < 0 ? 0. : mv.keys[i].t; }; int i = 0; while (i < n - 1 && t > Tm(i)) i++;
 	double t0 = Tm(i - 1), t1 = Tm(i), h = max(1e-3, t1 - t0), x = min(1., (t - t0) / h), x2 = x * x, x3 = x2 * x; auto slope = [&](int j, int c) { return j < 0 || j >= n - 1 ? 0. : (K(j + 1, c) - K(j - 1, c)) / (Tm(j + 1) - Tm(j - 1)); };
@@ -86,7 +99,8 @@ void Arms::tasks(MuscleBody &) {
 }
 void Arms::after() {
 	if (act == REST) return; t += b.dt * (act == AIM || act == FETCH ? 1 : pace * min(1., max(.2, 1 - (behind - (weapon == CLUB ? 0.0 : .35)) / (weapon == CLUB ? 0.4 : .8)))); if (act == AIM || act == FETCH) return;
-	V3 p = tip(side); if (haveTip) { double v = (p - lastTip).norm() / b.dt; if (t > .1) topSpeed = max(topSpeed, v); V3 e = p - lastTip; double s = min(1., max(0., (target - lastTip).dot(e) / max(1e-9, e.squaredNorm()))), r = (lastTip + s * e - target).norm(); if (weapon == CLUB && side == armed) for (double c = .35; c < .8; c += .15) r = min(r, (grip(side) + along(side) * CLUB_LEN * c - target).norm()); if (r < nearest) { nearest = r; hitAt = p; nearT = t; } double ts = mv.strike >= 0 && mv.strike < (int)mv.keys.size() ? mv.keys[mv.strike].t : 0, tb = mv.strike > 0 ? mv.keys[mv.strike - 1].t : 0, te = mv.strike + 1 < (int)mv.keys.size() ? mv.keys[mv.strike + 1].t : 1e9;
+	V3 p = tip(side); if (haveTip) { double v = (p - lastTip).norm() / b.dt; if (t > .1) topSpeed = max(topSpeed, v); V3 e = p - lastTip; double s = min(1., max(0., (target - lastTip).dot(e) / max(1e-9, e.squaredNorm()))), r = (lastTip + s * e - target).norm(); if (weapon == CLUB && side == armed) for (double c = .35; c < .8; c += .15) r = min(r, (grip(side) + along(side) * CLUB_LEN * c - target).norm()); if (coming && !(weapon == CLUB && side == armed)) for (double c = 0; c < .2; c += .08) r = min(r, (grip(side) - along(side) * c - target).norm());      // it comes in close: a forearm across you is a blow too
+		if (r < nearest) { nearest = r; hitAt = p; nearT = t; } double ts = mv.strike >= 0 && mv.strike < (int)mv.keys.size() ? mv.keys[mv.strike].t : 0, tb = mv.strike > 0 ? mv.keys[mv.strike - 1].t : 0, te = mv.strike + 1 < (int)mv.keys.size() ? mv.keys[mv.strike + 1].t : 1e9;
 		bool in = r < hitRadius + (weapon == CLUB && side == armed ? .04 : 0) && t > .6 * tb + .4 * ts;      // the hand in your outline during the blow itself; what counts is its fastest moment there
 		if (!hit && in) { if (touch < 0) touch = t; if (v > hitSpeed) { hitSpeed = v; hitAt = p; } } if (!hit && touch >= 0 && t > ts - .02 && (!in || v < .75 * hitSpeed || t > te)) hit = true; } lastTip = p; haveTip = true;
 	if (t > mv.keys.back().t + mv.hold) rest();

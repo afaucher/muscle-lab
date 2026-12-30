@@ -98,7 +98,7 @@ struct MuscleBody {
 	void adopt();                                                        // take over from wherever the body is now: feet stay where they are and it stands on them
 	void drive();                                                        // run the physics for one tick on the activations already chosen
 public:   // (for the tests)
-	using V2 = Eigen::Vector2d; V2 offC[2], boxLo[2], boxHi[2]; M3 flatR[2]; double swayed = 0, bent = 0; int knee[2] = {-1, -1}; int bare = 0, caught = 0; double tilt = 0, flatZ = 0, comZ = 0, len = 0, swT = 0, copT = 0; V3 sr, sv, sa; V2 cop0{0, 0}, cop1{0, 0}; double aimYaw = 0;
+	using V2 = Eigen::Vector2d; V2 offC[2], boxLo[2], boxHi[2]; M3 flatR[2]; V3 thrown{0, 0, 0}; double swayed = 0, bent = 0; int knee[2] = {-1, -1}; int bare = 0, caught = 0; double tilt = 0, flatZ = 0, comZ = 0, len = 0, swT = 0, copT = 0; V3 sr, sv, sa; V2 cop0{0, 0}, cop1{0, 0}; double aimYaw = 0;
 	V2 centre(int k) const; void corners(int k, std::vector<V2> &p, double margin) const; V2 capture(const V3 &com, const V3 &vc, double w) const;
 	void plan(const V3 &com, const V3 &vc, double w); void lift(int k); void land(); bool shouldStep(const V3 &com, const V3 &vc, double w); void settle(const V3 &com);
 	struct Col { int k; int idx[64]; double v[64]; };

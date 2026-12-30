@@ -25,7 +25,8 @@ func think() -> void:   # only while the body's physics is idle
 	else: demon.settled = 0.0
 	if demon.body.walking().steps > 6: falls = 0   # walking again: it may try getting up afresh next time
 	demon.body.look_at_point(demon.to_local(target), 0.0 if demon.dead else 1.0); _mouth(); if demon.body.status().time < shaken and not demon.dead: threat = 0.0; demon.fighter.spoil(); demon.fighter.halt(); return
-	demon.body.charge(nature_name == "furious"); demon.manner.fast = wants_run(); _dodge(demon.body.status().time); threat = 0.0; _ram(); var was := now; tree.tick(); if now != was: trail.push_front(now); if trail.size() > 6: trail.pop_back()
+	if not demon.body.walking().running: catching = false
+	demon.body.charge(nature_name == "furious" or catching); demon.manner.fast = wants_run(); _dodge(demon.body.status().time); threat = 0.0; _ram(); run_in(demon.fighter.distance(target)); var was := now; tree.tick(); if now != was: trail.push_front(now); if trail.size() > 6: trail.pop_back()
 
 var _cry := 0.0
 func _call() -> void:   # a scream, and the ones near enough take it up
@@ -147,5 +148,33 @@ func choose_attack(far: float) -> Dictionary:
 	_pick = best; _until = t + 0.6; if best.size(): last_blow = best.name
 	return best
 
+## At a run it does not wait until it stands. It keeps coming, one hand goes out for your shoulder, and it stops itself on you (Fighter._hang_on);
+## the other arm is drawn back on the way in, so that the blow lands as it gets to you. With a pipe there is only the blow.
+var catching := false
+func run_in(far: float) -> void:
+	var f := demon.fighter; var w := demon.body.walking(); if demon.dead or demon.body.is_limp(): catching = false; return
+	if f.weapon == "gun" or not stops(): catching = false; return
+	if not (w.running or w.gathering) or far > 3.5 or absf(demon.body.off_heading(demon.to_local(target))) > 0.5: if not w.running: catching = false; return
+	if f.weapon == "bare" and w.running and not f.holding and can_reach() >= 0:
+		catching = far > LET_GO
+		if far - _pace * 0.55 < 0.72 and f.grip_side < 0: var which := can_reach(); f.seize(which, hold_point(which))
+	if f.doing != "" or _pace < 0.3 or f.holding: return
+	var a := {}
+	if f.weapon == "club": a = choose_attack(0.6)
+	else:      # quick ones: there is no time for a long wind-up
+		var other := 1 - (f.grip_side if f.grip_side >= 0 else can_reach()) if can_reach() >= 0 else 0
+		if _blow == "": var r := randf(); _blow = "jab" if r < 0.65 else "backhand" if r < 0.88 else "overhead"
+		for n in [_blow, "jab"]: if a.is_empty() and f.able(n, other): a = {name = n, side = other}
+	if a.is_empty() or a.name in ["bite", "grab"]: return
+	var blow: Dictionary = Fighter.attacks[a.name]; var when: float = blow.keys[int(blow.strike)][0] / nature.pace
+	if far - _pace * when * 0.9 < float(blow.range) - 0.05: f.start(a.name, a.side if f.grip_side < 0 else 1 - f.grip_side, aim_point(), nature.pace); demon.body.run_in(); _blow = ""
+const LET_GO := 0.6      # this close it stops running and starts stopping (m)
+var _hand := -1; var _blow := ""
+## Which hand goes out for you: whichever still can, and not always the same one.
+func can_reach() -> int:
+	if _hand < 0: _hand = randi() % 2
+	for k in [_hand, 1 - _hand]: var z := "_r" if k == 0 else "_l"; if can.get("reach" + z, 0.0) >= 0.35 and can.get("grip" + z, 0.0) >= 0.3: return k
+	return -1
+
 func brace() -> void: if demon.fighter.doing == "" and demon.fighter.weapon == "bare": var side := 0 if demon.can().reach_r >= demon.can().reach_l else 1; demon.body.strike(Fighter.attacks.brace, side, Vector3.ZERO, 1.0)
-func forget() -> void: shaken = -9.0; _rammed = -9.0; _at = Vector3.INF; now = ""; grab_after = 0.0; trail.clear(); sees = true; flushed = false; eyed = 0.0; heard = -9.0; _go = false; _go_since = -9.0; _path_at = 1e9; _cry = 0.0; _pick = {}; can = {}; no_shot_until = 0.0; hide_after = 0.0; falls = 0; steady_at = 0.0; up_after = 0.0; tree.blackboard.erase_value("can"); tree.interrupt()
+func forget() -> void: _hand = -1; _blow = ""; catching = false; shaken = -9.0; _rammed = -9.0; _at = Vector3.INF; now = ""; grab_after = 0.0; trail.clear(); sees = true; flushed = false; eyed = 0.0; heard = -9.0; _go = false; _go_since = -9.0; _path_at = 1e9; _cry = 0.0; _pick = {}; can = {}; no_shot_until = 0.0; hide_after = 0.0; falls = 0; steady_at = 0.0; up_after = 0.0; tree.blackboard.erase_value("can"); tree.interrupt()
