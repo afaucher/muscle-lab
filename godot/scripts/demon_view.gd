@@ -149,6 +149,9 @@ func near(at: Vector3, r: float) -> Array: return twin.near(at, r) if twin else 
 func face_at(h: Dictionary) -> DemonFace: return twin.necks[h.neck].face if h.has("neck") and twin else face
 func eyes_at(h: Dictionary) -> DemonEyes: return twin.necks[h.neck].eyes if h.has("neck") and twin else eyes
 
+## Still running, or getting its feet under it after a run: nothing else until it stands, if it has learned to stop at all.
+func pulling_up() -> bool: var w := body.walking(); return (w.running or w.gathering) and mind.stops()
+
 ## A second head. Gone again at the next restore().
 var twin: TwoHeads = null
 func grow_head() -> void:

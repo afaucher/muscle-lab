@@ -22,7 +22,7 @@ func _yes(d: DemonView, board: Blackboard) -> bool:
 		"weapon arm useless":
 			if f.weapon == "bare": return false
 			var z := "_r" if d.body.arm_state().weapon_side == 0 else "_l"; return can["reach" + z] < 0.25 or can["grip" + z] < 0.3 or (f.weapon == "club" and not f.able("club", d.body.arm_state().weapon_side))
-		"can attack": return f.doing != "" or (f.weapon != "gun" and m.choose_attack(board.get_value("far", 99.0)).size() > 0)
+		"can attack": return not (f.doing == "" and d.pulling_up()) and (f.doing != "" or (f.weapon != "gun" and m.choose_attack(board.get_value("far", 99.0)).size() > 0))
 		"can aim": return f.weapon == "gun" and m.sees and board.get_value("far", 99.0) < minf(m.walk_to_shoot, Fighter.GUNS[f.kind].stand)
 		"at your feet":
 			if d.body.status().time < m.grab_after or d.body.crawl_state().doing == "crawling" and absf(m.aside(m.feet)) > 1.3: return false      # out of that arm's sweep, or it has just missed: crawl round to you first
@@ -40,6 +40,7 @@ func _yes(d: DemonView, board: Blackboard) -> bool:
 			if m.nature_name == "cautious" and m.eyed > 0.7 and f.distance(m.target) > 2.5 and f.distance(c) < 3.0: return true       # you have your sights on it
 			return d.lost_flesh() > m.nature.hide and f.distance(c) < 3.5
 		"can move":
+			if d.pulling_up(): return true
 			var spot := Crowd.turn(d, m.others, m.target, m.stand_off())
 			return f.distance(spot.at) > spot.near + (0.05 if d.body.walking().phase != "stand" else 0.2) and board.get_value("strong_leg", 0.0) > m.nature.walk_on and not d.body.walking().lame and (d.body.walking().limp != "" or (d.plan.weakest(can, "step", d.plan.legs) > 0.05 and board.get_value("weak_leg", 0.0) > m.nature.bad_leg))
 	return false

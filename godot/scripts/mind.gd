@@ -25,7 +25,7 @@ func think() -> void:   # only while the body's physics is idle
 	else: demon.settled = 0.0
 	if demon.body.walking().steps > 6: falls = 0   # walking again: it may try getting up afresh next time
 	demon.body.look_at_point(demon.to_local(target), 0.0 if demon.dead else 1.0); _mouth(); if demon.body.status().time < shaken and not demon.dead: threat = 0.0; demon.fighter.spoil(); demon.fighter.halt(); return
-	demon.manner.fast = wants_run(); _dodge(demon.body.status().time); threat = 0.0; _ram(); var was := now; tree.tick(); if now != was: trail.push_front(now); if trail.size() > 6: trail.pop_back()
+	demon.body.charge(nature_name == "furious"); demon.manner.fast = wants_run(); _dodge(demon.body.status().time); threat = 0.0; _ram(); var was := now; tree.tick(); if now != was: trail.push_front(now); if trail.size() > 6: trail.pop_back()
 
 var _cry := 0.0
 func _call() -> void:   # a scream, and the ones near enough take it up
@@ -74,12 +74,16 @@ func _ram() -> void:
 		var which := 0 if demon.to_local(on).x - demon.to_local(at).x < 0.0 else 1; demon.fighter.seize(which, hold_point(which)); demon.fighter.clinch()
 const RAM := 0.62      # chest to chest
 
+## Does it come to a stand in front of you when it has run at you? Not in a fury: that one runs into you.
+func stops() -> bool: return nature_name != "furious" and demon.body.knows("stop")
+
 ## Nothing between it and you, and already facing you: it can come at a run.
 func clear_run() -> bool:
 	var to := target
 	if _corners.size():      # only a furious one runs at a corner
 		if nature_name != "furious" or demon.fighter.distance(_corners[0]) < (0.9 if demon.manner.hurry else 1.7): return false
 		to = _corners[0]
+	if demon.manner.hurry and demon.body.walking().running and stops() and _path_to != Vector3.INF and absf(demon.body.off_heading(demon.to_local(to))) < 1.3: return true      # it knows how to stop: that is part of the run
 	return _path_to != Vector3.INF and demon.fighter.distance(target) > (0.9 if demon.body.walking().running else 1.4 if demon.manner.hurry else 2.0) and absf(demon.body.off_heading(demon.to_local(to))) < (0.95 if demon.manner.hurry else 0.5)
 
 ## What it knows about you: {eye, look, busy (reloading or empty), held (who has hold of you), moving}. Set by the game.
