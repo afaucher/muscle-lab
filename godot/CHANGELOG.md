@@ -11,7 +11,7 @@ the new version and the section becomes the GitHub release notes.
   [Godot multiplayer template](https://github.com/afaucher/Godot-multiplayer-template). Playing together is not switched on yet.
 - Demons cut off at the waist: they drag themselves along on their hands with their guts trailing behind, shoot from the floor and go for your ankles. They learned that crawl themselves.
 - The two-headed demon, from the third hall on. Both heads have to go. The dead one hangs there, dark and slack; the other gets furious, throws its gun away and runs at you.
-- A demon that runs at you pulls up in front of you, squares up and attacks. It learned that itself. Only the furious two-headed one still runs into you and grabs hold.
+- A demon that runs at you carries its arms low, pulls up in front of you, finds its feet and only then goes for you. It learned to stop by itself. Only the furious two-headed one still runs into you and grabs hold.
 - Exploding rounds and the shotgun can blow a demon in two at the waist. The top half keeps coming.
 - One decision tree for every kind of body: each body says what it has and what it knows, and the tree skips the rest.
 - The trainer practises coming to a stand in front of someone out of a run.

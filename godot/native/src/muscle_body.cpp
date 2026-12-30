@@ -70,7 +70,7 @@ void MuscleBody::flat(VectorXd &q) {
 }
 double MuscleBody::weightAhead() { return d->subtree_com[1] - .5 * (d->xpos[3 * bTal[0] + 1] + d->xpos[3 * bTal[1] + 1]); }
 VectorXd MuscleBody::start(VectorXd q) {
-	run = wantRun = false; endStop(); slowed = 0;
+	run = wantRun = false; endStop(); slowed = 0; steady = 9;
 	int i = jointIndex("root_rx");
 	for (int it = 0; it < 8; it++) {
 		flat(q); if (fabs(weightAhead() + .045) < .002) break;
@@ -122,7 +122,7 @@ void MuscleBody::tick(const VectorXd &qt, double drop) {
 		auto mul = [&](const vector<double> &K) { V3 r = V3::Zero(); for (int i = 0; i < 3; i++) for (int j = 0; j < nv; j++) r[i] += K[i * nv + j] * d->qvel[j]; return r; };
 		mj_jacSubtreeCom(m, d, Jp.data(), 0); V3 com = Map<V3>(d->subtree_com), vc = mul(Jp); MatrixXd Jcom = reduce(Jp, 3); double h = max(.4, com[2]), w2 = 9.81 / h;
 		if (track.on) trackTasks(com, vc, Jcom); else {
-		clock += dt; if (mode == STAND && !hands) { if (autostep) shouldStep(com, vc, sqrt(w2)); else if (moved) { Vector2d xi = com.head<2>() + vc.head<2>() / sqrt(w2); vector<Vector2d> q; corners(0, q, .012); corners(1, q, .012); copWant = clipHull(q, xi + kcp * (xi - Vector2d(support[0], support[1]))); } } if (run) planRun(com, vc); else if (mode != STAND) plan(com, vc, sqrt(w2));
+		clock += dt; steady += dt; if (mode == STAND && !hands) { if (autostep) shouldStep(com, vc, sqrt(w2)); else if (moved) { Vector2d xi = com.head<2>() + vc.head<2>() / sqrt(w2); vector<Vector2d> q; corners(0, q, .012); corners(1, q, .012); copWant = clipHull(q, xi + kcp * (xi - Vector2d(support[0], support[1]))); } } if (run) planRun(com, vc); else if (mode != STAND) plan(com, vc, sqrt(w2));
 		M3 turnR = Eigen::AngleAxisd(heading, V3::UnitZ()).toRotationMatrix();
 		for (int k = 0; k < 2; k++) {
 			int b = bCal[k]; mj_jacBody(m, d, Jp.data(), Jr.data(), b); V3 p = Map<V3>(d->xpos + 3 * b);
@@ -332,14 +332,15 @@ bool MuscleBody::shouldStep(const V3 &com, const V3 &vc, double w) {
 	if (out < 0) return false;
 	// which foot can catch it? the one whose landing spot is nearest and does not cross the legs
 	double best = 1e9; int bk = 0; for (int k = 0; k < 2; k++) { V2 s = centre(1 - k), u = s + (xi - s) * exp(w * (.5 * (rescue.swing[0] + rescue.swing[1]) + .03)); double lat = (u - s).dot(sideOf(heading, k)), cost = (u - s).norm() + (lat < .08 ? 3 * (.08 - lat) + .1 : 0); if (cost < best) { best = cost; bk = k; } }
+	if (canStop && steady < 1.2) { gathering = true; gathered = 0; }      // one more step just after coming to a stand: still part of stopping
 	catching = true; caught = 0; lift(bk); return true;
 }
-void MuscleBody::settle(const V3 &com) { mode = STAND; run = false; tilt = 0; catching = false; endStop(); clock = 0; V2 c = .5 * (centre(0) + centre(1)); support = V3(c[0], c[1], 0); going = false; }
+void MuscleBody::settle(const V3 &com) { if (gathering) steady = 0; mode = STAND; run = false; tilt = 0; catching = false; endStop(); clock = 0; V2 c = .5 * (centre(0) + centre(1)); support = V3(c[0], c[1], 0); going = false; }
 void MuscleBody::plan(const V3 &com, const V3 &vc, double w) {
 	V2 xi = com.head<2>() + vc.head<2>() / w; const Gait &g = now(); double drops = g.crouch - (mode == SWING ? g.tall[1 - sw] : mode == DOUBLE ? g.tall[sw] : 0); com0[2] += (comZ - drops - com0[2]) * .06;
 	double want = heading; len = 0;
 	if (going) { V2 to = goal - com.head<2>(); double D = to.norm(); if (onSpot ? fabs(wrap(atan2(to[0], -to[1]) - heading)) < .12 : D < arrive) going = false; else { want = atan2(to[0], -to[1]); double e = wrap(want - heading); len = min(g.maxStep, speed * (.5 * (g.swing[0] + g.swing[1]) + g.both)) * max(turnLen, cos(e)); if (fabs(e) < .25) pivot = false; if (onSpot || pivot) len = 0; len *= max(0., 1 - 5 * reel.norm()); if (gather > 0) { len = 0; want = heading; } len = min(len, max(.05, D - arrive + .1)); } }
-	if (!going && gathering) { V2 to = goal - com.head<2>(); if (to.norm() > .25) want = atan2(to[0], -to[1]); }      // it squares up to you while it gets its feet under it
+	if (!going && gathering) { V2 to = goal - com.head<2>(); double e = wrap(atan2(to[0], -to[1]) - heading); if (to.norm() > .25 && fabs(e) > .1) want = heading + e; }      // it squares up to you while it gets its feet under it, but not for a few degrees: this close a small step aside changes the direction a lot
 	double big = fabs(wrap(want - heading)), most = big > turnFrom ? min(g.turn, onSpot || pivot ? turnBig : g.arc) : g.turn,   /* on the move it goes round in an arc, with full steps */ step = clamp(wrap(want - heading), -most, most); int st = 1 - sw; vector<V2> foot_; corners(st, foot_, g.copEdge); auto stance = hull(foot_); V2 pS = centre(st), f = fwdOf(aimYaw), sd = sideOf(aimYaw, sw);
 	double T = g.swing[1 - sw] + g.both, E = exp(w * T), dF = len / (E - 1), dS = g.width / (1 + E);              // where the capture point should sit when the next foot takes over
 	double reach = len * g.reach[sw]; dF = len * g.reach[1 - sw] / (E - 1);
@@ -352,6 +353,9 @@ void MuscleBody::plan(const V3 &com, const V3 &vc, double w) {
 	}
 	if (mode == DOUBLE) {
 		double s = clamp(clock / g.both, 0., 1.); int next = 1 - sw; // the foot that just landed takes the weight
+		if (gathering && !going && clock > gatherFrom) {      // out of a run it stands at the first chance: both feet down and its weight between them
+			vector<V2> q; corners(0, q, gatherEdge); corners(1, q, gatherEdge); double out; clip(hull(q), xi, &out); if (out < 0 && vc.head<2>().norm() < .6) { settle(com); return; }
+		}
 		double fs = footLoad(next), ft = footLoad(1 - next); bool ready = ft > g.loadFirst * (fs + ft + 1) || clock > g.both + .2; if (clock >= g.both && ready) {
 			vector<V2> q; corners(0, q, .025); corners(1, q, .025); double out; clip(hull(q), xi, &out); V2 gap = centre(0) - centre(1); bool square = fabs(gap.dot(fwdOf(heading))) < .16;
 			if (!going && out < 0 && (square || gathering) && vc.head<2>().norm() < (gathering ? .6 : .25)) { settle(com); return; }      // out of a run it stands as soon as its weight is over its feet, however they are placed

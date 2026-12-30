@@ -32,6 +32,8 @@ static var styles := {}
 ## swings its arms with its steps, and reaches for you once it gets close.
 class Gait extends RefCounted:
 	var now := ""; var was := ""; var mix := 1.0; var change_at := 0.0; var cur := {}; var from := {}; var seed_ := randf() * 100.0; var step_was := 0; var beat := 0.0; var beat_to := 0.0; var jerk := {}; var jerk_at := 0.0; var since := 0.0; var grab := 0.0; var hurry := false; var dash := -1.0; var fast := false   # fast: comes at you in a hurry
+	var low := 0.0      # running: the arms are carried low and only come up for you once it stands. Up in front of it they pull it over when it stops
+	const LOW := {elv = 60.0, raise = 10.0, turn = 0.0, elbow = 45.0, palm = 15.0, swing = 8.0}
 	const KEYS := ["elv", "raise", "turn", "elbow", "palm", "swing"]
 
 	func _pick(weapon: String) -> String:
@@ -53,14 +55,17 @@ class Gait extends RefCounted:
 		beat = move_toward(beat, beat_to, dt * 3.4)                         # -1..1 with the steps: the arm swings against its leg
 		if t > jerk_at: jerk_at = t + randf_range(1.2, 4.5); jerk = {z = ["r", "l"].pick_random(), at = t, size = randf_range(8.0, 24.0)}
 		var near := clampf((1.9 - far) / 0.9, 0.0, 1.0) if weapon == "bare" else 0.0; var tw := t + seed_; var wander: float = s.wander
+		if weapon == "bare": low = move_toward(low, 1.0 if hurry and s.walk.has("run") or w.running or d.pulling_up() else 0.0, dt * (2.0 if w.running else 1.2))
+		var down := smoothstep(0.0, 1.0, low) if weapon == "bare" else 0.0; wander *= 1.0 - 0.7 * down
 		for z in ["r", "l"]:
 			var a: Dictionary = s.arms[z]; if not cur.has(z): cur[z] = {}
 			for k in KEYS: var v: float = a[k]; cur[z][k] = lerpf(from[z][k], v, m) if from.has(z) and from[z].has(k) else v
-			var c: Dictionary = cur[z]; var side := 1.0 if z == "r" else -1.0; var ph := 0.0 if z == "r" else 2.3
+			var c: Dictionary = cur[z].duplicate(); for k in KEYS: c[k] = lerpf(c[k], LOW[k], down)
+			var side := 1.0 if z == "r" else -1.0; var ph := 0.0 if z == "r" else 2.3
 			var up: float = c.raise + wander * sin(tw * 1.1 + ph) + wander * 0.6 * sin(tw * 2.7 + ph * 2.0); var pl: float = c.elv + wander * sin(tw * 0.9 + ph * 1.7); var el: float = c.elbow + wander * 1.2 * sin(tw * 1.6 + ph)
 			up += c.swing * side * beat; el += 0.5 * c.swing * (1.0 + side * beat)
 			if jerk.get("z", "") == z: var j := t - float(jerk.at); if j < 0.5: el += float(jerk.size) * sin(j / 0.5 * PI); up += 0.4 * float(jerk.size) * sin(j / 0.5 * PI)
-			var reach := near * (1.0 if (z == "r") == (int(seed_) % 2 == 0) else 0.55)   # one hand comes for you first
+			var reach := near * (1.0 - down) * (1.0 if (z == "r") == (int(seed_) % 2 == 0) else 0.55)   # one hand comes for you first
 			if d.fighter.grip_side == (0 if z == "r" else 1): grab = move_toward(grab, 1.0, dt * 4.0); reach = maxf(reach, grab)
 			up = lerpf(up, 80.0, reach); el = lerpf(el, 32.0, reach); pl = lerpf(pl, 78.0, reach)
 			for k2 in [["shoulder_elv_", up], ["elv_angle_", pl], ["elbow_flexion_", el], ["shoulder_rot_", c.turn], ["pro_sup_", c.palm]]: q[k2[0] + z] = lerpf(q[k2[0] + z], k2[1], share)

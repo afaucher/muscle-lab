@@ -150,7 +150,11 @@ func face_at(h: Dictionary) -> DemonFace: return twin.necks[h.neck].face if h.ha
 func eyes_at(h: Dictionary) -> DemonEyes: return twin.necks[h.neck].eyes if h.has("neck") and twin else eyes
 
 ## Still running, or getting its feet under it after a run: nothing else until it stands, if it has learned to stop at all.
-func pulling_up() -> bool: var w := body.walking(); return (w.running or w.gathering) and mind.stops()
+func pulling_up() -> bool:
+	var w := body.walking(); var t: float = body.status().time
+	if (w.running or w.gathering) and mind.stops() or w.phase != "stand" and t >= _pulled and t - _pulled < 0.2: _pulled = t      # a last corrective step still belongs to it
+	return t >= _pulled and t - _pulled < CALM      # and a moment to find its balance before it does anything else
+var _pulled := -9.0; const CALM := 0.6
 
 ## A second head. Gone again at the next restore().
 var twin: TwoHeads = null

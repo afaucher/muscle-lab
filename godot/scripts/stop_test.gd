@@ -13,7 +13,7 @@ func _ready() -> void:
 			if q.n >= 0 and c > 0.6:
 				var far: float = d.fighter.distance(d.mind.target); var off: float = d.body.off_heading(d.to_local(d.mind.target)); var at := d.to_global(d.body.position()); q.v = lerpf(q.v, at.distance_to(q.was) / 0.02, 0.1); q.was = at; var w := d.body.walking()
 				if w.running: q.ran = true
-				if trace and q.n < 24 and far < 1.3 and fmod(c, 0.1) < 0.02 and (q.there < 0.0 or c < q.there + 2.6): print("#%d %.1f far %.2f off %+.2f v %.2f %s%s hurry %s style %s doing %s %s limp %s" % [q.n, c, far, off, q.v, w.phase, " RUN" if w.running else "", d.manner.hurry, d.manner.now, d.mind.now, d.fighter.doing, d.body.is_limp()])
+				if trace and far < 1.3 and fmod(c, 0.1) < 0.02 and (q.there < 0.0 or c < q.there + 2.6): print("#%d %.1f far %.2f off %+.2f v %.2f %s%s hurry %s style %s doing %s %s limp %s" % [q.n, c, far, off, q.v, w.phase, " RUN" if w.running else " G" if w.gathering else "", d.manner.hurry, d.manner.now, d.mind.now, d.fighter.doing, d.body.is_limp()])
 				if q.there < 0.0 and far < 1.0: q.there = c; q.vin = q.v
 				q.least = minf(q.least, far); var end := ""
 				if d.body.is_limp(): end = "fell on the way" if q.there < 0.0 else "fell %s" % ("at once" if c < q.there + 1.0 else "soon after" if c < q.there + 2.0 else "later")
