@@ -532,7 +532,7 @@ func _sees(d: DemonView) -> bool:
 	return _hidden() and clock - saw.get(d, -9.0) < 2.6      # it saw you go down, and keeps shooting at the place
 func _look_for(d: DemonView) -> bool:
 	for p in [d.to_global(d.body.bone_middle(d.head_bone)), d.to_global(d.body.bone_middle(d._bone("torso"))) + Vector3.UP * 0.12]:
-		var to: Vector3 = eye - p; if not _wall(p, to.normalized(), to.length() - 0.15).is_empty(): return false
+		var to: Vector3 = eye - p; if not _wall(p, to.normalized(), to.length() - 0.15).is_empty() or not _wall(eye, -to.normalized(), to.length() - 0.05).is_empty(): return false      # both ways: with its head against a crate it would look out from inside it
 	return true
 
 func _shot_at(from: Vector3, dir: Vector3, _e: float, _d: DemonView) -> void:

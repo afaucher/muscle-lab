@@ -98,12 +98,12 @@ static func _parts(shots: Array, me: Dictionary) -> void:
 		if all > 0.0: off = clampf(sqrt(sum / (2.0 * all)), 0.1, 4.0)
 		for c in odds: var n := 0.0; for k in kinds: n += count[c][k]
 		for c in odds: var n: float = kinds.reduce(func(x, k): return x + count[c][k], 0.0); for k in kinds: odds[c][k] = count[c][k] / n
-	me.parts = odds; me.aim = off; me.off = clampf(off * 0.8, 0.1, 3.0)      # what is left after the last correction and the kick; Gunner's own hand is a little steadier than its shots
+	me.parts = odds; me.aim = off; me.off = clampf(off * 0.55, 0.1, 3.0)      # a shot is further off than the hand is unsteady: the target has moved, the gun has kicked. Two stand-ins of 0.45 and 0.8 degrees were recorded at 0.82 and 1.46
 
 static func _pace(shots: Array, from: Dictionary, me: Dictionary) -> void:
 	for k in 4:
 		var gaps := shots.filter(func(q): return int(q.gun) == k and not q.first and q.gap < 2.5 and q.turned < 6.0).map(func(q): return q.gap)
-		if gaps.size() >= 12 and k != 2: me.gap[k] = clampf(_mid(gaps), 0.12, 2.0); me.jitter = clampf(0.5 * log(maxf(1.05, _mid(gaps, 0.84) / maxf(0.05, _mid(gaps, 0.16)))), 0.08, 0.7)
+		if gaps.size() >= 12 and k != 2: me.gap[k] = clampf(_mid(gaps) * 0.83, 0.12, 2.0); me.jitter = clampf(0.5 * log(maxf(1.05, _mid(gaps, 0.84) / maxf(0.05, _mid(gaps, 0.16)))), 0.08, 0.7)
 	# from seeing somebody new, with nobody else about, to the first shot at them: a wait, and then a move that takes longer the further and smaller it is
 	var xs := []; var ys := []; var done := {}
 	for q in shots:

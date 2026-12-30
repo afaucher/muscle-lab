@@ -42,6 +42,8 @@ func _wave(k: String, many: int, s: int, with: int) -> Dictionary:
 	while clock - began_at < LIMIT and (to_come > 0 or demons.any(func(d): return not d.dead)):
 		man.step(0.02)
 		_process(0.02); _guess()
+		if OS.has_environment("TALK") and int(clock * 50.0) % 50 == 0:
+			for d in demons: if not d.dead: var q: Dictionary = man._seen().get(d, {}); print("  %.0f %s visible %s at %.1f,%.1f far %.1f threat %.2f doing %s open %s | on it %s part %s reload %.1f left %d tuck %.1f view %.2f,%.2f needs %s" % [clock - began_at, Targets.kind(d), d.visible, d.to_global(d.body.position()).x, d.to_global(d.body.position()).z, q.get("far", -1.0), d.mind.threat, d.mind.now, q.get("open", {}).values().map(func(x): return x.size()), man.on == d, man.part, reloading, left[tool], tuck, face_yaw, face_pitch, Targets.bearing(eye, q.parts.chest[2]) if q.has("parts") else 0])
 		if int(clock * 50.0) % 100 == 0: await get_tree().process_frame      # lets go of what has been thrown away
 	var w := {kind = k, many = many, seed = s, gun = with, secs = clock - began_at, down = many - to_come - demons.filter(func(d): return not d.dead).size(), shots = tally.shots, hits = tally.hits, heads = tally.heads, damage = bill, died = died_at, guess = guess.reduce(func(x, y): return x + y, 0.0) / maxf(1, guess.size()), ends = gone}
 	w.down = maxi(w.down, 1) if w.secs >= LIMIT else w.down; var dir := ProjectSettings.globalize_path("res://").path_join("../coach"); if DirAccess.dir_exists_absolute(dir): var p := dir.path_join("trials.jsonl"); var f := FileAccess.open(p, FileAccess.READ_WRITE if FileAccess.file_exists(p) else FileAccess.WRITE); f.seek_end(); f.store_line(JSON.stringify(w)); f.close()
