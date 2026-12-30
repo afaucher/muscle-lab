@@ -1,9 +1,10 @@
 # run.ps1 - play the muscle lab. Windows PowerShell 5.1 or pwsh.
 #   .\run.ps1            the game. F1 inside it opens the test range
 #   .\run.ps1 -Editor    open the project in the Godot editor
+#   .\run.ps1 -Threat    the threat test: a stand-in player against each enemy, without a window (..\threat.cmd)
 # The first run downloads Godot 4.7 into build\ (about 80 MB) and checks it. Nothing is installed.
 # Set MUSCLELAB_GODOT to a Godot 4.7 .exe to use that one instead.
-param([switch]$Editor, [Parameter(ValueFromRemainingArguments = $true)][string[]]$GameArgs = @())
+param([switch]$Editor, [switch]$Threat, [Parameter(ValueFromRemainingArguments = $true)][string[]]$GameArgs = @())
 $ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue"
 $here = $PSScriptRoot
@@ -37,6 +38,14 @@ if (-not (Test-Path -LiteralPath $list) -or (Get-Item -LiteralPath $list).LastWr
     Write-Host "Preparing the project..." -ForegroundColor Cyan
     Start-Process -FilePath $engine -ArgumentList @("--path", "`"$here`"", "--headless", "--import") -Wait
     if (Test-Path -LiteralPath $list) { (Get-Item -LiteralPath $list).LastWriteTime = Get-Date }
+}
+if ($Threat) {
+    $console = $engine -replace "\.exe$", "_console.exe"; if (-not (Test-Path -LiteralPath $console)) { $console = $engine }
+    if (-not $GameArgs.Count) { $GameArgs = @("all", "8", "5") }
+    $log = Join-Path $here "..\coach\threat.txt"; New-Item -ItemType Directory -Force (Split-Path $log) | Out-Null
+    $ErrorActionPreference = "Continue"
+    & $console --path $here --headless res://trial.tscn -- trial @GameArgs 2>$null | Where-Object { $_ -notmatch "^Godot|^learned|^\s*$" } | Tee-Object -FilePath $log
+    return
 }
 $a = @("--path", "`"$here`""); if ($GameArgs.Count) { $a += "--"; $a += $GameArgs }
 Start-Process -FilePath $engine -ArgumentList $a
