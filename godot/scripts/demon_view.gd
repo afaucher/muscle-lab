@@ -269,7 +269,7 @@ static func ready_cuts() -> void:
 	var bs := Shader.new(); bs.code = shared.bone.code.replace("shader_type spatial;", "shader_type spatial;\n#define CRACK\n#define SEVER\nrender_mode cull_disabled;"); shared.bone_cut = bs
 
 ## Let go of everything kept between demons, on the way out.
-static func forget_all() -> void: shared.clear(); sounds.clear(); recorded.clear()
+static func forget_all() -> void: Impact.shapes.clear(); shared.clear(); sounds.clear(); recorded.clear()
 
 ## Cut in two at the waist. Everything below is gone; what is left has a stump of spine and its guts hanging out.
 const WAIST := 1.075

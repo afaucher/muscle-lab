@@ -30,6 +30,6 @@ the new version and the section becomes the GitHub release notes.
 - Shots at a demon standing at an angle pushed and tore up to 45 degrees off the line you fired along.
 - Guns lying about no longer show through doors, walls, crates and steam. Bottles, bullet marks and steam are drawn in the right order.
 - The hall no longer opens with black smoke left over from loading.
-- Blood flies as drops, not little blocks.
+- Blood flies as drops, not little blocks or beads, head shots too. Bone and stone break into ragged splinters of eight shapes that point the way they fly.
 - Finding what a bullet hits takes a seventh of the time.
 - A demon lying with its head against a crate no longer thinks it can see you through it. It lay there out of reach and the hall never cleared.

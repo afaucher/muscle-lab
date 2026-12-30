@@ -27,7 +27,7 @@ var _strain := 0.0; var _strain_for := 0.0; var _twitch := 0.0; var _twitch_side
 var _habit := {}              # what is this one's own: how it holds its mouth
 var _mouth := MeshInstance3D.new(); var _brain: MeshInstance3D; var _broken: ShaderMaterial
 var _craters: Array[Vector4] = []; var _paths: Array[Vector3] = []; var _gone := PackedByteArray(); var _stem := 0; var _over := false; var _scalp := {}; var _bits := []; var _told := false
-static var _shared := {}
+static var _shared := {}; static var _splinter: StandardMaterial3D; const BLOOD := [Color(0.325, 0.13, 0.11), Color(0.18, 0.0065, 0.0065)]
 
 # ---- data
 static func _load() -> void:
@@ -73,7 +73,7 @@ static func fit_bones(a: Array) -> Array:
 
 # ---- life
 func setup(v, own_seed := -1) -> void:
-	view = v; _load(); _rng.seed = own_seed if own_seed >= 0 else randi(); _seed = _rng.randf(); _clock = _rng.randf() * 60.0
+	view = v; _load(); _splinters(); _rng.seed = own_seed if own_seed >= 0 else randi(); _seed = _rng.randf(); _clock = _rng.randf() * 60.0
 	_habit = {rest = _rng.randf_range(0.03, 0.11), breath = _rng.randf_range(1.5, 2.3), deep = _rng.randf_range(0.012, 0.03), lean = _rng.randf_range(-0.0016, 0.0016), sneer = _rng.randf_range(0.0, 0.35), wild = _rng.randf_range(0.6, 1.5), shiver = _rng.randf_range(7.0, 11.0)}
 	for i in _rng.randi() % 4: lost |= 1 << (_rng.randi() % _shared.teeth.size())
 	_mouth.mesh = _shared.mouth; _mouth.material_override = _shared.wet; _mouth.custom_aabb = AABB(Vector3(-0.08, 1.40, -0.04), Vector3(0.16, 0.2, 0.18)); add_child(_mouth)
@@ -216,10 +216,14 @@ func knock_out(at_rest: Vector3, radius: float) -> int:
 	if n > 0: _mouth.set_instance_shader_parameter("lost", lost)
 	return n
 
+static func _splinters() -> void:      # what a head shot throws, made while loading
+	if _splinter == null: _splinter = StandardMaterial3D.new(); _splinter.roughness = 0.25; _splinter.albedo_color = Color(0.72, 0.60, 0.48)
+	for i in 8: Impact.shard(BIT, _splinter, i)
+	for c in BLOOD: Impact.drop_of(c)
+const BIT := Vector3(0.0018, 0.0028, 0.0012)
+
 func _spray(at: Vector3, dir: Vector3, bony: bool, size: float) -> void:   # at, dir: in the demon's space. Same style as _burst in range.gd
 	if not is_inside_tree(): return
-	var g := GPUParticles3D.new(); var m := ParticleProcessMaterial.new(); m.direction = (view.global_basis * dir).normalized(); m.spread = 26 if bony else 34; m.initial_velocity_min = 0.5; m.initial_velocity_max = 2.6 + size; m.gravity = Vector3(0, -9.8, 0); m.scale_min = 0.35; m.scale_max = 1.5; m.damping_min = 0.2; m.damping_max = 1.2; m.angle_min = -180; m.angle_max = 180; m.angular_velocity_min = -500; m.angular_velocity_max = 500; m.particle_flag_rotate_y = true; g.process_material = m
-	var s := StandardMaterial3D.new(); s.roughness = 0.25; var q: PrimitiveMesh
-	if bony: q = BoxMesh.new(); q.size = Vector3(0.0046, 0.0009, 0.0030); s.albedo_color = Color(0.72, 0.60, 0.48)
-	else: q = SphereMesh.new(); q.radius = 0.0019; q.height = 0.0032; q.radial_segments = 8; q.rings = 4; s.albedo_color = Color(0.50, 0.20, 0.17) if _rng.randf() < 0.6 else Color(0.28, 0.01, 0.01)
-	q.material = s; g.draw_pass_1 = q; g.amount = maxi(5, int((14 if bony else 40) * size)); g.lifetime = 1.0; g.one_shot = true; g.explosiveness = 0.95; g.top_level = true; add_child(g); g.global_position = view.to_global(at); g.emitting = true; g.finished.connect(g.queue_free); _bits.append(g)
+	var g := GPUParticles3D.new(); var m := ParticleProcessMaterial.new(); m.direction = (view.global_basis * dir).normalized(); m.spread = 26 if bony else 34; m.initial_velocity_min = 0.5; m.initial_velocity_max = 2.6 + size; m.gravity = Vector3(0, -9.8, 0); m.scale_min = 0.35 if bony else 0.2; m.scale_max = 1.5 if bony else 0.85; m.damping_min = 0.2; m.damping_max = 1.2; m.particle_flag_align_y = true; g.process_material = m
+	g.draw_pass_1 = Impact.shard(BIT, _splinter, _rng.randi()) if bony else Impact.drop_of(BLOOD[0 if _rng.randf() < 0.6 else 1])
+	g.amount = maxi(5, int((14 if bony else 40) * size)); g.lifetime = 1.0; g.one_shot = true; g.explosiveness = 0.95; g.top_level = true; add_child(g); g.global_position = view.to_global(at); g.emitting = true; g.finished.connect(g.queue_free); _bits.append(g)

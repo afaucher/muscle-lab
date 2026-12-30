@@ -232,11 +232,14 @@ func _note(s: String) -> void: log_lines.push_front(s); if log_lines.size() > 3:
 
 func _burst(h: Dictionary, d: Vector3, chips: bool, size := 1.0) -> void: _spray(demon.to_global(h.point), h.normal, d, Color(0.75, 0.66, 0.55) if chips else Color(0.22, 0.004, 0.006), size, 26 if chips else 110)
 
+static var _dust: StandardMaterial3D
 func _spray(at: Vector3, normal: Vector3, d: Vector3, col: Color, size: float, many: int, glow := 0.0) -> void:
 	if spurts.size() > 40: var old = spurts.pop_front(); old[0].queue_free()
-	var g := GPUParticles3D.new(); var m := ParticleProcessMaterial.new(); m.direction = (normal * 0.8 - d * 0.6).normalized(); m.spread = 32; m.initial_velocity_min = 0.6; m.initial_velocity_max = 2.4 + size; m.gravity = Vector3(0, -9.8, 0); m.scale_min = 0.3; m.scale_max = 1.3; m.damping_min = 0.2; m.damping_max = 1.2; g.process_material = m
+	var g := GPUParticles3D.new(); var m := ParticleProcessMaterial.new(); m.direction = (normal * 0.8 - d * 0.6).normalized(); m.spread = 32; m.initial_velocity_min = 0.6; m.initial_velocity_max = 2.4 + size; m.gravity = Vector3(0, -9.8, 0); m.scale_min = 0.3; m.scale_max = 1.3; m.damping_min = 0.2; m.damping_max = 1.2; m.particle_flag_align_y = true; g.process_material = m
+	if _dust == null: _dust = StandardMaterial3D.new(); _dust.albedo_color = Color(0.75, 0.66, 0.55); _dust.roughness = 0.5
+	if glow == 0.0: g.draw_pass_1 = Impact.drop_of(col) if col.r < 0.5 else Impact.shard(Vector3(0.005, 0.007, 0.0035), _dust, dice.randi())
 	var q := SphereMesh.new(); q.radius = 0.0042; q.height = 0.0084; q.radial_segments = 8; q.rings = 4; var s := StandardMaterial3D.new(); s.albedo_color = col; s.roughness = 0.12; if glow > 0.0: s.emission_enabled = true; s.emission = col; s.emission_energy_multiplier = glow
-	q.material = s; g.draw_pass_1 = q
+	if glow > 0.0: q.material = s; g.draw_pass_1 = q
 	g.amount = maxi(6, int(many * size)); g.lifetime = 0.9; g.one_shot = true; g.explosiveness = 0.94; g.position = at; g.collision_base_size = 0.004; add_child(g); g.emitting = true; spurts.append([g, 1.6])
 
 func _pose(d: DemonView, t: float) -> void:
