@@ -28,9 +28,9 @@ $(OUT)/own/%.o: $(N)/%.cpp $(wildcard $(N)/*.h $(N)/*.inc)
 	@cmake -E make_directory $(@D)
 	g++ $(ALL) -ffast-math -march=$(ARCH) -Wa,-muse-unaligned-vector-move -DEIGEN_NO_EXCEPTIONS -D_USE_MATH_DEFINES -I$(N) -I$(KIT)/eigen -I$(KIT)/mjw/include -c $< -o $@
 
-# The trainers, from the same source as the game:  mingw32-make -j3 -f godot/native/Makefile trainers KIT=<native-kit> WALK=25 CRAWL=6 ARMS=3
+# The trainers, from the same source as the game:  mingw32-make -j3 -f godot/native/Makefile trainers KIT=<native-kit> WALK=26 CRAWL=6 ARMS=3
 # Give each a new number, compare it with the old one on copies of gaits/ (tune.cpp's --check; the others with 0 minutes), then name it in coach/plan.txt.
-WALK ?= 24
+WALK ?= 25
 CRAWL ?= 5
 ARMS ?= 2
 TRAINER = g++ -O3 -ffast-math -march=$(ARCH) -Wa,-muse-unaligned-vector-move -std=c++17 -w -D_USE_MATH_DEFINES -I$(N) -I$(KIT)/eigen -I$(KIT)/mjw/include $^ $(KIT)/mjw/lib/mujoco.lib -static -Wl,--strip-all -o $@

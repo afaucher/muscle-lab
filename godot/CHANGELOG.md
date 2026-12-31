@@ -48,6 +48,7 @@ the new version and the section becomes the GitHub release notes.
 - The usual walk is practised as the game plays it: a lurch at every step, and knocks, other ways of carrying the arms and stops all at once. Its files are marked by the new rules (`marks 5`), so a walk that copes better can replace the one in the game.
 
 ### Fixed
+- Every practice try of a walk starts from a clean body. What the last try left behind used to carry over, so the same walk was marked differently from one check to the next.
 - The trainer built with the new compiler crashed while practising running: a scratch list kept per thread was freed twice when the thread ended. It is an ordinary list now, in the source the game shares.
 - A shotgun blast to the head no longer holds one frame up for 30 to 40 ms: the pellets land three a frame. The first bone chips are made while loading.
 - `peak_test.tscn` counted its own stand-in player, up to 30 ms a frame, as the game's time. The slow-frame log now also times your own movement, the poses and the warnings.
