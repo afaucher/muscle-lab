@@ -12,8 +12,8 @@ const WEAPONS := ["bare", "club", "gun"]
 ## The guns. mouth: where the barrel ends, seen from the hand (x up, z ahead). fore: how far ahead the other hand holds it. first: seconds of aiming before the first shot, again: before the next
 const GUNS := {
 	gun = {kg = 1.15, fore = 0.0, mouth = Vector3(0.05, 0, 0.17), kick = 3.2, burst = 1, gap = 0.0, pellets = 1, spread = 0.0, hurt = 0.16, first = 1.4, again = 0.5, stand = 14.0, sound = "pistol", care = 9.0},
-	rifle = {kg = 3.1, fore = 0.22, mouth = Vector3(0.09, 0, 0.45), kick = 1.5, burst = 4, gap = 0.1, pellets = 1, spread = 1.1, hurt = 0.075, first = 1.5, again = 0.3, stand = 8.0, sound = "rifle", care = 1.8},
-	shotgun = {kg = 3.3, fore = 0.22, mouth = Vector3(0.105, 0, 0.5), kick = 7.0, burst = 1, gap = 0.0, pellets = 8, spread = 2.4, hurt = 0.06, first = 1.7, again = -0.2, stand = 4.6, sound = "shotgun", care = 2.4}}
+	rifle = {look = "mg", kg = 3.1, fore = 0.22, mouth = Vector3(0.09, 0, 0.45), kick = 1.5, burst = 4, gap = 0.1, pellets = 1, spread = 1.1, hurt = 0.075, first = 1.5, again = 0.3, stand = 8.0, sound = "rifle", care = 1.8},
+	shotgun = {look = "shotgun", kg = 3.3, fore = 0.22, mouth = Vector3(0.105, 0, 0.5), kick = 7.0, burst = 1, gap = 0.0, pellets = 8, spread = 2.4, hurt = 0.06, first = 1.7, again = -0.2, stand = 4.6, sound = "shotgun", care = 2.4}}
 const EAGER := 0.45      # share of a gun's first that it really waits before the first shot
 const FARTHER := 4.0     # and it opens fire from this much further off than where it likes to stand (m)
 var kind := "gun"; var _left := 0; var _next_shot := 0.0
@@ -205,7 +205,7 @@ func watch() -> void:
 
 static func _make(what: String) -> Node3D:   # simple shapes; the hand frame has +X to the thumb, +Z along the fingers
 	if what == "club": return DockPipe.make()
-	if what in ["rifle", "shotgun"]: return _long(what)
+	if GUNS.has(what) and GUNS[what].has("look"): return _long(what)
 	var n := Node3D.new(); var iron := StandardMaterial3D.new(); iron.albedo_color = Color(0.16, 0.15, 0.15); iron.metallic = 0.9; iron.roughness = 0.42; var wood := StandardMaterial3D.new(); wood.albedo_color = Color(0.09, 0.05, 0.03); wood.roughness = 0.8
 	var add := func(m: Mesh, mat: Material, t: Transform3D): var o := MeshInstance3D.new(); o.mesh = m; o.material_override = mat; o.transform = t; n.add_child(o)
 	if what == "club":
@@ -224,7 +224,7 @@ static func _long(what: String) -> Node3D:
 		var p := PackedScene.new(); p.pack(first); kept[what] = p; first.free()
 	return kept[what].instantiate()
 static func _build_long(what: String) -> Node3D:
-	var f := FirstPerson.new(); var g: Node3D = f._guns[3 if what == "shotgun" else 2].duplicate(); f.free(); var root := Node3D.new(); var n := Node3D.new(); root.add_child(n); n.rotation.y = -PI / 6.0; n.add_child(g); g.visible = true; var k := 1.3      # the grip leans 30 degrees from the barrel (Arms::tilt)
+	var f := FirstPerson.new(); var g: Node3D = f._guns[Guns.lying(GUNS[what].look)].duplicate(); f.free(); var root := Node3D.new(); var n := Node3D.new(); root.add_child(n); n.rotation.y = -PI / 6.0; n.add_child(g); g.visible = true; var k := 1.3      # the grip leans 30 degrees from the barrel (Arms::tilt)
 	g.transform = Transform3D(Basis(Vector3(0, k, 0), Vector3(k, 0, 0), Vector3(0, 0, -k)), Vector3(0.045 * k, 0, 0.018 * k)); var plain := Shader.new(); plain.code = (load("res://player/surface.gdshader") as Shader).code.replace("Z_CLIP_SCALE = 0.5;", "")
 	for m in g.find_children("*", "MeshInstance3D", true, false): m.layers = 1; m.visible = true; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON; var q: ShaderMaterial = m.material_override.duplicate(); q.shader = plain; m.material_override = q
 	var black := StandardMaterial3D.new(); black.albedo_color = Color(0.03, 0.03, 0.032); black.roughness = 0.6

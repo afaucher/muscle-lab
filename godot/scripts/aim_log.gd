@@ -77,7 +77,7 @@ static func learn(path: String) -> Dictionary:
 	if shots.size() < ENOUGH: return {}
 	var me: Dictionary = Gunner.USUAL.duplicate(true); me.shots = shots.size(); _parts(shots, me); _pace(shots, from, me)
 	var under: Array = loads.filter(func(q): return q.near < 6.0); if under.size() >= 5: me.duck_load = float(under.filter(func(q): return ducks.any(func(d): return absf(d.t - q.t) < 0.6)).size()) / under.size()
-	var early: Array = loads.filter(func(q): return q.left > 0 and q.near > 8.0).map(func(q): return float(q.left) / [6.0, 6.0, 30.0, 8.0][int(q.gun)]); if early.size() >= 4: me.top_up = _mid(early, 0.7)
+	var early: Array = loads.filter(func(q): return q.left > 0 and q.near > 8.0).map(func(q): return float(q.left) / Guns.ALL[int(q.gun)].rounds); if early.size() >= 4: me.top_up = _mid(early, 0.7)
 	return me
 
 ## Which part each shot was meant for, and how far off the hand is. Nobody can see that directly: a shot over the shoulder may have been meant for the head
@@ -101,9 +101,9 @@ static func _parts(shots: Array, me: Dictionary) -> void:
 	me.parts = odds; me.aim = off; me.off = clampf(off * 0.55, 0.1, 3.0)      # a shot is further off than the hand is unsteady: the target has moved, the gun has kicked. Two stand-ins of 0.45 and 0.8 degrees were recorded at 0.82 and 1.46
 
 static func _pace(shots: Array, from: Dictionary, me: Dictionary) -> void:
-	for k in 4:
+	for k in Guns.ALL.size():
 		var gaps := shots.filter(func(q): return int(q.gun) == k and not q.first and q.gap < 2.5 and q.turned < 6.0).map(func(q): return q.gap)
-		if gaps.size() >= 12 and k != 2: me.gap[k] = clampf(_mid(gaps) * 0.83, 0.12, 2.0); me.jitter = clampf(0.5 * log(maxf(1.05, _mid(gaps, 0.84) / maxf(0.05, _mid(gaps, 0.16)))), 0.08, 0.7)
+		if gaps.size() >= 12 and Guns.ALL[k].rate == 0.0: me.gap[k] = clampf(_mid(gaps) * 0.83, 0.12, 2.0); me.jitter = clampf(0.5 * log(maxf(1.05, _mid(gaps, 0.84) / maxf(0.05, _mid(gaps, 0.16)))), 0.08, 0.7)
 	# from seeing somebody new, with nobody else about, to the first shot at them: a wait, and then a move that takes longer the further and smaller it is
 	var xs := []; var ys := []; var done := {}
 	for q in shots:

@@ -14,7 +14,7 @@ var KINDS := {
 	"half, pistol": func(): _enter_torn("gun"),
 	"two-headed": func(): _enter_two("bare")}
 const LIMIT := 90.0      # seconds, and it is called off
-var man: Gunner; var bill := 0.0; var how := {}; var born_at := {}; var gone := []; var to_come := 0; var kind := ""; var at_once := 3; var died_at := -1.0; var began_at := 0.0; var heads := {}; var guess := []
+var man: Gunner; var bill := 0.0; var how := {}; var born_at := {}; var gone := []; var to_come := 0; var kind := ""; var up_to := 3; var died_at := -1.0; var began_at := 0.0; var heads := {}; var guess := []
 
 func _ready() -> void:
 	if OS.get_cmdline_user_args().size() > 2 and OS.get_cmdline_user_args()[1] == "learn": print(JSON.stringify(AimLog.learn(OS.get_cmdline_user_args()[2]))); get_tree().quit(); return      # what the stand-in would make of these shots
@@ -22,7 +22,7 @@ func _ready() -> void:
 	var a := OS.get_cmdline_user_args(); var want: Array = KINDS.keys() if a.size() < 2 or a[1] == "all" else Array(a[1].split("+")); var rounds := int(a[2]) if a.size() > 2 else 6; var many := int(a[3]) if a.size() > 3 else 5; var with := int(a[4]) if a.size() > 4 else 0
 	var who := AimLog.player(); man = Gunner.new(self, who); print("the stand-in is %s" % ("you, from %d shots" % int(who.get("shots", 0)) if who.size() else "an ordinary player (no recording of you yet)"))
 	if OS.has_environment("AIMLOG"): aims = AimLog.new(self, OS.get_environment("AIMLOG"))
-	print("%-13s| %-34s| %s" % ["", "alone", "%d of them, up to %d at once" % [many, at_once]]); print("%-13s| %6s %6s %6s %6s %6s| %6s %6s %6s %6s %6s %6s %6s | guess" % ["enemy", "takes", "secs", "shots", "hit%", "head%", "kills", "takes", "secs", "shots", "hit%", "head%", "lives"])
+	print("%-13s| %-34s| %s" % ["", "alone", "%d of them, up to %d at once" % [many, up_to]]); print("%-13s| %6s %6s %6s %6s %6s| %6s %6s %6s %6s %6s %6s %6s | guess" % ["enemy", "takes", "secs", "shots", "hit%", "head%", "kills", "takes", "secs", "shots", "hit%", "head%", "lives"])
 	for k: String in want:
 		var one := []; var lot := []
 		for r in rounds: if not OS.has_environment("WAVES"): one.append(await _wave(k, 1, 1000 * r + 7, with))
@@ -39,7 +39,7 @@ func _row(w: Array) -> String:
 func _wave(k: String, many: int, s: int, with: int) -> Dictionary:
 	for d in demons.duplicate(): _leave(d)
 	seed(s); dice.seed = s; man.again(s); kind = k; to_come = many; bill = 0.0; gone = []; born_at = {}; died_at = -1.0; began_at = clock; guess = []; heads = {}; tally = {score = 0, killed = 0, halls = 0, shots = 0, hits = 0, heads = 0}
-	owned = [true, true, true, true]; spare = [-1, 999, 999, 999]; left = ROUNDS.duplicate(); reloading = 0.0; tool = with; gun.hold(with, true); eye = STAND; up = STAND; tuck = 0.0; face_yaw = 0.0; face_pitch = -0.04; climb = 0.0; held_by = null; over = false; life = 1.0; next_at = clock + 0.3; rising.clear(); idle_since.clear(); gone_at.clear()
+	owned.fill(true); spare = _spare(999); left = Guns.each("rounds"); reloading = 0.0; tool = with; gun.hold(with, true); eye = STAND; up = STAND; tuck = 0.0; face_yaw = 0.0; face_pitch = -0.04; climb = 0.0; held_by = null; over = false; life = 1.0; next_at = clock + 0.3; rising.clear(); idle_since.clear(); gone_at.clear()
 	while clock - began_at < LIMIT and (to_come > 0 or demons.any(func(d): return not d.dead)):
 		man.step(0.02)
 		_process(0.02); _guess()
@@ -54,7 +54,7 @@ func _wave(k: String, many: int, s: int, with: int) -> Dictionary:
 ## The director of the game looks after the dead and the helpless; who comes, and when, is up to the test.
 func _direct() -> void:
 	left_here = 0; clear_at = 1e12; super()
-	var up_ := demons.filter(func(d): return not d.dead).size(); if to_come <= 0 or up_ >= at_once or clock < next_at: return
+	var up_ := demons.filter(func(d): return not d.dead).size(); if to_come <= 0 or up_ >= up_to or clock < next_at: return
 	var had := demons.duplicate(); KINDS[kind].call()
 	for d in demons: if not had.has(d): to_come -= 1; born_at[d] = clock; next_at = clock + randf_range(0.4, 1.6)
 func _kill(d: DemonView, way: String) -> void:

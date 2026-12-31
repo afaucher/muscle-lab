@@ -73,7 +73,7 @@ func _mind(s: Dictionary) -> void:
 	if on and s.has(on):
 		var q: Dictionary = s[on]; var ok: bool = part != "" and q.open.get(part, []).size() > 0
 		if not ok or shots_on >= 2 and dice.randf() < 0.3: part = _pick(q); along = dice.randf_range(0.0, 0.8); if part != "": shots_on = 0
-	elif g.left[g.tool] < me.top_up * g.ROUNDS[g.tool]: _key("reload")
+	elif g.left[g.tool] < me.top_up * Guns.ALL[g.tool].rounds: _key("reload")
 	if g.left[g.tool] == 0 and g.reloading <= 0.0 and not note.has("dry"): note.dry = t + me.react * dice.randf_range(0.8, 1.4)
 	if note.has("dry") and t > note.dry: note.erase("dry"); if g.left[g.tool] == 0: _key("reload")
 
@@ -105,7 +105,7 @@ func _hand(s: Dictionary, _dt: float) -> void:
 
 func _finger(s: Dictionary) -> void:
 	var can_: bool = on != null and part != "" and s.has(on) and s[on].parts.has(part) and t >= switch_at and g.reloading <= 0.0 and g.tuck < 0.3 and not s[on].dead and g.left[g.tool] > 0
-	if g.TOOLS[g.tool].rate > 0.0 and pressed:
+	if Guns.ALL[g.tool].rate > 0.0 and pressed:
 		if not can_ or g.left[g.tool] <= rounds: _fire(false); next_shot = t + 0.25
 		return
 	if pressed: _fire(false)

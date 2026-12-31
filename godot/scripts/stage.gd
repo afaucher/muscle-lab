@@ -1,10 +1,8 @@
 extends "res://scripts/range.gd"
 ## The game: four halls in a ring. Demons come out from behind cover until a hall is clear, then you walk through the door on the right to the next one, round and round, harder each lap.
 
-const ROUNDS := [6, 6, 30, 8]
-const RELOAD := [1.5, 1.5, 2.0, 3.2]
 const EMPTY_SOUND := "dry"
-const SHOTS := {shot = "pistol", boom = "explosive", tick = "rifle", blast = "shotgun", thump = "thud"}
+const GIVES := [["shotgun"], ["mg", "medkit"], ["explosive", "rounds"], ["medkit", "rounds", "rounds"]]      # what lies in each hall: guns by their Guns `take`, and supplies
 const STAND := Vector3(0, 1.55, 4.3)
 
 var staged := false; var high := true; var torch: SpotLight3D; var dock: Dockyard; var halls: Array[Dockyard] = [null, null, null, null]; var hall := 0; var lap := 0
@@ -14,7 +12,7 @@ var most := 6                        # bodies thinking and walking at once, for 
 var clock := 0.0; var over := false; var watching := false; var was_down := {}
 
 # you
-var eye := STAND; var face_yaw := 0.0; var face_pitch := -0.04; var life := 1.0; var left := [6, 6, 30, 8]; var spare := [-1, 0, 0, 0]; var owned := [true, false, false, false]     # spare rounds; -1 = never runs out
+var eye := STAND; var face_yaw := 0.0; var face_pitch := -0.04; var life := 1.0; var left := Guns.each("rounds"); var spare := _spare(0); var owned := Guns.each("take").map(func(t): return t == "")     # spare rounds; -1 = never runs out
 var reloading := 0.0; var combo_until := 0.0; var bob := 0.0; var held_by: DemonView = null; var tug := 0.0; var since_mouse := 9.0
 
 # ---- setting up
@@ -55,35 +53,37 @@ func _solids() -> Array: return dock.solids.filter(func(s): return s.x.origin.y 
 
 ## Weapons and supplies lie on things you can see from where you stand. Shoot them to take them.
 func _lay_out() -> void:
-	var tops := dock.covers.filter(func(c): return c.size.y < 2.2 and c.size.y > 0.6 and absf(c.position.x) < 5.8 and c.position.z > -9.0); tops.shuffle(); var give: Array = [["shotgun"], ["mg", "medkit"], ["explosive", "rounds"], ["medkit", "rounds", "rounds"]][hall].duplicate(); if lap > 0: give.append("rounds")
+	var tops := dock.covers.filter(func(c): return c.size.y < 2.2 and c.size.y > 0.6 and absf(c.position.x) < 5.8 and c.position.z > -9.0); tops.shuffle(); var give: Array = GIVES[hall].duplicate(); if lap > 0: give.append("rounds")
 	for w in give:
 		if tops.is_empty(): break
 		var c: Dictionary = tops.pop_back(); loose.find(w, Vector3(c.position.x, c.size.y + 0.24, c.position.z), _shape_of(w))
 
 func _shape_of(w: String) -> Node3D:   # the very gun you will hold, or a case
-	if not w in ["shotgun", "mg", "explosive"]: return Loose.supplies(w)
-	var f := FirstPerson.new(); add_child(f); var g: Node3D = f._guns[{shotgun = 3, mg = 2, explosive = 0}[w]].duplicate(); f.queue_free(); var n := Node3D.new(); var t := Node3D.new(); n.add_child(t); t.add_child(g); g.visible = true; g.transform = Transform3D.IDENTITY
+	var k := Guns.lying(w); if k < 0: return Loose.supplies(w)
+	var f := FirstPerson.new(); add_child(f); var g: Node3D = f._guns[k].duplicate(); f.queue_free(); var n := Node3D.new(); var t := Node3D.new(); n.add_child(t); t.add_child(g); g.visible = true; g.transform = Transform3D.IDENTITY
 	var box := AABB(); var first := true
 	for m in g.find_children("*", "MeshInstance3D", true, false): m.layers = 3; m.visible = true; m.material_override = FirstPerson.lying(m.material_override)
 	for m in g.find_children("*", "MeshInstance3D", true, false):
 		var x := Transform3D.IDENTITY; var p: Node = m
 		while p != g: x = p.transform * x; p = p.get_parent()
 		var b: AABB = x * m.get_aabb(); box = b if first else box.merge(b); first = false
-	var s: float = {shotgun = 0.8, mg = 0.7, explosive = 0.3}[w] / maxf(0.001, box.get_longest_axis_size()); t.scale = Vector3.ONE * s; t.position = -box.get_center() * s; return n
+	var s: float = Guns.ALL[k].long / maxf(0.001, box.get_longest_axis_size()); t.scale = Vector3.ONE * s; t.position = -box.get_center() * s; return n
 
 func _got(what: String) -> void:
+	var gun_ := Guns.lying(what)
 	match what:
-		"shotgun", "mg", "explosive":
-			var k: int = {shotgun = 3, mg = 2, explosive = 1}[what]; owned[k] = true; spare[k] += [0, 12, 90, 16][k]; left[k] = ROUNDS[k]; _take(k)
 		"rounds":
-			for k in [1, 2, 3]: if owned[k]: spare[k] += [0, 6, 45, 8][k]
+			for k in Guns.ALL.size(): if owned[k] and spare[k] >= 0: spare[k] += Guns.ALL[k].box
 			hud.score += 200
 		"medkit": life = minf(1.0, life + 0.4); hud.health = life
-	_say({shotgun = "Shotgun", mg = "Machine gun", explosive = "Exploding rounds", rounds = "Ammunition", medkit = "Patched up"}[what]); _count_rounds()
+		_: owned[gun_] = true; spare[gun_] += Guns.ALL[gun_].found; left[gun_] = Guns.ALL[gun_].rounds; _take(gun_)
+	_say(Guns.ALL[gun_].n if gun_ >= 0 else {rounds = "Ammunition", medkit = "Patched up"}[what]); _count_rounds()
+## The same number of spare rounds for every gun that can run out.
+func _spare(n: int) -> Array: return Guns.each("take").map(func(t): return -1 if t == "" else n)
 
 var _note_until := 0.0
 func _say(s: String) -> void: hud.stage = s; _note_until = clock + 1.8
-func _count_rounds() -> void: hud.stock(spare[tool], range(4).map(func(k): return -1 if not owned[k] else left[k] + maxi(spare[k], 0))); hud.ammo(left[tool], ROUNDS[tool], tool)
+func _count_rounds() -> void: hud.stock(spare[tool], range(owned.size()).map(func(k): return -1 if not owned[k] else left[k] + maxi(spare[k], 0))); hud.ammo(left[tool], Guns.ALL[tool].rounds, tool)
 
 func _hud() -> void:
 	super(); ui.root.visible = false
@@ -93,7 +93,7 @@ func _hud() -> void:
 
 func _sounds() -> void:
 	super()
-	for k in SHOTS: var p := AudioStreamPlayer.new(); p.stream = load("res://sound/%s.wav" % SHOTS[k]); p.volume_db = -5; p.max_polyphony = 4; p.bus = "SFX"; add_child(p); snd[k] = p
+	for g in Guns.ALL + [{sound = "thump", wav = "thud"}]: var p := AudioStreamPlayer.new(); p.stream = load("res://sound/%s.wav" % g.wav); p.volume_db = -5; p.max_polyphony = 4; p.bus = "SFX"; add_child(p); snd[g.sound] = p
 	for k in ["dry", "clack"]: var p := AudioStreamPlayer.new(); p.stream = load("res://sound/%s.wav" % k); p.volume_db = -6; p.bus = "SFX"; add_child(p); snd[k] = p
 
 ## Run by the menu (scripts/game/demons/mode.gd): get everything ready, wait for begin(), and leave dying, pausing and starting again to it.
@@ -169,7 +169,7 @@ func _warm_up() -> void:
 		if k < 2: others[k].fighter.hold(["rifle", "shotgun"][k])
 	others[0].body.sync(); others[0].halve(); for i in 2: await get_tree().process_frame      # cut in two: 3.5 s of shaders if the first one happens in a fight
 	for g in others: g.restore(); _park(g)
-	gun.hold(0, true); p.restore(); _park(p); life = 1.0; hud.health = 1.0; hud.score = 0; hud.combo = 0; shake = 0.0; _fill(); left = ROUNDS.duplicate(); _count_rounds(); await get_tree().process_frame; _ready_now()
+	gun.hold(0, true); p.restore(); _park(p); life = 1.0; hud.health = 1.0; hud.score = 0; hud.combo = 0; shake = 0.0; _fill(); left = Guns.each("rounds"); _count_rounds(); await get_tree().process_frame; _ready_now()
 
 func _ready_now() -> void:
 	tally = {score = 0, killed = 0, halls = 0, shots = 0, hits = 0}; warming = false; warmed = true; hud_name()
@@ -230,11 +230,11 @@ func _unhandled_input(e: InputEvent) -> void:
 		else: trigger = true; _pull(); cool = 1.0 / maxf(TOOLS[tool].rate, 1.0)
 	elif e.is_action_pressed("reload"): _reload()
 	elif e.is_action_pressed("weapon_next") or e.is_action_pressed("weapon_prev"):
-		var step := 1 if e.is_action_pressed("weapon_next") else 3; var k := (tool + step) % 4
-		while not owned[k]: k = (k + step) % 4
+		var step := 1 if e.is_action_pressed("weapon_next") else owned.size() - 1; var k := (tool + step) % owned.size()
+		while not owned[k]: k = (k + step) % owned.size()
 		_take(k)
 	elif e.is_action_pressed("slow"): scale_t = 1.0 if scale_t < 1.0 else 0.15
-	for i in 4: if e.is_action_pressed("weapon_%d" % (i + 1)) and owned[i]: _take(i)
+	for i in owned.size(): if e.is_action_pressed("weapon_%d" % (i + 1)) and owned[i]: _take(i)
 	if e is InputEventKey and e.pressed and not e.echo:      # and for trying things out
 		match e.keycode:
 			KEY_ESCAPE: Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; trigger = false
@@ -247,7 +247,7 @@ func _unhandled_input(e: InputEvent) -> void:
 			KEY_H: queue.append(_enter_torn)
 			KEY_Y: queue.append(_enter_two)
 			KEY_N: queue.append(func(): left_here = 0; for d in demons.duplicate(): _leave(d))
-			KEY_0: owned = [true, true, true, true]; spare = [-1, 60, 300, 60]
+			KEY_0: owned.fill(true); for k in spare.size(): if spare[k] >= 0: spare[k] = Guns.ALL[k].lots
 			KEY_EQUAL, KEY_KP_ADD: most = mini(most + 1, 12); _say("Up to %d at once" % most)
 			KEY_MINUS, KEY_KP_SUBTRACT: most = maxi(most - 1, 1); _say("Up to %d at once" % most)
 			KEY_L: high = not high; GameSettings.set_value("graphics", "high" if high else "low"); for h in halls: if h: h.quality = "high" if high else "low"
@@ -395,7 +395,7 @@ var slide := 0.0; var moving := []; var leg := 0; var fade := 0.0; var trip := "
 ## One walk without a cut: to the door that has just opened, down the passage, and out into the next hall. The halls change over while both doors are shut.
 func _set_off() -> void:
 	var door := Vector3(Dockyard.EXIT.x - 0.9, 0, Dockyard.EXIT.z); Crowd.room = _mine[hall]; moving = Crowd.path(Vector3(eye.x, 0, eye.z), door); Crowd.room = _ways[hall]; moving.append(door); for z in [-0.8, -2.6, -Passage.LONG + 1.35]: moving.append(AT_EXIT * Vector3(0, 0, z))
-	trip = "leaving"; way_out.swing(0, true); fx.sound("door_open", AT_EXIT.origin + Vector3.UP, 4.0); _say("Go on"); if left[tool] < ROUNDS[tool]: _reload()
+	trip = "leaving"; way_out.swing(0, true); fx.sound("door_open", AT_EXIT.origin + Vector3.UP, 4.0); _say("Go on"); if left[tool] < Guns.ALL[tool].rounds: _reload()
 
 func _on_the_way(dt: float) -> void:
 	match trip:
@@ -453,25 +453,25 @@ func _take(kind: int) -> void:
 	tool = kind; trigger = false; reloading = 0.0; gun.hold(kind); _count_rounds()
 
 func _reload() -> void:
-	if reloading > 0.0 or left[tool] >= ROUNDS[tool] or over or spare[tool] == 0: return
-	reloading = RELOAD[tool]; gun.reload(reloading); hud.reload(false); _play("clack")
+	if reloading > 0.0 or left[tool] >= Guns.ALL[tool].rounds or over or spare[tool] == 0: return
+	reloading = Guns.ALL[tool].reload; gun.reload(reloading); hud.reload(false); _play("clack")
 
 func _loaded() -> void:
-	var n: int = ROUNDS[tool] - left[tool]; if spare[tool] >= 0: n = mini(n, spare[tool]); spare[tool] -= n
+	var n: int = Guns.ALL[tool].rounds - left[tool]; if spare[tool] >= 0: n = mini(n, spare[tool]); spare[tool] -= n
 	left[tool] += n; _count_rounds()
-	if spare[tool] == 0 and n > 0: _say("Last of the %s" % ["", "exploding rounds", "machine gun rounds", "shotgun shells"][tool])
+	if spare[tool] == 0 and n > 0: _say("Last of the %s" % Guns.ALL[tool].ammo)
 
 var _counted := false      # this shot has already hit somebody (nine pellets are one shot)
 func _pull(at = null) -> void:
 	if reloading > 0.0 or tuck > 0.35: return
 	if left[tool] <= 0:
 		_play(EMPTY_SOUND); trigger = false; hud.reload(true)
-		if spare[tool] == 0: _say("Out of %s" % ["", "exploding rounds", "machine gun rounds", "shotgun shells"][tool]); _take(0)
+		if spare[tool] == 0: _say("Out of %s" % Guns.ALL[tool].ammo); _take(0)
 		return
 	if aims: aims.fired()
-	tally.shots += 1; _counted = false; left[tool] -= 1; gun.fire(left[tool] == 0); _count_rounds(); cross.spread = minf(cross.spread + [7, 9, 3, 14][tool], 22); aim(get_viewport().get_visible_rect().size * 0.5 if at == null else at)
+	tally.shots += 1; _counted = false; left[tool] -= 1; gun.fire(left[tool] == 0); _count_rounds(); cross.spread = minf(cross.spread + Guns.ALL[tool].wide, 22); aim(get_viewport().get_visible_rect().size * 0.5 if at == null else at)
 
-func aim(at: Vector2) -> void: var was := climb; climb = 0.0; super(at); climb = minf(was + [0.9, 1.3, 0.45, 2.2][tool], 4.0)
+func aim(at: Vector2) -> void: var was := climb; climb = 0.0; super(at); climb = minf(was + Guns.ALL[tool].climb, 4.0)
 
 ## The first thing on this line that stops a bullet: wall, crate or something loose.
 ## The lamp under the barrel: it shows you what you point at, and swings away when you reload.
@@ -581,7 +581,7 @@ func _hurt(much: float, from: Vector3) -> void:
 func _again() -> void:
 	queue.append(func():
 		for d in demons.duplicate(): _leave(d)
-		over = false; life = 1.0; hud.health = 1.0; hud.score = 0; hud.combo = 0; lap = 0; left = ROUNDS.duplicate(); spare = [-1, 0, 0, 0]; owned = [true, false, false, false]; tool = 0; gun.hold(0); eye = STAND; face_yaw = 0.0; face_pitch = -0.04; moving = []; trip = ""; pace = Vector3.ZERO; fade = 0.0; _go_to(0); _count_rounds())
+		over = false; life = 1.0; hud.health = 1.0; hud.score = 0; hud.combo = 0; lap = 0; left = Guns.each("rounds"); spare = _spare(0); owned = Guns.each("take").map(func(t): return t == ""); tool = 0; gun.hold(0); eye = STAND; face_yaw = 0.0; face_pitch = -0.04; moving = []; trip = ""; pace = Vector3.ZERO; fade = 0.0; _go_to(0); _count_rounds())
 
 # ---- each frame
 
@@ -661,7 +661,7 @@ func _watch(a: PackedStringArray) -> void:
 		if clock > next:
 			next += 1.0; seen += 1
 			if shoot and demons.size():
-				var d: DemonView = demons.pick_random(); d.body.sync(); if left[tool] <= 0: left[tool] = ROUNDS[tool]; tool = (tool + 1) % 4; gun.hold(tool, true)
+				var d: DemonView = demons.pick_random(); d.body.sync(); if left[tool] <= 0: left[tool] = Guns.ALL[tool].rounds; tool = (tool + 1) % owned.size(); gun.hold(tool, true)
 				_pull(cam.unproject_position(d.to_global(d.body.bone_middle(randi() % d.body.bones().size()))))
 			if seen % 4 == 0: print("%.0f s danger %.1f left %d life %.2f score %d  " % [clock, danger, left_here, life, hud.score], demons.map(func(d): d.body.sync(); var p: Vector3 = d.to_global(d.body.position()); return "%s %s%s %.1f,%.1f %s%s" % [d.fighter.weapon, d.mind.nature_name.left(1), "!" if d.manner.hurry else "?" if d.manner.fast else "", p.x, p.z, d.mind.now, " DEAD" if d.dead else ""]))
 		if out != "-" and n < pics.size() and clock > pics[n]:
@@ -689,7 +689,7 @@ func _routes(secs: float) -> void:
 
 ## -- shots : each kind of shot at a chosen bone, and what came of it
 func _shots() -> void:
-	next_at = 1e9; left_here = 99; owned = [true, true, true, true]
+	next_at = 1e9; left_here = 99; owned.fill(true)
 	for c in [["bare", "head", 0], ["bare", "head", 1], ["bare", "head", 2], ["bare", "head", 3], ["bare", "tibia_r", 0], ["bare", "femur_l", 1], ["bare", "humerus_r", 3], ["club", "hand", 0], ["gun", "hand", 2], ["gun", "weapon", 0]]:
 		_enter(c[0], Vector3(0, 0, 0)); var d := demons[0]; tool = c[2]; for i in 60: d.body.sync(); d.fighter.watch(); d.refresh(1.0); _pose(d, d.body.status().time); d.body.advance(2)
 		var n := 0; var end := ""
@@ -709,7 +709,7 @@ func _shots() -> void:
 ## -- off [picture folder] : shoot at limbs until they come off
 func _offs(out: String) -> void:
 	dock.quality = "low"; if out != "-": RenderingServer.render_loop_enabled = false
-	next_at = 1e9; left_here = 99; owned = [true, true, true, true]; var pic := 0
+	next_at = 1e9; left_here = 99; owned.fill(true); var pic := 0
 	for c in [["club", "humerus_r", 1], ["bare", "ulna_l", 3], ["bare", "tibia_r", 0], ["gun", "femur_l", 1], ["bare", "humerus_l", 2], ["bare", "neck", 3], ["bare", "lumbar2", 1], ["gun", "lumbar2", 3]]:
 		_enter(c[0], Vector3(0, 0, 1.2)); var d := demons[0]; tool = c[2]; for i in 60: d.body.sync(); d.fighter.watch(); d.refresh(1.0); _pose(d, d.body.status().time); d.body.advance(2)
 		var n := 0; var bone := d._bone(c[1]); var at_rest: Vector3 = d.body.bind(bone).affine_inverse() * (d.body.bone_pose(bone).affine_inverse() * d.body.bone_middle(bone))
@@ -754,7 +754,7 @@ func _looks(out: String) -> void:
 
 ## -- hitch : where the time goes when you shoot one (milliseconds, processor side)
 func _hitch() -> void:
-	next_at = 1e9; left_here = 99; owned = [true, true, true, true]; var us := func() -> float: return Time.get_ticks_usec() / 1000.0
+	next_at = 1e9; left_here = 99; owned.fill(true); var us := func() -> float: return Time.get_ticks_usec() / 1000.0
 	for round_ in 2:
 		_enter("bare", Vector3(0, 0, 0)); var d := demons[0]; d.body.sync()
 		var tick := func(n: int) -> float: d.body.sync(); d.fighter.watch(); d.refresh(1.0); _pose(d, d.body.status().time); var t0: float = us.call(); d.body.advance(n); d.body.sync(); return us.call() - t0
@@ -809,7 +809,7 @@ func _walk_pics(out: String) -> void:
 ## -- duel <dir|-> : the two-headed one comes at you; one head is shot out on the way, the other later. Through your eyes, 12.5 pictures a second
 func _duel(out: String) -> void:
 	if out != "-": DirAccess.make_dir_recursive_absolute(out)
-	left_here = 99; next_at = 1e9; owned = [true, true, true, true]
+	left_here = 99; next_at = 1e9; owned.fill(true)
 	while warming: await get_tree().process_frame
 	for i in 3: await get_tree().process_frame
 	RenderingServer.render_loop_enabled = false; seed(int(OS.get_environment("SEED")) if OS.has_environment("SEED") else 3); clock = 1.0; eye = STAND + Vector3(0.3, 0, -0.2); up = eye; _enter_two("bare", Vector3(0.6, 0, -2.2)); var d: DemonView = demons[0]; d.mind.nature_name = "steady"; d.mind.nature = Mind.NATURES.steady

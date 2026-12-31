@@ -5,7 +5,7 @@ var cam := Camera3D.new()
 var hud := Hud.new()
 var warn := Warning.new()
 var me := FirstPerson.new()
-var left := 6; var full := [6, 6, 30, 8]; var wait := 0.0; var busy := 0.0; var clock := 0.0
+var left := 6; var full := Guns.each("rounds"); var wait := 0.0; var busy := 0.0; var clock := 0.0
 var out := ""
 var only := ""
 

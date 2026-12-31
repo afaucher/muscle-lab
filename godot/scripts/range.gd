@@ -9,15 +9,11 @@ var flash := OmniLight3D.new(); var spurts := []; var ui := {}; var fell_note :=
 ## hole = radius torn in the muscle (metres), kick = push along the shot (newton-seconds), rate = shots a second (0 = one per click)
 ## A round is energy. joules = what it has at the muzzle. soak = metres of flesh that take two thirds of it: short for a round that opens up and stays in, long for one that
 ## punches through. What a muscle soaks up is what tears it; bone takes a fixed share (BONE), torn flesh half as much as whole. The exploding round bursts at the first thing it meets
-const TOOLS := [
-	{n = "Pistol", joules = 500.0, soak = 0.03, rip = 0.22, bone = 0.6, skull = 1.0, d = "One clean hole", hole = 0.021, kick = 8.0, stun = Vector2(0.7, 0.12), rate = 0.0, pellets = 1, spread = 0.0, blast = 0.0},
-	{n = "Exploding rounds", joules = 0.0, soak = 0.01, rip = 0.85, bone = 1.3, skull = 1.6, d = "Bursts inside the flesh and takes the deep muscles too", hole = 0.024, kick = 30.0, stun = Vector2(0.95, 0.45), rate = 0.0, pellets = 1, spread = 0.0, blast = 0.062},
-	{n = "Machine gun", joules = 1700.0, soak = 0.115, rip = 0.12, bone = 0.35, skull = 0.8, d = "Hold to fire. The aim climbs", hole = 0.014, kick = 4.5, stun = Vector2(0.5, 0.08), rate = 11.0, pellets = 1, spread = 0.007, blast = 0.0},
-	{n = "Shotgun", joules = 220.0, soak = 0.055, rip = 0.09, bone = 0.3, skull = 0.75, d = "Nine pellets that spread with distance", hole = 0.013, kick = 4.5, stun = Vector2(0.8, 0.3), rate = 0.0, pellets = 9, spread = 0.03, blast = 0.0},
+const TOOLS := Guns.ALL + [      # your guns, and two more tools that only the range has
 	{n = "Seize", d = "The muscle cramps and won't let go", hole = 0.0, kick = 1.0, rate = 0.0, pellets = 1, spread = 0.0, blast = 0.0},
 	{n = "Shove", d = "Pushes without hurting. Hold Shift to shove hard", hole = 0.0, kick = 11.0, rate = 0.0, pellets = 1, spread = 0.0, blast = 0.0}]
-const SEIZE := 4
-const SHOVE := 5
+static var SEIZE := Guns.ALL.size()
+static var SHOVE := SEIZE + 1
 const HOLE := 0.021
 var trigger := false; var cool := 0.0; var climb := 0.0; var dice := RandomNumberGenerator.new()
 
@@ -99,7 +95,7 @@ func _unhandled_input(e: InputEvent) -> void:
 			MOUSE_BUTTON_WHEEL_DOWN: dist = minf(6.0, dist * 1.1)
 	elif e is InputEventKey and e.pressed and not e.echo:
 		match e.keycode:
-			KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6: tool = e.keycode - KEY_1; trigger = false
+			var key when key >= KEY_1 and key < KEY_1 + TOOLS.size(): tool = e.keycode - KEY_1; trigger = false
 			KEY_SPACE: scale_t = 1.0 if scale_t < 1.0 else 0.12
 			KEY_ESCAPE: Engine.time_scale = 1.0; get_tree().change_scene_to_file("res://scenes/menu.tscn")
 			KEY_F: frozen = not frozen
@@ -123,7 +119,7 @@ func _reset() -> void:
 func aim(at: Vector2) -> void:
 	var w: Dictionary = TOOLS[tool]; at.y -= climb * 26.0; var o := cam.project_ray_origin(at); var d := cam.project_ray_normal(at); var right := cam.global_basis.x; var up := cam.global_basis.y
 	for i in w.pellets: var a := dice.randf() * TAU; var r: float = sqrt(dice.randf()) * w.spread; var dd := (d + right * cos(a) * r + up * sin(a) * r).normalized(); var k := tool; var hard := Input.is_key_pressed(KEY_SHIFT); queue.append(func(): _aimed(o, dd, k, hard))
-	if tool < SEIZE: flash.light_energy = [3.0, 4.5, 2.2, 6.0][tool]; shake = [1.0, 1.4, 0.45, 2.0][tool]; climb = minf(climb + (0.35 if w.rate > 0.0 else 0.0), 3.0); _play(["shot", "boom", "tick", "blast"][tool])
+	if tool < SEIZE: flash.light_energy = w.light; shake = w.shake; climb = minf(climb + (0.35 if w.rate > 0.0 else 0.0), 3.0); _play(w.sound)
 	else: shake = 0.3; _play("thump")
 
 func _aimed(o: Vector3, d: Vector3, kind: int, hard: bool) -> void:
