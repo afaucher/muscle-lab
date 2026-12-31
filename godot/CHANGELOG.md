@@ -59,6 +59,7 @@ the new version and the section becomes the GitHub release notes.
 - Every demon made its own copy of all the meshes and shaders. They share one, and loading is about a quarter shorter.
 - Everything froze for about a second when more demons were about than there were bodies ready: the longest dead one is used again instead.
 - A blast looks only at the muscles within its reach, and finds exactly the same ones, four to nine times as fast. A shotgun to the head could hold a picture up for about 80 ms.
+- Choosing the muscles for a step skips the joints a muscle does not cross: a walking demon's physics takes about a quarter less time again, and picks the same muscles to within a ten-thousandth.
 - `demon.windows.dll` is built with a newer GCC for processors with AVX2 (Intel from 2013, AMD from 2015; some cheap Intel ones never had it). A tick takes about a quarter less time and the slowest ones over a third less. The game no longer starts on older processors. `godot/native/Makefile` builds it.
 - The physics takes a quarter to a third less time, in the game and in the trainer, and does exactly the same.
 - Shots at a demon standing at an angle pushed and tore up to 45 degrees off the line you fired along.

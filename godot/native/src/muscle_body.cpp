@@ -414,21 +414,24 @@ const GaitInfo gaitInfo[Gait::N] = {{"width", .1, .34, .03}, {"swing_r", .18, .8
 
 // Movement and muscles chosen together: the accelerations asked for (H, rhs) are traded off knowing what each muscle has left and
 // that the floor only pushes, so a missing muscle changes how it moves instead of being discovered too late.
+// A muscle crosses a few joints only, so its column stays a short list, and only those that come on or go off between rounds change K.
 void MuscleBody::solveWhole(VectorXd rest, const double *stillBias) {
 	int N = C.size(); for (int j = 0; j < nv; j++) if (col[j] >= 0) rest[col[j]] += gv[j] * (d->qfrc_bias[j] - stillBias[j]);   // the swing of moving limbs
 	VectorXd Dr = VectorXd::Zero(n); for (int j = 0; j < nv; j++) if (col[j] >= 0) Dr[col[j]] += gv[j] * gv[j] * m->dof_damping[j];
-	auto Lh = H.llt(); VectorXd need = Mr * Lh.solve(rhs) + rest; MatrixXd P = Mr * Lh.solve(Mr); P = .5 * (P + P.transpose()).eval(); for (int k = 0; k < n; k++) P(k, k) += (isRoot[k] ? 1 / .36 : Mr(k, k) * 20 + .4 * Dr[k] + 1e-3) / (run ? stride.strict : now().strict); // a missing newton-metre costs what it does to the movement
-	auto Lp = P.llt(); const double e0 = run ? stride.economy : now().economy, s0 = e0 * .75;
-	vector<int> id; for (int i = 0; i < N; i++) if (i >= nu || (health[i] > 0 && seized[i] <= 0 && C[i].k)) id.push_back(i); int na = id.size(); MatrixXd Z = MatrixXd::Zero(n, na); VectorXd e(na), ub(na), off(na), v(na), u(na);
-	for (int j = 0; j < na; j++) { const Col &c = C[id[j]]; for (int p = 0; p < c.k; p++) Z(c.idx[p], j) = c.v[p]; bool mus = id[j] < nu; e[j] = mus ? e0 + s0 : 4e-3; ub[j] = mus ? health[id[j]] : 30; off[j] = mus ? s0 * d->act[id[j]] / e[j] : 0; }
-	Lp.matrixL().solveInPlace(Z); VectorXd b = Lp.matrixL().solve(need);
-	if (yw.size() != n) yw = VectorXd::Zero(n); v.noalias() = Z.transpose() * yw; v = v.cwiseQuotient(e) + off; double tol = 1e-4 * (1 + b.cwiseAbs().maxCoeff()); VectorXd t(na); MatrixXd K(n, n), Za(n, na);
+	LLT<MatrixXd> L(H); VectorXd need = Mr * L.solve(rhs) + rest; MatrixXd W = Mr, P = MatrixXd::Zero(n, n); L.matrixL().solveInPlace(W); P.selfadjointView<Lower>().rankUpdate(W.transpose()); for (int k = 0; k < n; k++) P(k, k) += (isRoot[k] ? 1 / .36 : Mr(k, k) * 20 + .4 * Dr[k] + 1e-3) / (run ? stride.strict : now().strict); // a missing newton-metre costs what it does to the movement
+	LLT<MatrixXd> Lp(P); const double e0 = run ? stride.economy : now().economy, s0 = e0 * .75;
+	vector<int> id; for (int i = 0; i < N; i++) if (i >= nu || (health[i] > 0 && seized[i] <= 0 && C[i].k)) id.push_back(i); int na = id.size(); VectorXd e(na), ub(na), off(na), v(na), u(na), t(na);
+	for (int j = 0; j < na; j++) { bool mus = id[j] < nu; e[j] = mus ? e0 + s0 : 4e-3; ub[j] = mus ? health[id[j]] : 30; off[j] = mus ? s0 * d->act[id[j]] / e[j] : 0; }
+	auto At = [&](const VectorXd &z, VectorXd &r) { for (int j = 0; j < na; j++) { const Col &c = C[id[j]]; double s = 0; for (int p = 0; p < c.k; p++) s += c.v[p] * z[c.idx[p]]; r[j] = s; } };
+	if (yw.size() != n) yw = VectorXd::Zero(n); VectorXd z = Lp.matrixU().solve(yw), Pz = P.selfadjointView<Lower>() * z - need; At(z, v); v = v.cwiseQuotient(e) + off; const double tol = 1e-4 * (1 + Lp.matrixL().solve(need).cwiseAbs().maxCoeff()); vector<char> in(na, 0); MatrixXd K = P; double *k_ = K.data();
 	for (iters = 0; iters < 30; iters++) {
-		t = v.cwiseMax(0.).cwiseMin(ub); VectorXd g = yw - b; g.noalias() += Z * t; if (g.cwiseAbs().maxCoeff() < tol) break; int k = 0; for (int j = 0; j < na; j++) if (v[j] > 0 && v[j] < ub[j]) Za.col(k++) = Z.col(j) / sqrt(e[j]);
-		if (getenv("DBG")) printf("  it %d g %.3g b %.3g active %d of %d\n", iters, g.cwiseAbs().maxCoeff(), b.cwiseAbs().maxCoeff(), k, na); K.setIdentity(); if (k) K.selfadjointView<Lower>().rankUpdate(Za.leftCols(k)); VectorXd dy = -K.selfadjointView<Lower>().llt().solve(g); u.noalias() = Z.transpose() * dy; double c0 = dy.dot(yw - b), c1 = dy.squaredNorm();
-		auto slope = [&](double q) { double s = c0 + q * c1; for (int j = 0; j < na; j++) s += u[j] * clamp(v[j] + q * u[j] / e[j], 0., ub[j]); return s; }; double q = 1; if (slope(1) > 0) { double l = 0, h = 1; for (int i = 0; i < 50; i++) { q = .5 * (l + h); if (slope(q) < 0) l = q; else h = q; } } if (getenv("DBG")) { int gi; g.cwiseAbs().maxCoeff(&gi); printf("     step %.3g row %d (%s) slope0 %.3g slope1 %.3g\n", q, gi, mj_id2name(m, mjOBJ_JOINT, ind[gi]), slope(0), slope(1)); } yw += q * dy; v += q * u.cwiseQuotient(e);
+		t = v.cwiseMax(0.).cwiseMin(ub); VectorXd g = Pz; for (int j = 0; j < na; j++) if (t[j]) { const Col &c = C[id[j]]; for (int p = 0; p < c.k; p++) g[c.idx[p]] += c.v[p] * t[j]; }
+		if (Lp.matrixL().solve(g).cwiseAbs().maxCoeff() < tol) break;
+		for (int j = 0; j < na; j++) { char on = v[j] > 0 && v[j] < ub[j]; if (on == in[j]) continue; in[j] = on; const Col &c = C[id[j]]; for (int p = 0; p < c.k; p++) { const double s = (on ? 1 : -1) * c.v[p] / e[j]; const int r = c.idx[p]; for (int q = 0; q < c.k; q++) if (c.idx[q] <= r) k_[c.idx[q] * n + r] += s * c.v[q]; } }
+		L.compute(K.selfadjointView<Lower>()); VectorXd dz = -L.solve(g), Pd = P.selfadjointView<Lower>() * dz; At(dz, u); const double c0 = dz.dot(Pz), c1 = dz.dot(Pd);
+		auto slope = [&](double q) { return c0 + q * c1 + (u.array() * (v + q * u.cwiseQuotient(e)).array().max(0.).min(ub.array())).sum(); }; double q = 1; if (slope(1) > 0) { double l = 0, h = 1; for (int i = 0; i < 50; i++) { q = .5 * (l + h); if (slope(q) < 0) l = q; else h = q; } } z += q * dz; Pz += q * Pd; v += q * u.cwiseQuotient(e);
 	}
-	t = v.cwiseMax(0.).cwiseMin(ub); a.setZero(nu); VectorXd f = -rest; floorN = 0; for (int j = 0; j < na; j++) { const Col &c = C[id[j]]; for (int p = 0; p < c.k; p++) f[c.idx[p]] += c.v[p] * t[j]; if (id[j] < nu) a[id[j]] = t[j]; else floorN += 100 * t[j]; } jointAcc = Mr.llt().solve(f); asked = need; resid = need - rest - f;
+	yw = Lp.matrixU() * z; t = v.cwiseMax(0.).cwiseMin(ub); a.setZero(nu); VectorXd f = -rest; floorN = 0; for (int j = 0; j < na; j++) { const Col &c = C[id[j]]; for (int p = 0; p < c.k; p++) f[c.idx[p]] += c.v[p] * t[j]; if (id[j] < nu) a[id[j]] = t[j]; else floorN += 100 * t[j]; } jointAcc = Mr.llt().solve(f); asked = need; resid = need - rest - f;
 }
 
 std::vector<int> halveModel(mjModel *m, mjData *scratch, std::vector<char> &gone) {
