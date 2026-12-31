@@ -151,6 +151,7 @@ func _warm_up() -> void:
 	for i in range(0, p.parts.size(), 9): p._open(i)
 	var o := cam.global_position; var q := p.to_global(p.body.bone_middle(p.head_bone)); var h := p.shoot(o, (q - o).normalized()); if not h.is_empty(): p.face.shot(h, (q - o).normalized(), 0.012)
 	if not p.face.crack(DemonFace._shared.points[0], 0.012) and p.face.holes.is_empty(): push_warning("loading broke no skull: the first head shot will freeze the game")
+	p.face._spray(Vector3(0, 1.6, 0.1), Vector3.UP, true, 1.0)      # the first bone chips take 9 ms
 	for i in 2: await get_tree().process_frame      # draw the wounds and the broken skull once as they are: the cut below gives them other shaders
 	var b := p._bone("humerus_r"); var at: Vector3 = p.body.bind(b).affine_inverse() * (p.body.bone_pose(b).affine_inverse() * p.body.bone_middle(b)); p._off(b, at, p.body.level(b, at), Vector3.FORWARD, 1.0)
 	for n in fx._pools: for i in fx._pools[n].size(): fx.throw(n, Vector3(0.2 * i - 0.6, 1.2, 0.5), Vector3.UP)
@@ -593,8 +594,9 @@ func _process(dt: float) -> void:
 		if reloading <= 0.0: _loaded(); _play("clack")
 	if clock > combo_until and hud.combo > 0: hud.combo = 0
 	if _note_until > 0.0 and clock > _note_until and not over: _note_until = 0.0; hud_name()
-	_walk_on(t); dark.color.a = fade; _aim_cam(); gun.aim(cam.global_position + cam.global_basis * Vector3(0, 0, -12.0)); _shine(t); _my_body(t); fx.step(t, s); loose.step(t); PhysicsServer3D.set_active(s > 0.0)
-	_crowd(t); _warnings(); if aims: aims.step(t)
+	var a0 := Time.get_ticks_usec(); _walk_on(t); dark.color.a = fade; _aim_cam(); gun.aim(cam.global_position + cam.global_basis * Vector3(0, 0, -12.0)); _shine(t); _my_body(t); fx.step(t, s); loose.step(t); PhysicsServer3D.set_active(s > 0.0); _part("you", a0)
+	_crowd(t); a0 = Time.get_ticks_usec(); _warnings(); if aims: aims.step(t)
+	_part("signs", a0)
 
 func _crowd(dt: float) -> void:
 	_tell_minds()
@@ -602,9 +604,17 @@ func _crowd(dt: float) -> void:
 	for d in demons:
 		var a0 := Time.get_ticks_usec(); d.gather(dt); _part("waiting", a0); a0 = Time.get_ticks_usec(); d.eyes.look = cam.global_position; d.eyes.alive = not d.dead; d.eyes.step(dt); d.fighter.watch(); _drive(d, dt); var l := d.body.lumps(); for i in l.size(): if i != 2: lumps.append([d.to_global(l[i]), Crowd.SIZE[i]])
 		_part("minds", a0)
-	var a1 := Time.get_ticks_usec(); loose.wade(lumps); _part("wade", a1); a1 = Time.get_ticks_usec(); _blood = 0; _between(); _part("shots", a1); a1 = Time.get_ticks_usec(); _direct(); _part("director", a1)
-	if demons.size() > 1 and dt > 0.0: Crowd.part(demons, maxf(0.01, dt))
+	var a1 := Time.get_ticks_usec(); loose.wade(lumps); _part("wade", a1); a1 = Time.get_ticks_usec(); if not _landing: _blood = 0
+	_land(); _part("shots", a1); a1 = Time.get_ticks_usec(); _direct(); _part("director", a1)
+	a1 = Time.get_ticks_usec(); if demons.size() > 1 and dt > 0.0: Crowd.part(demons, maxf(0.01, dt))
 	for d in demons: d.launch(_pose)
+	_part("poses", a1)
+
+## A load of shot lands over three frames, not all in one: a pellet through a skull takes up to 8 ms. What comes off comes off when the last one is in.
+var at_once := 3; var _landing := false      # pellets a frame; more of them to come
+func _land() -> void:
+	var now := queue.slice(0, at_once); queue = queue.slice(at_once); for c in now: c.call()
+	_landing = queue.size() > 0; if not _landing: _fall_off()
 
 ## Your body goes where your eyes go; whoever has hold of you pulls it their way, and slows you down.
 func _my_body(t: float) -> void:

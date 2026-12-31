@@ -3,7 +3,7 @@ extends "res://scripts/stage.gd"
 ##   godot --path godot res://peak_test.tscn -- peak        needs a graphics card. SECS=45 of play, OVER=40 ms is slow, HALL=0..3, SEED
 var SECS := float(OS.get_environment("SECS")) if OS.has_environment("SECS") else 45.0
 var OVER := float(OS.get_environment("OVER")) if OS.has_environment("OVER") else 40.0
-var _man: Gunner; var _did := []; var _all := []; var _last := 0; var _kinds := {}; var _swap := 8.0; var _done := false
+var _man: Gunner; var _did := []; var _all := []; var _last := 0; var _kinds := {}; var _swap := 8.0; var _done := false; var _man_ms := 0.0      # what the stand-in player costs: the real game has none of it
 const MADE := {canvas = RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_CANVAS, mesh = RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_MESH, surface = RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_SURFACE, draw = RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_DRAW, special = RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_SPECIALIZATION}
 func _ready() -> void:
 	var from := Time.get_ticks_msec(); seed(int(OS.get_environment("SEED")) if OS.has_environment("SEED") else 7); super(); Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; GameSettings.apply(GameSettings.load_settings()); DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
@@ -12,7 +12,7 @@ func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; aims = null; owned = [true, true, true, true]; spare = [-1, 999, 999, 999]
 	if OS.has_environment("HALL"): _go_to(int(OS.get_environment("HALL")))
 	if OS.has_environment("PIECES"): await _pieces_of_hits(); get_tree().quit(); return
-	_man = Gunner.new(self, AimLog.player()); _man.again(7); clock = 0.0; next_at = 0.5; _last = 0; print("%s, %d x %d, %d bodies ready" % [RenderingServer.get_video_adapter_name(), get_viewport().size.x, get_viewport().size.y, pool.size()])
+	_man = Cheap.new(self, AimLog.player()); _man.again(7); clock = 0.0; next_at = 0.5; _last = 0; print("%s, %d x %d, %d bodies ready" % [RenderingServer.get_video_adapter_name(), get_viewport().size.x, get_viewport().size.y, pool.size()])
 func _process(dt: float) -> void:
 	if _man == null or _done: super(dt); return
 	var now := Time.get_ticks_usec(); var made := {}
@@ -20,11 +20,11 @@ func _process(dt: float) -> void:
 	for k in MADE: _kinds[k] = RenderingServer.get_rendering_info(MADE[k])
 	if _last > 0:
 		var parts := {}; for k in _parts: if _parts[k] > 3.0: parts[k] = snappedf(_parts[k], 0.1)
-		_all.append({t = snappedf(clock, 0.01), ms = (now - _last) / 1000.0, gpu = snappedf(RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid()), 0.1), parts = parts, made = made, did = _did})
+		_all.append({t = snappedf(clock, 0.01), ms = (now - _last) / 1000.0 - _man_ms, gpu = snappedf(RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid()), 0.1), parts = parts, made = made, did = _did})
 	_last = now; _did = []; life = 1.0; held_by = null; left_here = maxi(left_here, 3)
 	if clock > SECS: _done = true; _report(); return
 	if clock > _swap: _swap += 8.0; _timed("take gun %d" % ((tool + 1) % 4), func(): _take((tool + 1) % 4))
-	_man.step(dt); super(dt)
+	var m0 := Time.get_ticks_usec(); _man.step(dt); _man_ms = (Time.get_ticks_usec() - m0) / 1000.0; super(dt)
 func _shaders() -> int: return MADE.values().reduce(func(n, k): return n + RenderingServer.get_rendering_info(k), 0)
 func _timed(what: String, f: Callable) -> void:
 	var t0 := Time.get_ticks_usec(); var n := _shaders(); f.call(); var ms := (Time.get_ticks_usec() - t0) / 1000.0; n = _shaders() - n
@@ -66,3 +66,15 @@ func _pieces_of_hits() -> void:
 			var n := _shaders(); var t0 := Time.get_ticks_usec(); q[1].call(); var ms := (Time.get_ticks_usec() - t0) / 1000.0; var here := _shaders() - n; t0 = Time.get_ticks_usec(); d.body.sync(); d.refresh(1.0); await get_tree().process_frame; await get_tree().process_frame
 			print("   %-10s %7.1f ms, made %d   then two frames %6.1f ms, made %d" % [q[0], ms, here, (Time.get_ticks_usec() - t0) / 1000.0, _shaders() - n - here])
 	for d in demons: d.body.sync()
+## The stand-in, but it looks for walls in the way of one demon a frame and not of all at once: that took up to 30 ms, more than the game itself.
+class Cheap extends Gunner:
+	var turn := 0
+	func _look() -> void:
+		var seen := {}; var all: Array = g.demons.filter(func(d): return d.visible); turn += 1
+		for k in all.size():
+			var d: DemonView = all[k]; var parts := Targets.of(d); var old: Dictionary = past[-1].seen.get(d, {}) if past.size() else {}; var open: Dictionary = old.get("open", {})
+			if turn % all.size() == k:
+				open = {}
+				for p in parts: var line: PackedVector3Array = parts[p]; open[p] = range(line.size()).filter(func(i): return g._wall(g.eye, (line[i] - g.eye).normalized(), line[i].distance_to(g.eye) - 0.08).is_empty())
+			seen[d] = {parts = parts, open = open, far = d.fighter.distance(Vector3(g.eye.x, 0, g.eye.z)), threat = d.mind.threat, dead = d.dead, armed = d.fighter.weapon == "gun", low = d.body.is_limp() or d.body.crawl_state().doing != "off", holds = g.held_by == d}
+		past.append({t = t, seen = seen}); while past.size() > 2 and past[1].t < t - me.react - 0.1: past.pop_front()

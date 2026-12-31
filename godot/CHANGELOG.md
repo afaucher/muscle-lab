@@ -46,6 +46,8 @@ the new version and the section becomes the GitHub release notes.
 - Spare rounds on the screen; light from lamps you can see and one under your gun; real relief in walls and floor.
 
 ### Fixed
+- A shotgun blast to the head no longer holds one frame up for 30 to 40 ms: the pellets land three a frame. The first bone chips are made while loading.
+- `peak_test.tscn` counted its own stand-in player, up to 30 ms a frame, as the game's time. The slow-frame log now also times your own movement, the poses and the warnings.
 - Demons with pistols stood aiming at you for ever and hardly ever fired. Gunmen turn to face you in less than half the time, raise a pistol while they turn, no longer fire a long gun that has jammed against their own arm, and open fire sooner and from further away.
 - Freezes in a fight: 0.3 s at the first head shot, 0.2 s at the first limb shot off, 3 s the first time one was cut in two, 0.15 s for each demon that came in with a rifle or shotgun, and 0.05 s when a dead one's body was used again. All of it is now made while loading, or out of sight.
 - Every demon made its own copy of all the meshes and shaders. They share one, and loading is about a quarter shorter.
