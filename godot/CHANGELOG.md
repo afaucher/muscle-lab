@@ -7,7 +7,8 @@ the new version and the section becomes the GitHub release notes.
 ## [Unreleased]
 
 ### Added
-- Bullets go through flesh. Each kind of round has its own reach: pistol 16 cm, machine gun 34 cm, shotgun pellet 7 cm; exploding rounds burst where they land. Bone slows them, torn muscle half as much as whole, and a pistol or machine-gun round with push left goes on into whoever stands behind.
+- Bullets carry energy, and muscle, bone and soft organs each soak some of it up; what a muscle soaks up is what tears it. A pistol round mostly stays in the chest, a machine-gun round goes through and on into whoever stands behind, and exploding rounds burst where they land.
+- `gpu.cmd`: what the graphics card spends its time on, one effect at a time. While you play, `coach/frames.jsonl` now also gets a line every ten seconds, slow or not.
 - A main menu, settings, controls you can change, a pause menu and a results board, from the
   [Godot multiplayer template](https://github.com/afaucher/Godot-multiplayer-template). Playing together is not switched on yet.
 - Demons cut off at the waist: they drag themselves along on their hands with their guts trailing behind, shoot from the floor and go for your ankles. They learned that crawl themselves.
@@ -27,6 +28,9 @@ the new version and the section becomes the GitHub release notes.
 - Spare rounds on the screen; light from lamps you can see and one under your gun; real relief in walls and floor.
 
 ### Fixed
+- Demons with pistols stood aiming at you for ever and hardly ever fired. Gunmen turn to face you in less than half the time, raise a pistol while they turn, no longer fire a long gun that has jammed against their own arm, and open fire sooner and from further away.
+- Everything froze for about a second when more demons were about than there were bodies ready: the longest dead one is used again instead.
+- The physics takes a quarter to a third less time, in the game and in the trainer, and does exactly the same.
 - Shots at a demon standing at an angle pushed and tore up to 45 degrees off the line you fired along.
 - Guns lying about no longer show through doors, walls, crates and steam. Bottles, bullet marks and steam are drawn in the right order.
 - The hall no longer opens with black smoke left over from loading.

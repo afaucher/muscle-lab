@@ -182,14 +182,22 @@ func _exit_tree() -> void:
 
 var _frame_at := 0; var _slow: FileAccess; var _parts := {}; var _slow_seen := 0; var _built := 0
 func _part(n: String, from: int) -> void: _parts[n] = _parts.get(n, 0.0) + (Time.get_ticks_usec() - from) / 1000.0
+var _all_ms: Array[float] = []; var _all_gpu := 0.0; var _sum_at := 0.0
+func _open_slow() -> void: var dir := ProjectSettings.globalize_path("res://").path_join("../coach"); if DirAccess.dir_exists_absolute(dir): _slow = FileAccess.open(dir.path_join("frames.jsonl"), FileAccess.WRITE)
 func _frame() -> void:
 	var now := Time.get_ticks_usec(); var ms := (now - _frame_at) / 1000.0; _frame_at = now; var made := 0
 	for k in [RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_CANVAS, RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_MESH, RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_SURFACE, RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_DRAW, RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_SPECIALIZATION]: made += RenderingServer.get_rendering_info(k)
 	if ms > 28.0 and ms < 5000.0 and clock > 0.5 and _slow_seen < 400:
 		_slow_seen += 1
 		if _slow == null:
-			var dir := ProjectSettings.globalize_path("res://").path_join("../coach"); if DirAccess.dir_exists_absolute(dir): _slow = FileAccess.open(dir.path_join("frames.jsonl"), FileAccess.WRITE)
+			_open_slow()
 		if _slow: _slow.store_line(JSON.stringify(_slow_line(ms, made))); _slow.flush()
+	if ms < 5000.0 and clock > 0.5: _all_ms.append(ms); _all_gpu += RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid())
+	if clock > _sum_at + 10.0 and _all_ms.size() > 5:      # and every ten seconds how it goes, slow or not
+		_all_ms.sort(); var n := _all_ms.size(); var line := {t = snappedf(clock, 0.1), hall = hall, frames = n, middle = snappedf(_all_ms[n / 2], 0.1), one_in_20 = snappedf(_all_ms[n * 19 / 20], 0.1), worst = snappedf(_all_ms[-1], 0.1), gpu = snappedf(_all_gpu / n, 0.1), bodies = demons.size(), size = [get_viewport().size.x, get_viewport().size.y]}
+		if _slow == null: _open_slow()
+		if _slow: _slow.store_line(JSON.stringify(line)); _slow.flush()
+		_sum_at = clock; _all_ms.clear(); _all_gpu = 0.0
 	_built = made; _parts.clear()
 func _slow_line(ms: float, made: int) -> Dictionary:
 	var q := {t = snappedf(clock, 0.1), ms = snappedf(ms, 0.1), bodies = demons.size(), standing = demons.filter(func(d): return not d.dead).size(), shaders_made = made - _built, draw_cpu = snappedf(RenderingServer.viewport_get_measured_render_time_cpu(get_viewport().get_viewport_rid()) + RenderingServer.get_frame_setup_time_cpu(), 0.1), draw_gpu = snappedf(RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid()), 0.1), loose = snappedf(Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0, 0.1)}
@@ -322,9 +330,10 @@ func _enter(weapon: String, at = null) -> void:
 	var d: DemonView = null
 	for p in pool:
 		if not demons.has(p): d = p
-	if d == null and pool.size() >= most + 4:   # take over the longest dead
+	if d == null and warmed:   # take over the longest dead: making a new body takes a second, and everything stands still for it
 		for q in demons: if q.dead and (d == null or gone_at.get(q, 0.0) < gone_at.get(d, 0.0)): d = q
 		if d: _leave(d)
+	if d == null and warmed and pool.size() >= most + 2: return
 	if d == null:
 		d = DemonView.new(); add_child(d); if not d.setup(): d.queue_free(); return
 		pool.append(d); _hooks(d); if watching: _tell(d)
@@ -487,8 +496,8 @@ func _aimed(o: Vector3, d: Vector3, kind: int, hard: bool) -> void:
 		if tries == 1: fx.tracer(start, from + d * best.distance)
 		if aims: aims.landed(who, best)
 		hit_at[who] = clock; demon = who; combo_until = clock + 2.4; hud.combo += 1 if w.pellets == 1 else 0; hud.score += 100 * maxi(1, hud.combo); tally.score = hud.score; tally.hits += 0 if _counted else 1; _counted = true; _apply(best, d, kind, hard); if not who.dead and randf() < 0.5: who.say("pain")
-		if w.pellets > 1 or _left_over < 0.04: _deep = -1.0; return
-		_deep = _left_over * 0.8; from = _out_at + d * 0.03; continue      # right through, and on to whoever stands behind
+		if w.pellets > 1 or _left_over <= SPENT: _deep = -1.0; return
+		_deep = _left_over; from = _out_at + d * 0.03; continue      # right through, and on to whoever stands behind
 
 var _blood := 0
 func _burst(h: Dictionary, d: Vector3, chips: bool, size := 1.0) -> void:

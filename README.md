@@ -69,6 +69,8 @@ Start `coach.cmd` and leave it. It practises in slices of a few minutes and pick
 
 ## How dangerous is each enemy?
 
+`gpu.cmd` opens the game for about a minute, turns one effect off at a time and prints what each costs your graphics card.
+
 `threat.cmd` lets a stand-in player fight every kind of enemy, alone and then as a wave, and prints a table: the share of your life each one takes, seconds and shots to put one down, how often the wave would have killed you, and how far off you are if you aim along a straight line at its head (below 1 you hit).
 
 - The stand-in (`godot/scripts/gunner.gd`) uses the same view, trigger, reload and cover keys as you. It sees late, aims a little off, corrects, and picks a part of the body for every shot.

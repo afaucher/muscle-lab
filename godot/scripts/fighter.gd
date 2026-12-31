@@ -14,6 +14,8 @@ const GUNS := {
 	gun = {kg = 1.15, fore = 0.0, mouth = Vector3(0.05, 0, 0.17), kick = 3.2, burst = 1, gap = 0.0, pellets = 1, spread = 0.0, hurt = 0.16, first = 1.4, again = 0.5, stand = 14.0, sound = "pistol", care = 9.0},
 	rifle = {kg = 3.1, fore = 0.22, mouth = Vector3(0.09, 0, 0.45), kick = 1.5, burst = 4, gap = 0.1, pellets = 1, spread = 1.1, hurt = 0.075, first = 1.5, again = 0.3, stand = 8.0, sound = "rifle", care = 1.8},
 	shotgun = {kg = 3.3, fore = 0.22, mouth = Vector3(0.105, 0, 0.5), kick = 7.0, burst = 1, gap = 0.0, pellets = 8, spread = 2.4, hurt = 0.06, first = 1.7, again = -0.2, stand = 4.6, sound = "shotgun", care = 2.4}}
+const EAGER := 0.45      # share of a gun's first that it really waits before the first shot
+const FARTHER := 4.0     # and it opens fire from this much further off than where it likes to stand (m)
 var kind := "gun"; var _left := 0; var _next_shot := 0.0
 static var attacks := {}
 
