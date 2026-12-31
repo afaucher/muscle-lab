@@ -25,6 +25,7 @@ def wave(ph,amp,at=0.,n=1): return amp*np.cos(TAU*n*(ph-at))
 # ---- the skeleton as stiff pieces and the joints between them
 LEVEL=[(-1,"shoulder blade"),(0,r"^Femur|^femur_|thigh bone|upper foreleg|^Humerus"),(1,r"^Tibia$|^Fibula|^Patella|^Radius|^Ulna|^TibFib|^tibiotarsus|forearm|shin|kneecap"),(2,r"^tarsometa|^Tarsals|cannon|knee bones|hock bones"),(9,r"halanx of|^phalanx[234]"),(8,r"^phalanx1|^Toes|pastern|hoof|^Hand$")]
 class Limb: pass
+LIGHT=(2,15)          # these two keep the weight of their head's muscles alone, 0.5-0.6 kg: with 4.6 kg their long necks cannot hold it and they fall within two seconds (Alex's choice, 31 December)
 class Rig:
     def __init__(s,n):
         s.n=n; s.C,s.fl=U.build(n); C=s.C; s.seg=[]; s.of=[None]*len(C.bones); s.limbs=[]
@@ -68,9 +69,11 @@ class Rig:
                     k=s.new(g+t,up,at); s.hub[g+t]=k; s.seg[k]["end"]=np.mean([mid[i] for i in I if re.search("T[1-4]$",C.bones[i].name)] or [mid[i] for i in I],axis=0); last[(g,t)]=k; s.chain[g+t]=[k]
                     for i in I: s.of[i]=k
                     continue
-                left=list(I); ids=[]
+                left=list(I); ids=[]; bird=[mid[i] for i in I if C.bones[i].src=="ostrich"]; bird.sort(key=lambda x: np.linalg.norm(x-at))
+                if g=="neck" and len(bird)>1: at=bird[0]-(bird[1]-bird[0])/2; low=at          # a bird's neck turns where its first bone begins, however far off the piece below is
+                else: low=None
                 while left:
-                    i=min(left,key=lambda i: np.linalg.norm(mid[i]-at)); left.remove(i); k=s.new(g+t,up,(mid[i]+at)/2 if ids else mid[i]*.7+at*.3); s.seg[k]["end"]=mid[i]; s.of[i]=k; at=mid[i]; up=k; ids.append(k)
+                    i=min(left,key=lambda i: np.linalg.norm(mid[i]-at)); left.remove(i); k=s.new(g+t,up,(mid[i]+at)/2 if ids else low if low is not None else mid[i]*.7+at*.3); s.seg[k]["end"]=mid[i]; s.of[i]=k; at=mid[i]; up=k; ids.append(k)
                 last[(g,t)]=up; s.chain[g+t]=ids
         # limbs
         lv={i:next((l for l,r in LEVEL if re.search(r,C.bones[i].name)),8) for i in limb}
@@ -95,6 +98,7 @@ class Rig:
             L.heel=A(L.P[-1][0],E[f,1].min(),max(E[f,2].min(),L.P[-1][2]-.09)); L.foot=E
             if T is not None: z=T[:,2].min(); a=T[T[:,2]<z+.02]; L.ball=A(L.P[-1][0]*.5+a[:,0].mean()*.5,a[:,1].mean(),z+.008); L.tip=s.new(f"{L.kind}{L.side}tip",L.end,L.ball); [s.of.__setitem__(i,L.tip) for i in q[9]]
             else: L.ball=A(L.P[-1][0],E[:,1].min(),np.quantile(E[f,2],.85)); L.tip=None
+            if n==6 and L.kind=="leg": L.heel[2]=min(E[f,2].max(),L.P[-1][2]+.05)          # its feet point backwards, so the heel is on the other side of the ankle
             # hinges: each middle joint bends about the axis it is bent about at rest
             D=np.diff(np.array(L.P),axis=0); L.D=D; ax=[]
             for a,b in zip(D,D[1:]): c=np.cross(a,b); ax.append((np.linalg.norm(c)/(np.linalg.norm(a)*np.linalg.norm(b)),c))
@@ -110,6 +114,10 @@ class Rig:
         for m in s.fl.out:
             L=np.array(m.line); g=bo[bt.query(L[1:-1] if len(L)>3 else L)[1]]; w=1060*m.vol/.42/len(g)
             for k,p in zip(g,L[1:-1] if len(L)>3 else L): B[k]+=w*np.r_[p,1]
+        for k in {s.of[i] for i,b in enumerate(C.bones) if b.src=="ostrich" and b.name.startswith("neck")}: B[k]*=.42/.6     # a bird's neck is light: 2-4% of the bird, where muscle/.42 made it 14%
+        s.solid={}                                                     # a human head is mostly brain and bone, which its muscles know nothing of: 4.6 kg, its middle just in front of and above the ears. solid: piece -> spread of that weight about its middle (kg m2)
+        for k in {s.of[i] for i,b in enumerate(C.bones) if b.src=="human" and b.name=="Sphenoid bone" and s.seg[s.of[i]]["name"][:4]=="head" and n not in LIGHT}:
+            mid_=np.vstack([b.V for i,b in enumerate(C.bones) if s.of[i]==k and b.name=="Sphenoid bone"]).mean(0); B[k]=4.6*np.r_[mid_,1]; s.solid[k]=.022
         s.mass=B[:,3].sum(); s.w=B[:,3]; s.com=B[:,:3]/np.maximum(B[:,3:],1e-9)
     def fk(s,root,ax):
         """turns and places of the trunk pieces: root=(turn,shift), ax: chain name -> degrees shared out along it"""

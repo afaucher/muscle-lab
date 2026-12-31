@@ -6,7 +6,7 @@ static var trial := {}
 static func ease5(x: float) -> float: x = clampf(x, 0.0, 1.0); return x * x * x * (10.0 - 15.0 * x + 6.0 * x * x)
 
 static func pose(t: float, beat := 0.0, busy := false, walking := 0.0) -> Dictionary:
-	var up := ease5((t - 0.4) / 1.4); t += beat; var k := lerpf(10.0, 31.0 + 9.0 * sin(t * 1.15), up); var q := {}
+	var up := ease5((t - 0.4) / 1.4); t += beat; var k := lerpf(10.0, 31.0 + 9.0 * sin(t * 1.15), up); var q := SecondArms.pose(t)
 	for z in ["r", "l"]:
 		var ph: float = 0.0 if z == "r" else 2.1
 		q["knee_angle_" + z] = k; q["hip_flexion_" + z] = k * 0.95; q["ankle_angle_" + z] = k * 0.42
@@ -19,6 +19,7 @@ static func pose(t: float, beat := 0.0, busy := false, walking := 0.0) -> Dictio
 		var w := ease5((c - 2.4) / 0.6) * (1.0 - ease5((c - 3.0) / 0.32)); var h := ease5((c - 3.0) / 0.32) * (1.0 - ease5((c - 3.55) / 0.8))
 		q["shoulder_elv_" + z2] += 38.0 * w + 24.0 * h; q["shoulder_rot_" + z2] += -45.0 * w + 25.0 * h
 		q["elv_angle_" + z2] = q["elv_angle_" + z2] - 45.0 * w + 55.0 * h; q["elbow_flexion_" + z2] = q["elbow_flexion_" + z2] + 15.0 * w - 50.0 * h; q["axial_rotation"] += s * (-9.0 * w + 11.0 * h)
+	SecondArms.lift(q, up)
 	for n in trial: q[n + "_r"] = trial[n]; q[n + "_l"] = trial[n]
 	q["lower"] = 0.16 * (k - 10.0) / 45.0
 	if walking > 0.0:   # legs are left to the walk itself
@@ -65,7 +66,7 @@ class Gait extends RefCounted:
 			if changed.has("run") and randf() > (dash if dash >= 0.0 else float({furious = 0.95, reckless = 0.8, steady = 0.5}.get(d.mind.nature_name, 0.3))): changed.erase("run")     # it still falls about one time in three, so not every rush is a run; dash: how often, for tests
 		var s: Dictionary = Menace.styles[now]; mix = minf(1.0, mix + dt / 2.2); var m := smoothstep(0.0, 1.0, mix)
 		var w := d.body.walking(); if d.fighter.grip_side < 0: grab = 0.0
-		var wild: float = Menace.WILD.get(d.mind.nature_name, 1.0) * SHAMBLE * (0.3 if weapon == "gun" else 1.0) * (0.45 if hurry else 1.0) * (1.0 if w.limp == "" else 0.6)
+		var wild: float = Menace.WILD.get(d.mind.nature_name, 1.0) * SHAMBLE * SecondArms.lurch() * (0.3 if weapon == "gun" else 1.0) * (0.45 if hurry else 1.0) * (1.0 if w.limp == "" else 0.6)
 		if w.steps != step_was: _lurch(w.foot, wild)
 		if w.steps != step_was: step_was = w.steps; beat_to = 1.0 if w.foot == 0 else -1.0
 		beat = move_toward(beat, beat_to, dt * 3.4)                         # -1..1 with the steps: the arm swings against its leg
@@ -85,6 +86,7 @@ class Gait extends RefCounted:
 			if d.fighter.grip_side == (0 if z == "r" else 1): grab = move_toward(grab, 1.0, dt * 4.0); reach = maxf(reach, grab)
 			up = lerpf(up, 80.0, reach); el = lerpf(el, 32.0, reach); pl = lerpf(pl, 78.0, reach)
 			for k2 in [["shoulder_elv_", up], ["elv_angle_", pl], ["elbow_flexion_", el], ["shoulder_rot_", c.turn], ["pro_sup_", c.palm]]: q[k2[0] + z] = lerpf(q[k2[0] + z], k2[1], share)
+			SecondArms.lift(q, share * (1.0 - reach), z)      # not the hand that is coming for you
 		if d.fighter.grip_side >= 0:      # fingers spread as it reaches, shut once it has you
 			var z3 := "r" if d.fighter.grip_side == 0 else "l"; var shut := 78.0 if d.fighter.holding else 4.0
 			for f in ["2", "3", "4", "5"]: q["mcp%s_flexion_%s" % [f, z3]] = shut * 0.8; q["pm%s_flexion%s" % [f, "" if (f == "4" and z3 == "r") else "_" + z3]] = shut

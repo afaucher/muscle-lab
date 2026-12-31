@@ -12,6 +12,9 @@
 #   use coach_walk_2.exe a newer trainer from godot\bin (only files named coach_walk_N.exe, coach_crawl_N.exe or coach_arms_N.exe)
 #   pause                do nothing until this line is gone
 #   stop                 finish
+# coach\bodies.txt (optional, read when the coach starts) adds other bodies to the same queue, one per line:
+#   four_arms C:\path\to\godot\bodies\four_arms 1.0     a name, its folder (demon.mjb, demon.json, stand.txt, gaits\), how much it matters
+# Its lessons are then called four_arms/up, four_arms/run and so on, everywhere: in the plan, the status and the log.
 # coach\status.txt shows how things stand, coach\log.txt what was done.
 param([string]$Bin = "", [int]$MaxSlices = 0, [double]$Slice = 0)
 $ErrorActionPreference = "Stop"
@@ -44,8 +47,20 @@ $skills = [ordered]@{
     both_quads = @{ file = "gaits/both_quads.txt"; weight = 0.4; what = "walking, front of both thighs gone" }
     leg_dead_r = @{ file = "gaits/leg_dead_r.txt"; weight = 0.4; what = "walking on one dead leg" }
 }
+foreach ($k in @($skills.Keys)) { $skills[$k].skill = $k; $skills[$k].model = "godot/data/demon.mjb"; $skills[$k].pose = "godot/data/demon.json"; $skills[$k].stand = "godot/native/stand.txt"; $skills[$k].out = "gaits"; $skills[$k].given = "godot/data/gaits" }
+$bodiesFile = Join-Path $dir "bodies.txt"
+if (Test-Path -LiteralPath $bodiesFile) {   # the same lessons again for every other body, each with its own files
+    $human = @($skills.Keys)
+    foreach ($l in @(Get-Content -LiteralPath $bodiesFile)) {
+        if ($l.Trim() -notmatch '^([a-z][a-z0-9_]*)\s+(\S+?)[\\/]?(?:\s+([\d.]+))?$') { continue }
+        $name = $Matches[1]; $at = $Matches[2] -replace '\\', '/'; $much = $(if ($Matches[3]) { [double]::Parse($Matches[3], $inv) } else { 1.0 })
+        $missing = @("demon.mjb", "demon.json", "stand.txt", "gaits" | Where-Object { -not (Test-Path -LiteralPath "$at/$_") }); if ($missing.Count) { Write-Host "Leaving out ${name}: no $($missing -join ', ') in $at" -ForegroundColor Red; continue }
+        foreach ($k in $human) { $skills["$name/$k"] = @{ file = "$at/gaits/$k.txt"; weight = $much * $skills[$k].weight; what = "${name}: $($skills[$k].what)"; skill = $k; model = "$at/demon.mjb"; pose = "$at/demon.json"; stand = "$at/stand.txt"; out = "$at/gaits"; given = "" } }
+    }
+}
+function At($path) { if ([IO.Path]::IsPathRooted($path)) { return $path }; return (Join-Path $here $path) }
 function Rate($name) {   # share of tries that succeed, from the result file; 0 if there is none yet
-    $f = Join-Path $here $skills[$name].file; if (-not (Test-Path -LiteralPath $f)) { return 0.0 }
+    $f = At $skills[$name].file; $name = $skills[$name].skill; if (-not (Test-Path -LiteralPath $f)) { return 0.0 }
     $n = Select-String -LiteralPath $f -Pattern '^n (\d+)' | Select-Object -First 1; if ($n -and [int]$n.Matches[0].Groups[1].Value -lt 51 -and $name -notlike "run*" -and $name -ne "stop") { return 0.0 }   # from the first trainer, which marked its own homework
     $hit = Select-String -LiteralPath $f -Pattern '^arrived (\d+) of (\d+)' | Select-Object -Last 1
     if (-not $hit) { return 0.0 }; $of = [double]$hit.Matches[0].Groups[2].Value; if ($of -lt 1) { return 0.0 }
@@ -97,14 +112,14 @@ function Worth($k, $plan) {   # what a slice on this is worth: importance x how 
     return $w * (1.02 - (Rate $k)) * (0.02 + $memory[$k].gain) * $wait
 }
 function Show($plan, $doing) {
-    $t = @("Muscle lab coach, $(Get-Date -Format 'yyyy-MM-dd HH:mm')   $doing", "", ("{0,-22}{1,10}{2,9}{3,9}{4,17}   {5}" -f "skill", "succeeds", "slices", "worth", "failed in play", "what it is"))
-    foreach ($k in $skills.Keys) { $t += ("{0,-22}{1,9:0}%{2,9}{3,9:0.000}{4,17:0}   {5}" -f $k, (100 * (Rate $k)), $memory[$k].slices, (Worth $k $plan), $seen[$k], $skills[$k].what) }
-    $w = @(); foreach ($k in $skills.Keys) { $f = Join-Path $here "gaits/search/${k}_plan.txt"; if (Test-Path -LiteralPath $f) { $h = Select-String -LiteralPath $f -Pattern "^told (.+)" | Select-Object -First 1; if ($h) { $w += ("{0,-22}{1}" -f $k, $h.Matches[0].Groups[1].Value) } } }
+    $t = @("Muscle lab coach, $(Get-Date -Format 'yyyy-MM-dd HH:mm')   $doing", "", ("{0,-30}{1,10}{2,9}{3,9}{4,17}   {5}" -f "skill", "succeeds", "slices", "worth", "failed in play", "what it is"))
+    foreach ($k in $skills.Keys) { $t += ("{0,-30}{1,9:0}%{2,9}{3,9:0.000}{4,17:0}   {5}" -f $k, (100 * (Rate $k)), $memory[$k].slices, (Worth $k $plan), $seen[$k], $skills[$k].what) }
+    $w = @(); foreach ($k in $skills.Keys) { $f = At "$($skills[$k].out)/search/$($skills[$k].skill)_plan.txt"; if (Test-Path -LiteralPath $f) { $h = Select-String -LiteralPath $f -Pattern "^told (.+)" | Select-Object -First 1; if ($h) { $w += ("{0,-30}{1}" -f $k, $h.Matches[0].Groups[1].Value) } } }
     if ($w.Count) { $t += ""; $t += "Where the search is (when one is stuck it starts again from several different places, and drops the weak ones):"; $t += $w }
     foreach ($k in "run", "run_copy") { $f = Join-Path $here "gaits/$k.txt"; if (Test-Path -LiteralPath $f) { $v = @{}; foreach ($l in (Select-String -LiteralPath $f -Pattern '^(finishes|speed|first|after|top|off) ([\d.]+)')) { $v[$l.Matches[0].Groups[1].Value] = [double]::Parse($l.Matches[0].Groups[2].Value, $inv) }
         if ($v.top) { $t += ""; $t += ("{0}: finishes {1:0}%, averages {2:0.00} m/s (goal 1.60): {3:0.00} over the first 3 m, {4:0.00} after that, fastest second {5:0.00}{6}" -f $k, (100 * $v.finishes), $v.speed, $v.first, $v.after, $v.top, $(if ($v.off) { ", joints $([Math]::Round($v.off)) degrees off the recording" } else { "" })) } } }
     $t += ""; $t += "How they fail, lately (read this before giving a stuck one more time):"
-    foreach ($k in $skills.Keys) { $f = Join-Path $here $skills[$k].file; if (Test-Path -LiteralPath $f) { $h = Select-String -LiteralPath $f -Pattern "^falls (.+)" | Select-Object -Last 1; if ($h) { $t += ("{0,-22}{1}" -f $k, $h.Matches[0].Groups[1].Value) } } }
+    foreach ($k in $skills.Keys) { $f = At $skills[$k].file; if (Test-Path -LiteralPath $f) { $h = Select-String -LiteralPath $f -Pattern "^falls (.+)" | Select-Object -Last 1; if ($h) { $t += ("{0,-30}{1}" -f $k, $h.Matches[0].Groups[1].Value) } } }
     try { Set-Content -LiteralPath $statusFile -Value $t } catch { }
 }
 if (Test-Path -LiteralPath $lockFile) { $old = 0; [void][int]::TryParse((Get-Content -LiteralPath $lockFile -TotalCount 1), [ref]$old); if ($old -and $old -ne $PID -and (Get-Process -Id $old -ErrorAction SilentlyContinue)) { Write-Host "The coach is already running."; return } }
@@ -128,18 +143,19 @@ while ($true) {
     if (@(Get-Process -Name "Godot*" -ErrorAction SilentlyContinue).Count -gt 0 -and $plan.threads -le 0) { $threads = [Math]::Max(1, [int]($cores / 2) - 2) }   # the game is open: leave it room
     $before = Rate $pick; $turn++; $m = $minutes.ToString("0.##", $inv); $seed = ($turn * 97) % 4000
     foreach ($v in "FALLS", "GOOD", "SEEDS", "SEED", "JUDGES", "EACH", "SIGMA", "PER", "THREADS", "ONE") { [Environment]::SetEnvironmentVariable($v, $null) }
-    if ($pick -eq "half") {
-        $exe = Newest "crawl" $plan.crawl; $env:THREADS = "$threads"; New-Item -ItemType Directory -Force (Join-Path $here "gaits/search") | Out-Null; $a = "godot/data/demon.mjb", "godot/native/stand.txt", "half", $m, "gaits"
-    } elseif ($pick -eq "up" -or $pick -like "crawl*") {
+    $s = $skills[$pick]; $do = $s.skill   # the lesson, whoever's it is
+    if ($do -eq "half") {
+        $exe = Newest "crawl" $plan.crawl; $env:THREADS = "$threads"; New-Item -ItemType Directory -Force (At "$($s.out)/search") | Out-Null; $a = $s.model, $s.stand, "half", $m, $s.out
+    } elseif ($do -eq "up" -or $do -like "crawl*") {
         $exe = Newest "crawl" $plan.crawl; $env:THREADS = "$threads"; $env:SEED = "$seed"
-        if ($pick -eq "up") { $env:FALLS = "1"; $env:GOOD = "150"; $env:SEEDS = "12"; $env:JUDGES = "100"; $env:EACH = "2"; $env:SIGMA = "0.3"; $a = "godot/data/demon.mjb", "godot/native/stand.txt", "up", $m, "gaits/up.txt" }
-        else { $env:JUDGES = "1"; $env:PER = $(if ($pick -eq "crawl1") { "20" } else { "8" }); if ($pick -eq "crawl1") { $env:ONE = "1" }; $a = "godot/data/demon.mjb", "godot/native/stand.txt", "whole", $m, "gaits" }
-    } elseif ($pick -in "rake", "overhead", "backhand", "jab") {
-        $exe = Newest "arms" $plan.arms; $env:THREADS = "$threads"; $env:SEED = "$seed"; $a = "godot/data/demon.mjb", "godot/native/stand.txt", $pick, $m, "gaits"
+        if ($do -eq "up") { $env:FALLS = "1"; $env:GOOD = "150"; $env:SEEDS = "12"; $env:JUDGES = "100"; $env:EACH = "2"; $env:SIGMA = "0.3"; $a = $s.model, $s.stand, "up", $m, "$($s.out)/up.txt" }
+        else { $env:JUDGES = "1"; $env:PER = $(if ($do -eq "crawl1") { "20" } else { "8" }); if ($do -eq "crawl1") { $env:ONE = "1" }; $a = $s.model, $s.stand, "whole", $m, $s.out }
+    } elseif ($do -in "rake", "overhead", "backhand", "jab") {
+        $exe = Newest "arms" $plan.arms; $env:THREADS = "$threads"; $env:SEED = "$seed"; $a = $s.model, $s.stand, $do, $m, $s.out
     } else {
-        $exe = Newest "walk" $plan.walk; $have = Join-Path $here $skills[$pick].file; $given = Join-Path $here "godot/data/gaits/$pick.txt"
-        if ($memory[$pick].slices -eq 0 -and (Test-Path -LiteralPath $given)) { Copy-Item -LiteralPath $given -Destination $have -Force }   # begin from the best limp known so far
-        $a = "--model", "godot/data/demon.mjb", "--pose", "godot/data/demon.json", "--cases", $pick, "--minutes", $m, "--threads", "$threads", "--out", "gaits"
+        $exe = Newest "walk" $plan.walk; $have = At $s.file; $given = $(if ($s.given) { At "$($s.given)/$do.txt" } else { "" })
+        if ($memory[$pick].slices -eq 0 -and $given -and (Test-Path -LiteralPath $given)) { Copy-Item -LiteralPath $given -Destination $have -Force }   # begin from the best limp known so far
+        $a = "--model", $s.model, "--pose", $s.pose, "--cases", $do, "--minutes", $m, "--threads", "$threads", "--out", $s.out
     }
     $before = [Math]::Max($before, (Rate $pick)); Show $plan "practising $pick with $threads threads"
     Write-Host ("`n{0:HH:mm}  {1}  ({2}, succeeds {3:0}%)" -f (Get-Date), $pick, $skills[$pick].what, (100 * $before)) -ForegroundColor Yellow

@@ -7,12 +7,20 @@ the new version and the section becomes the GitHub release notes.
 ## [Unreleased]
 
 ### Added
+- `lab/learn/`: a trainer on the graphics card. A body practises getting up thousands of times at once, on its own muscles, and it stops by itself while a game is open. First tried on Four-armed man; not in the game.
+- Human heads on the mixed bodies weigh what a head weighs, 4.6 kg instead of half a kilo, and the walks were tested again with them. Ostrich and Long neck keep light heads, since their necks cannot hold a real one; the Centaur now falls in most of its trials (review sheet only).
+- A body with a joint that the floor movements have no firmness for is refused with an error, where the joint used to hang limp unnoticed. A second pair of arms now crawls along with the first (the game library is not rebuilt yet).
+- Four-armed man stands, walks and takes shots in the test range, as a real enemy with the game's own physics, face and wounds. Start the range with `body=four_arms`. Not in the game or in its builds.
 - Pictures of the thirteen mixed bodies with muscles in the game's halls, and the physics walks of three of them, on the review sheet. None of them is in the game.
 - The Centaur's and Ostrich's planned walks no longer push their legs so far into their own bodies, and the Centaur's hind legs match (review sheet only).
+- Ostrich, Backbend, Centaur and Long neck walk in the physics too, and play on the review sheet; the Centaur still falls in about half of its 20-second trials. Backbend's right shin no longer faces the wrong way, and its thigh muscles straighten the knee instead of bending it.
+- `native/tune/steer.cpp`: draws a get-up as key poses, plays it on any body from many falls, says how each try ended and tunes the rest in short bursts. A body with a second pair of arms can now push, lean and step with them on the floor (trainer only; the game library is not rebuilt).
 - Three mixed bodies (Four-armed man, Opening rib cage, The divider) walk in the physics on their own muscles, slowly, and their limbs can no longer pass through each other or the body. In the Lab only, not in the game.
 - Four human muscles on the mixed bodies now pull from the right place, among them the big one at the front of the thigh, which started mid-thigh instead of at the pelvis (review sheet only).
 - Leaper, Hanging strider, Ceiling hanger and Crocodile man are now strong enough for their walks: a few muscles are thicker (review sheet only). The folded one still is not: its hips need new muscles.
 - Long neck's head moves like a snake's while it walks: out to one side, a pause, across to the other, a pause, with the face kept forwards (review sheet only).
+- The bird neck of Ostrich and Long neck was built back to front: its bones face forwards now, it turns where its first bone begins, and it weighs about a third less (review sheet only).
+- The coach can train other bodies in the same queue as the human: list them in `coach\bodies.txt`, and their lessons are called `four_arms/up` and so on.
 - The Hanging strider's arms no longer pass through its legs as it walks: the body sways away from each leg and the arms hang clear (review sheet only).
 - The Hanging strider no longer has a loop of chest muscle standing off its ribs (review sheet only).
 - A first walk for each of the thirteen mixed bodies with muscles, playing on the review sheet, with how hard each works its joints. Planned movements, not yet driven by muscles, and not in the game.

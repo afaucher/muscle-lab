@@ -55,6 +55,11 @@ var manner := Menace.Gait.new()
 var gait_mix := 0.0   # 0 standing about, 1 walking
 var beat := 0.0   # so a row of them doesn't move in step
 var ready_ok := false
+static var home := _home()      # which body: a folder with demon.mjb and the rest. One kind for the whole program, set before the first setup()
+static func _home() -> String:      # body=four_arms on the command line, for trying one out in the range
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("body=") and FileAccess.file_exists("res://bodies/%s/demon.mjb" % a.substr(5)): return "res://bodies/" + a.substr(5)
+	return "res://data"
 const TICK := 0.01
 
 static var shared := {}   # meshes and shaders, built once however many demons there are
@@ -80,7 +85,7 @@ static func _unpack() -> void:
 
 func setup() -> bool:
 	_unpack(); body = Demon.new()
-	if not body.setup("res://data"): return false
+	if not body.setup(home): return false
 	parts = body.parts(); add_child(skel); add_child(head); var bl := body.bones()
 	if not shared.has("made"):
 		shared.made = true
