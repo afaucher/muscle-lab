@@ -87,7 +87,7 @@ VectorXd MuscleBody::start(VectorXd q) {
 		for (int g : foot) { string s = nameOf(m, mjOBJ_GEOM, g); if (s.substr(s.size() - 2) != z || m->geom_type[g] != mjGEOM_CAPSULE) continue; for (int e = -1; e < 2; e += 2) for (int j = 0; j < 2; j++) { double p = d->geom_xpos[3 * g + j] + e * d->geom_xmat[9 * g + 3 * j + 2] * m->geom_size[3 * g + 1]; a[j] = min(a[j], p); b[j] = max(b[j], p); } }
 		V2 c0(.5 * (a[0] + b[0]), .5 * (a[1] + b[1])); offC[k] = c0 - feetP[k].head<2>(); boxLo[k] = V2(a[0], a[1]) - c0; boxHi[k] = V2(b[0], b[1]) - c0; flatR[k] = feetR[k];
 	}
-	flatZ = .5 * (feetP[0][2] + feetP[1][2]); comZ = com0[2]; mode = STAND; gather = 0; heading = 0; clock = 0; steps = 0; going = moved = catching = false; tilt = swayed = bent = 0; bare = 0; plant[0] = plant[1] = true; len = 0;
+	flatZ = .5 * (feetP[0][2] + feetP[1][2]); comZ = com0[2]; mode = STAND; gather = 0; heading = 0; clock = 0; steps = 0; going = moved = catching = false; tilt = swayed = bent = pitch = tall = 0; bare = 0; plant[0] = plant[1] = true; len = 0;
 	y.resize(0); lamF.resize(0); yw.resize(0); copWant.setZero(); cop0.setZero(); cop1.setZero(); clock = 0; worst = 0; active = true; pushes.clear(); comerr.setZero(); return q;
 }
 static double yawOf(const M3 &R, const M3 &R0); static Vector2d clipHull(const vector<Vector2d> &pts, const Vector2d &p);

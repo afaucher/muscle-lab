@@ -53,6 +53,7 @@ var acc := 0.0
 var settled := 0.0
 var manner := Menace.Gait.new()
 var gait_mix := 0.0   # 0 standing about, 1 walking
+var posed_at := 0.0   # when it was last told how to hold itself, on its body's clock
 var beat := 0.0   # so a row of them doesn't move in step
 var ready_ok := false
 const TICK := 0.01
@@ -350,7 +351,7 @@ func cramp(i: int) -> void: flinch(i); body.seize(i, true); wounded[i] = true
 func rest() -> void: fighter.hold("bare"); body.reset_soon()
 
 func restore() -> void:
-	dead = false; fallen = false; plan = BodyPlan.human; heads_gone = 0; mind.forget(); fighter.hold("bare"); fighter.doing = ""; body.reset(); acc = 0.0; wounded.clear(); chips.clear(); chip(Vector3.ZERO, 0.0); chips.clear(); inner.visible = layer > 1
+	dead = false; fallen = false; plan = BodyPlan.human; heads_gone = 0; settled = 0.0; mind.forget(); fighter.hold("bare"); fighter.forget(); body.reset(); acc = 0.0; wounded.clear(); chips.clear(); chip(Vector3.ZERO, 0.0); chips.clear(); inner.visible = layer > 1
 	for i in own: body.set_instance(i, RID()); own[i].queue_free()
 	own.clear(); harm.clear(); ripped.clear(); broken.clear(); _rejoin(); face.restore()
 

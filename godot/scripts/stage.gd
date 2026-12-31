@@ -356,11 +356,11 @@ func _enter_torn(what := "gun", at_ = null) -> void:
 	var had := demons.duplicate(); _enter(what, near.pick_random()); if demons.size() == had.size(): return
 	var d: DemonView = demons[-1]; d.body.sync(); d.visible = false; d.clings = true; rising[d] = clock + 0.8
 	d.halve(); _drips(d)
-	d.born = d.lost_flesh(); d.rotation.y = atan2(eye.x - d.position.x, eye.z - d.position.z); d.body.lay()
+	d.born = d.lost_flesh(); d.rotation.y = atan2(eye.x - d.position.x, eye.z - d.position.z); _bump(d); d.body.lay()
 ## Two heads on one body. Both have to go, and when the first one does the other is furious.
 func _enter_two(what := "bare", at_ = null) -> void:
 	var had := demons.duplicate(); _enter(what, at_); if demons.size() == had.size(): return
-	var d: DemonView = demons[-1]; d.body.sync(); d.scale = Vector3.ONE * 1.06; d.grow_head()
+	var d: DemonView = demons[-1]; d.body.sync(); d.scale = Vector3.ONE * 1.06; _bump(d); d.grow_head()
 	d.twin.lost_one.connect(func(_k: int): hud.score += 2500 * maxi(1, hud.combo); tally.score = hud.score; shake = maxf(shake, 0.8); _say("One head left"))
 func _show_risen() -> void:
 	for d in rising.keys():
