@@ -9,7 +9,7 @@ func before_run(actor: Node, board: Blackboard) -> void:
 	var d: DemonView = actor; began = d.body.status().time; on_at = began; squared = 0; landed = 0; lashed = false; turning = false; grabbing_at = 0.0; last_far = board.get_value("far", 99.0); last_gain = began; d.mind.now = what
 	if what == "attack" and not d.fighter.struck.is_connected(_hit): d.fighter.struck.connect(_hit)
 func after_run(actor: Node, _b: Blackboard) -> void:
-	if what == "walk up" and not actor.body.is_limp(): actor.fighter.halt()
+	if what == "walk up" and not actor.body.is_limp() and not actor.pulling_up(): actor.fighter.halt()
 	if what == "aim and fire" and not actor.body.is_limp(): actor.fighter.lower()
 func interrupt(actor: Node, board: Blackboard) -> void: after_run(actor, board); super(actor, board)
 func _hit(_a: String, _v: float, _at: Vector3) -> void: landed += 1
@@ -132,7 +132,8 @@ func tick(actor: Node, board: Blackboard) -> int:
 			if d.body.is_limp(): return FAILURE
 			var spot := Crowd.turn(d, m.others, m.target, m.stand_off()); var near: float = spot.near; var far: float = f.distance(spot.at)
 			if far < near + 0.05: return RUNNING if d.pulling_up() else SUCCESS
-			var next := m.via(spot.at); var by := Crowd.way(d, m.others, next); f.go(by, near if next == spot.at else 0.15)
+			if d.pulling_up() and not d.body.walking().running: last_gain = t; return RUNNING      # just come to a stand: no steps yet
+			var next := m.via(spot.at); var by := Crowd.way(d, m.others, next); f.go(by, near if next == spot.at else 0.15, 0.0 if d.manner.hurry or d.manner.stride == 1.0 else -d.manner.stride)
 			if d.body.walking().steps != lately: lately = d.body.walking().steps; last_gain = t
 			return RUNNING if t - last_gain < 5.0 else FAILURE     # getting nowhere
 		"drop to the floor":                                        # it can stand but not walk: go down and crawl

@@ -67,6 +67,14 @@ Credits and licences for everything borrowed: [`THIRD_PARTY.md`](THIRD_PARTY.md)
 
 Start `coach.cmd` and leave it. It practises in slices of a few minutes and picks the next skill by itself: whatever matters most, still fails often and is still improving. A result is kept only if it does better on tries it never practised on. When a skill stops improving it starts again from several different places at once (the best so far searched wide, a mix with its nearest relative, bold tries that were fast but fell, the hand-made settings, somewhere far off), compares them on the same starts and drops the weak ones; the working files are in `gaits/search/`. Half of the running practice starts in the middle of a run, and the speed asked for goes up as he manages it. `coach/status.txt` shows how things stand, and `coach/plan.txt` can steer it while it runs (the commands are at the top of `coach.ps1`). The game loads what was learned when it starts.
 
+## How dangerous is each enemy?
+
+`threat.cmd` lets a stand-in player fight every kind of enemy, alone and then as a wave, and prints a table: the share of your life each one takes, seconds and shots to put one down, how often the wave would have killed you, and how far off you are if you aim along a straight line at its head (below 1 you hit).
+
+- The stand-in (`godot/scripts/gunner.gd`) uses the same view, trigger, reload and cover keys as you. It sees late, aims a little off, corrects, and picks a part of the body for every shot.
+- It learns from you: when you play a developer's copy, `godot/scripts/aim_log.gd` notes each shot in `coach/aim.jsonl`, on this PC only. After 60 shots the stand-in takes on your aim, your pace and which parts you go for. Until then it is an ordinary player.
+- A new enemy is one line in `KINDS`, at the top of `godot/scripts/trial.gd`.
+
 ## How a demon decides
 
 `godot/mind/mind.tscn` is a [Beehave](https://github.com/bitbrain/beehave) tree: open it in the Godot editor to rearrange it. The first branch that fits wins.

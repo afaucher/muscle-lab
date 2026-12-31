@@ -143,6 +143,13 @@ func shoot(from: Vector3, dir: Vector3) -> Dictionary:
 	var o := to_local(from); var d := (global_basis.inverse() * dir).normalized(); var h: Dictionary = twin.ray(o, d) if twin else body.raycast(o, d); if h.has("distance"): h.distance *= scale.x      # they are not all the same height
 	return h
 
+## Everything on a bullet's line, nearest first, in my own space: Demon.through(). A second neck gives only the first thing it meets.
+func pierce(o: Vector3, d: Vector3) -> Array:
+	if twin == null: return body.through(o, d, PackedByteArray(), PackedByteArray())
+	var a := body.through(o, d, TwoHeads.made.skip.all, TwoHeads.made.skip.b_all)
+	for n in twin.necks: var h: Dictionary = n.ray(o, d); if not h.is_empty(): h.thick = 0.03; h.exit = h.point + d * 0.12; a.append(h)
+	a.sort_custom(func(x, y): return x.distance < y.distance); return a
+
 ## What a face needs to know about the body it is on. TwoHeads.Neck answers the same questions for its own head.
 func ray(o: Vector3, d: Vector3) -> Dictionary: return body.raycast(o, d)
 func near(at: Vector3, r: float) -> Array: return twin.near(at, r) if twin else body.blast(at, r)
@@ -150,7 +157,11 @@ func face_at(h: Dictionary) -> DemonFace: return twin.necks[h.neck].face if h.ha
 func eyes_at(h: Dictionary) -> DemonEyes: return twin.necks[h.neck].eyes if h.has("neck") and twin else eyes
 
 ## Still running, or getting its feet under it after a run: nothing else until it stands, if it has learned to stop at all.
-func pulling_up() -> bool: var w := body.walking(); return (w.running or w.gathering) and mind.stops()
+func pulling_up() -> bool:
+	var w := body.walking(); var t: float = body.status().time
+	if (w.running or w.gathering) and mind.stops() or w.phase != "stand" and t >= _pulled and t - _pulled < 0.2: _pulled = t      # a last corrective step still belongs to it
+	return t >= _pulled and t - _pulled < CALM      # and a moment to find its balance before it does anything else
+var _pulled := -9.0; const CALM := 0.6
 
 ## A second head. Gone again at the next restore().
 var twin: TwoHeads = null
@@ -258,7 +269,7 @@ static func ready_cuts() -> void:
 	var bs := Shader.new(); bs.code = shared.bone.code.replace("shader_type spatial;", "shader_type spatial;\n#define CRACK\n#define SEVER\nrender_mode cull_disabled;"); shared.bone_cut = bs
 
 ## Let go of everything kept between demons, on the way out.
-static func forget_all() -> void: shared.clear(); sounds.clear(); recorded.clear()
+static func forget_all() -> void: Impact.shapes.clear(); shared.clear(); sounds.clear(); recorded.clear()
 
 ## Cut in two at the waist. Everything below is gone; what is left has a stump of spine and its guts hanging out.
 const WAIST := 1.075

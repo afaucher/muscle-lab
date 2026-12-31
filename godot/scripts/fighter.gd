@@ -80,7 +80,8 @@ func _bump() -> void:
 	for q in [[0, 0.34], [1, 0.32], [2, 0.26]]:
 		var at := demon.to_global(demon.body.lumps()[q[0]]); var off := at - y.axis(at.y); off.y = 0.0; var l := off.length()
 		if l < q[1] and l > 0.01: demon.body.press(q[0], demon.global_basis.inverse() * (off / l * minf(260.0, (q[1] - l) * 2200.0)), 0.02)
-const SOAK := 100.0
+const SOAK := 100.0; const SOAK_HAND := 240.0      # what your weight takes off one that has hold of you (N per m/s)
+const ROOM := 0.5; const STIFF := 900.0      # and it keeps this far off you (m), pushed back this hard (N/m)
 ## Got you by running into you: the hand is already there.
 func clinch() -> void:
 	if grip_side < 0 or holding: return
@@ -106,6 +107,9 @@ func _hang_on() -> void:
 		else:   # its own arm does the holding, so what the hand is pulled with pushes back on its chest; only past arm's length does it get dragged
 			var own := tug.limit_length(70.0); demon.body.press(arm, I * own, 0.02); demon.body.press(0, I * -own, 0.02)
 			if far > 0.2: demon.body.press(0, I * (gap.normalized() * minf(90.0, (far - 0.2) * 320.0)), 0.02)
+	if holding and not low and y and demon.mind and demon.pulling_up():      # came at you at a run and has hold of you: your weight takes the way off it
+		var v := demon.mind._going - y.vel; v.y = 0.0; var away := demon.to_global(demon.body.position()) - demon.mind.target; away.y = 0.0; var l := maxf(away.length(), 0.05)
+		demon.body.press(0, demon.global_basis.inverse() * (v * -SOAK_HAND + away / l * maxf(0.0, ROOM - l) * STIFF).limit_length(420.0), 0.02)
 	if low and t > chew: chew = t + 1.4; struck.emit("grab", 1.0, grip_at); demon.face.bite(); demon.say("bite")
 
 ## Lunge with the head and snap the teeth shut. Needs no arms at all.

@@ -19,12 +19,14 @@ struct Arms : MuscleBody::Extra {
 	// fetch: the empty hand goes over to the weapon, wherever the other arm has let it hang; apart: how far it still is from it (m)
 	Vec handTo(int s, const V3 &at);                                      // for a body on the floor: the arm's pose that puts this hand there
 	Vec point(const V3 &at);                                              // for a body on the floor: the armed arm's pose that points the gun at something; call every tick
+	void runIn();                                                          // call right after strike(): the body is still coming, so the blow is aimed from where it will be, and corrected while the arm is drawn back
 	void take(Weapon w, int side); void drop();                           // weight goes on or off the hand
 	void tasks(MuscleBody &b) override; void after();                      // after(): call once per tick, to see what the blow did
 	V3 grip(int side, const mjData *d) const; V3 tip(int side, const mjData *d) const; V3 along(int side, const mjData *d) const; V3 grip(int s) const { return grip(s, b.d); } V3 tip(int s) const { return tip(s, b.d); } V3 along(int s) const { return along(s, b.d); }
 	V3 muzzle() const, aim() const; M3 hand(int side, const mjData *d) const; void recoil(double newtonSeconds); static Move swipe(), overhead(), backhand(), jab(), clubSwing();
 	int bHand[2], bShoulder[2]; std::vector<int> armJ[2]; int jTwist = -1, jLean = -1; double twist = 0, lean = 0;  // add twist and lean to the target pose
 private:
+	void seek(const V3 &lead, double most); bool coming = false; double raw[7] = {0}; V3 shWas{0, 0, 0}, shV{0, 0, 0}; int seekIn = 0;
 	Move mv; Vec gvk, calm; Vec from[2], goalQ[2], q0; V3 lastTip{0, 0, 0}, nudge{0, 0, 0}; bool haveTip = false; double m0[2], ip0[2][3], iq0[2][4], in0[2][3];
 	void track(int s, const Vec &q, const Vec &v, const Vec &a, double kp, double w); double reach(int s, Vec &q, const V3 &at, int what, const V3 *dir, int rounds, double tw, double ln); void pose(const Vec &body, int s, const Vec &arm, double tw, double ln);
 };

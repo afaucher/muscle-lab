@@ -64,7 +64,7 @@ func _shape_of(w: String) -> Node3D:   # the very gun you will hold, or a case
 	if not w in ["shotgun", "mg", "explosive"]: return Loose.supplies(w)
 	var f := FirstPerson.new(); add_child(f); var g: Node3D = f._guns[{shotgun = 3, mg = 2, explosive = 0}[w]].duplicate(); f.queue_free(); var n := Node3D.new(); var t := Node3D.new(); n.add_child(t); t.add_child(g); g.visible = true; g.transform = Transform3D.IDENTITY
 	var box := AABB(); var first := true
-	for m in g.find_children("*", "MeshInstance3D", true, false): m.layers = 3; m.visible = true
+	for m in g.find_children("*", "MeshInstance3D", true, false): m.layers = 3; m.visible = true; m.material_override = FirstPerson.lying(m.material_override)
 	for m in g.find_children("*", "MeshInstance3D", true, false):
 		var x := Transform3D.IDENTITY; var p: Node = m
 		while p != g: x = p.transform * x; p = p.get_parent()
@@ -97,6 +97,7 @@ func _sounds() -> void:
 	for k in ["dry", "clack"]: var p := AudioStreamPlayer.new(); p.stream = load("res://sound/%s.wav" % k); p.volume_db = -6; p.bus = "SFX"; add_child(p); snd[k] = p
 
 ## Run by the menu (scripts/game/demons/mode.gd): get everything ready, wait for begin(), and leave dying, pausing and starting again to it.
+var aims: AimLog = null      # records how you play, for the stand-in player
 var hosted := false; var warmed := false; var begun := false; var quick := 1.0; var shakes := 1.0
 var tally := {score = 0, killed = 0, halls = 0, shots = 0, hits = 0}
 func begin() -> void: begun = true; Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -112,7 +113,7 @@ func _ready() -> void:
 	if not InputMap.has_action("fire"): InputSetup.setup(true)      # started on its own, without the menu
 	super(); cam.fov = 58; walk_cam = true; coming = true; flash.visible = false; _aim_cam()
 	gun = FirstPerson.new(); cam.add_child(gun); gun.hold(0, true); you = PlayerBody.new(); add_child(you); pool.append(demon); demons.clear(); _park(demon); demon = null
-	var a := OS.get_cmdline_user_args(); watching = a.size() > 0 and a[0] in ["stage", "shots", "routes", "off", "ring", "look", "damage", "hitch", "walk", "hide", "film", "two", "duel"]
+	var a := OS.get_cmdline_user_args(); watching = a.size() > 0 and a[0] in ["stage", "shots", "routes", "off", "ring", "look", "damage", "hitch", "walk", "hide", "film", "two", "duel", "trial"]
 	if hosted: watching = false
 	add_to_group("settings"); take_settings(GameSettings.load_settings())
 	if not watching:
@@ -168,7 +169,7 @@ func _warm_up() -> void:
 func _ready_now() -> void:
 	tally = {score = 0, killed = 0, halls = 0, shots = 0, hits = 0}; warming = false; warmed = true; hud_name()
 	while hosted and not begun: await get_tree().process_frame
-	next_at = clock + 1.0; set_process(true)
+	next_at = clock + 1.0; aims = AimLog.new(self); set_process(true)
 
 func _park(d: DemonView) -> void: d.visible = false; d.position = Vector3(0, 0, -60); d.rest()
 
@@ -446,6 +447,7 @@ func _pull(at = null) -> void:
 		_play(EMPTY_SOUND); trigger = false; hud.reload(true)
 		if spare[tool] == 0: _say("Out of %s" % ["", "exploding rounds", "machine gun rounds", "shotgun shells"][tool]); _take(0)
 		return
+	if aims: aims.fired()
 	tally.shots += 1; _counted = false; left[tool] -= 1; gun.fire(left[tool] == 0); _count_rounds(); cross.spread = minf(cross.spread + [7, 9, 3, 14][tool], 22); aim(get_viewport().get_visible_rect().size * 0.5 if at == null else at)
 
 func aim(at: Vector2) -> void: var was := climb; climb = 0.0; super(at); climb = minf(was + [0.9, 1.3, 0.45, 2.2][tool], 4.0)
@@ -461,7 +463,7 @@ func _shine(t: float) -> void:
 func _wall(o: Vector3, d: Vector3, far: float) -> Dictionary: return dock.ray(o, d, far)
 
 func _aimed(o: Vector3, d: Vector3, kind: int, hard: bool) -> void:
-	var from := o; var far := 40.0; var tries := 0; var w: Dictionary = TOOLS[kind]; var start := gun.muzzle()
+	var from := o; var far := 40.0; var tries := 0; _deep = -1.0; var w: Dictionary = TOOLS[kind]; var start := gun.muzzle()
 	while tries < 4:
 		tries += 1; var best := {}; var who: DemonView = null
 		for v in demons:
@@ -483,14 +485,16 @@ func _aimed(o: Vector3, d: Vector3, kind: int, hard: bool) -> void:
 			return
 		if who == null: return
 		if tries == 1: fx.tracer(start, from + d * best.distance)
+		if aims: aims.landed(who, best)
 		hit_at[who] = clock; demon = who; combo_until = clock + 2.4; hud.combo += 1 if w.pellets == 1 else 0; hud.score += 100 * maxi(1, hud.combo); tally.score = hud.score; tally.hits += 0 if _counted else 1; _counted = true; _apply(best, d, kind, hard); if not who.dead and randf() < 0.5: who.say("pain")
-		return
+		if w.pellets > 1 or _left_over < 0.04: _deep = -1.0; return
+		_deep = _left_over * 0.8; from = _out_at + d * 0.03; continue      # right through, and on to whoever stands behind
 
 var _blood := 0
 func _burst(h: Dictionary, d: Vector3, chips: bool, size := 1.0) -> void:
-	var at := demon.to_global(h.point)
-	if chips: fx.throw("chips", at, (h.normal * 0.8 - d * 0.5).normalized(), Color(0.75, 0.66, 0.55), size)
-	elif _blood < 3: _blood += 1; fx.blood(at, h.normal, d, clampf(size, 0.4, 2.0), _wall)      # nine pellets don't each need their own cloud
+	var at := demon.to_global(h.point); var out: Vector3 = (demon.global_basis * (h.normal as Vector3)).normalized()
+	if chips: fx.throw("chips", at, (out * 0.8 - d * 0.5).normalized(), Color(0.75, 0.66, 0.55), size)
+	elif _blood < 3: _blood += 1; fx.blood(at, out, d, clampf(size, 0.4, 2.0), _wall)      # nine pellets don't each need their own cloud
 func _spray(at: Vector3, normal: Vector3, d: Vector3, col: Color, size: float, many: int, glow := 0.0) -> void:
 	if glow > 0.0: fx.throw("sparks", at, normal, null, size); fx.sound("metal%d" % (randi() % 3), at)
 	else: fx.blood(at, normal, d, 2.0, _wall); fx.mark("pool", Vector3(at.x, 0, at.z), Vector3.UP, 0.9)
@@ -509,7 +513,7 @@ func _boom(at: Vector3, size: float) -> void:
 		for i in mini(4 if size > 0.5 else 1, hits.size()):
 			if hits[i][0] > reach * 0.62: break
 			var h := d.shoot(at - hits[i][1] * 0.05, hits[i][1]); if not h.is_empty(): _apply(h, hits[i][1], 1, false)
-		var push: Vector3 = (hits[0][1] + Vector3.UP * 0.35).normalized(); var c := d.to_global(d.body.bone_middle(d._bone("torso"))); d.body.shove(d._bone("torso"), d.to_local(c), push * (150.0 * share * size / 0.06), 0.06); d.body.reel(d.to_local(c), push, 34.0 * share * size); d.body.stun(d._bone("torso"), 0.95 * share, 0.7 * share); if not d.dead and share > 0.15: d.eyes.stun(3.0 * share)
+		var push: Vector3 = (hits[0][1] + Vector3.UP * 0.35).normalized(); var c := d.to_global(d.body.bone_middle(d._bone("torso"))); var here := (d.global_basis.inverse() * push).normalized(); d.body.shove(d._bone("torso"), d.to_local(c), here * (150.0 * share * size / 0.06), 0.06); d.body.reel(d.to_local(c), here, 34.0 * share * size); d.body.stun(d._bone("torso"), 0.95 * share, 0.7 * share); if not d.dead and share > 0.15: d.eyes.stun(3.0 * share)
 		if not d.dead and share > 0.3: d.say("scream")
 	var near := eye.distance_to(at); shake = maxf(shake, 5.0 * size * clampf(1.3 - near / 9.0, 0.0, 1.0)); if near < reach * 0.9 and _wall(at, (eye - at).normalized(), near - 0.2).is_empty(): _hurt(0.3 * (1.0 - near / reach), at)
 
@@ -529,7 +533,7 @@ func _sees(d: DemonView) -> bool:
 	return _hidden() and clock - saw.get(d, -9.0) < 2.6      # it saw you go down, and keeps shooting at the place
 func _look_for(d: DemonView) -> bool:
 	for p in [d.to_global(d.body.bone_middle(d.head_bone)), d.to_global(d.body.bone_middle(d._bone("torso"))) + Vector3.UP * 0.12]:
-		var to: Vector3 = eye - p; if not _wall(p, to.normalized(), to.length() - 0.15).is_empty(): return false
+		var to: Vector3 = eye - p; if not _wall(p, to.normalized(), to.length() - 0.15).is_empty() or not _wall(eye, -to.normalized(), to.length() - 0.05).is_empty(): return false      # both ways: with its head against a crate it would look out from inside it
 	return true
 
 func _shot_at(from: Vector3, dir: Vector3, _e: float, _d: DemonView) -> void:
@@ -570,7 +574,7 @@ func _process(dt: float) -> void:
 	if clock > combo_until and hud.combo > 0: hud.combo = 0
 	if _note_until > 0.0 and clock > _note_until and not over: _note_until = 0.0; hud_name()
 	_walk_on(t); dark.color.a = fade; _aim_cam(); gun.aim(cam.global_position + cam.global_basis * Vector3(0, 0, -12.0)); _shine(t); _my_body(t); fx.step(t, s); loose.step(t); PhysicsServer3D.set_active(s > 0.0)
-	_crowd(t); _warnings()
+	_crowd(t); _warnings(); if aims: aims.step(t)
 
 func _crowd(dt: float) -> void:
 	_tell_minds()

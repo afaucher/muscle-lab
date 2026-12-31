@@ -10,12 +10,12 @@ var _pools := {}      # name -> particle nodes to use in turn
 var _lines: Array[MeshInstance3D] = []; var _lights := []; var _sounds := {}; var _voices: Array[AudioStreamPlayer3D] = []; var _turn := 0
 
 func _init() -> void:
-	var q := QuadMesh.new(); q.size = Vector2.ONE; var m := ShaderMaterial.new(); m.shader = load("res://effects/mark.gdshader"); m.render_priority = 1; q.material = m
+	var q := QuadMesh.new(); q.size = Vector2.ONE; var m := ShaderMaterial.new(); m.shader = load("res://effects/mark.gdshader"); m.render_priority = -2; q.material = m      # on the wall itself: before glass, steam and smoke, or it shows through them
 	_mark_mesh = q; for i in MARKS: _marks.append(_new_mark())
-	var spark := _streak(Color(1.0, 0.62, 0.22), 9.0, 0.004, 0.07); var chip := BoxMesh.new(); chip.size = Vector3(0.012, 0.007, 0.016); var cm := StandardMaterial3D.new(); cm.vertex_color_use_as_albedo = true; cm.roughness = 0.9; chip.material = cm
-	var splinter := BoxMesh.new(); splinter.size = Vector3(0.006, 0.05, 0.004); splinter.material = cm; var drop := _streak(Color(0.16, 0.002, 0.003), 0.0, 0.006, 0.02)
-	_pool("sparks", 8, spark, 34, 0.45, [2.0, 9.0], 38, 9.8, [0.5, 1.4], true); _pool("chips", 8, chip, 16, 1.1, [0.8, 3.6], 40, 9.8, [0.4, 1.8]); _pool("splinters", 5, splinter, 14, 1.0, [0.8, 4.0], 36, 9.8, [0.4, 1.5])
-	_pool("dust", 8, _soft(0.0), 7, 1.1, [0.2, 1.3], 30, -0.15, [0.14, 0.3], false, Color(0.42, 0.41, 0.39, 0.42), 2.2); _pool("mist", 8, _soft(0.0), 6, 0.55, [0.4, 1.9], 26, 1.2, [0.10, 0.2], false, Color(0.20, 0.006, 0.008, 0.6), 2.0); _pool("drops", 8, drop, 46, 0.9, [0.8, 4.6], 30, 9.8, [0.4, 1.6], true)
+	var spark := _streak(Color(1.0, 0.62, 0.22), 9.0, 0.004, 0.07); var cm := StandardMaterial3D.new(); cm.vertex_color_use_as_albedo = true; cm.roughness = 0.9
+	var splinter := BoxMesh.new(); splinter.size = Vector3(0.006, 0.05, 0.004); splinter.material = cm; var drop := drop_of(Color(0.16, 0.002, 0.003))
+	_pool("sparks", 8, spark, 34, 0.45, [2.0, 9.0], 38, 9.8, [0.5, 1.4], true); _pool("chips", 8, null, 16, 1.1, [0.8, 3.6], 40, 9.8, [0.4, 1.8], true); for i in 8: _pools.chips[i].draw_pass_1 = shard(Vector3(0.007, 0.010, 0.005), cm, i); _pool("splinters", 5, splinter, 14, 1.0, [0.8, 4.0], 36, 9.8, [0.4, 1.5])
+	_pool("dust", 8, _soft(0.0), 7, 1.1, [0.2, 1.3], 30, -0.15, [0.14, 0.3], false, Color(0.42, 0.41, 0.39, 0.42), 2.2); _pool("mist", 8, _soft(0.0), 6, 0.55, [0.4, 1.9], 26, 1.2, [0.10, 0.2], false, Color(0.20, 0.006, 0.008, 0.6), 2.0); _pool("drops", 8, drop, 60, 0.9, [0.8, 4.6], 30, 9.8, [0.35, 2.1], true)
 	_pool("fire", 3, _soft(1.0), 18, 0.75, [0.8, 5.0], 180, -2.0, [0.5, 1.0], false, Color(0.09, 0.085, 0.08, 0.85), 2.0); _pool("smoke", 3, _soft(0.0), 14, 3.6, [0.3, 1.6], 90, -0.7, [0.7, 1.3], false, Color(0.07, 0.07, 0.072, 0.6), 2.6); _pool("embers", 3, spark, 90, 1.1, [3.0, 13.0], 180, 9.8, [0.6, 2.0], true)
 	var lm := StandardMaterial3D.new(); lm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; lm.albedo_color = Color(1.0, 0.8, 0.5, 0.7); lm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; lm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; lm.emission_enabled = true; lm.emission = Color(1, 0.7, 0.35); lm.emission_energy_multiplier = 5.0
 	for i in 12: var c := CylinderMesh.new(); c.top_radius = 0.003; c.bottom_radius = 0.0016; c.height = 1.0; c.radial_segments = 5; c.rings = 1; c.material = lm; var o := MeshInstance3D.new(); o.mesh = c; o.visible = false; o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(o); _lines.append(o)
@@ -28,6 +28,35 @@ func _new_mark() -> MeshInstance3D: var o := MeshInstance3D.new(); o.mesh = _mar
 func _streak(col: Color, glow: float, w: float, l: float) -> Mesh:
 	var b := BoxMesh.new(); b.size = Vector3(w, l, w); var m := StandardMaterial3D.new(); m.albedo_color = col; m.roughness = 0.15; if glow > 0.0: m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.emission_enabled = true; m.emission = col; m.emission_energy_multiplier = glow
 	b.material = m; return b
+static var shapes := {}      # built once and shared: a head shot must not wait for a mesh
+## A drop of blood in flight: round in front, drawn out to a thin tail behind. It is turned to fly along +Y.
+static func drop_of(col: Color) -> Mesh:
+	if shapes.has(col): return shapes[col]
+	var line := [Vector2(0, 0.0042), Vector2(0.0021, 0.0034), Vector2(0.0031, 0.0014), Vector2(0.0029, -0.0008), Vector2(0.0019, -0.0040), Vector2(0.0009, -0.0085), Vector2(0, -0.0135)]; var n := 7
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); st.set_smooth_group(0)
+	for i in line.size() - 1:
+		for k in n:
+			var a := TAU * k / n; var b := TAU * (k + 1) / n; var at := func(p: Vector2, t: float) -> Vector3: return Vector3(p.x * cos(t), p.y, p.x * sin(t))
+			var q: Array[Vector3] = [at.call(line[i], a), at.call(line[i], b), at.call(line[i + 1], b), at.call(line[i + 1], a)]
+			for t in ([[0, 1, 2], [0, 2, 3]] if i > 0 else [[0, 2, 3]]): for c in t: st.add_vertex(q[c])
+	st.generate_normals(); var m := StandardMaterial3D.new(); m.albedo_color = col; m.roughness = 0.08; m.cull_mode = BaseMaterial3D.CULL_DISABLED; st.set_material(m); shapes[col] = st.commit(); return shapes[col]
+## A splinter of bone or stone with sharp edges: the hull of seven uneven points, longest the way it flies (+Y). which: there are eight, no two alike.
+static func shard(half: Vector3, mat: Material, which: int) -> Mesh:
+	var key := [half, mat, which % 8]
+	if shapes.has(key): return shapes[key]
+	var P := [Vector3(-0.35, -0.9, 0.1), Vector3(0.5, -0.55, -0.35), Vector3(0.3, -0.35, 0.5), Vector3(-0.55, 0.05, -0.4), Vector3(-0.4, 0.2, 0.45), Vector3(0.55, 0.25, 0.05), Vector3(0.12, 1.0, -0.1)]
+	var r := RandomNumberGenerator.new(); r.seed = 40 + which % 8; var long := r.randf_range(0.7, 1.3); var flat := r.randf_range(0.6, 1.3)
+	for i in P.size(): P[i] = (P[i] + Vector3(r.randf_range(-0.22, 0.22), r.randf_range(-0.22, 0.22), r.randf_range(-0.22, 0.22))) * Vector3(1.0, long, flat) * half
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); st.set_smooth_group(-1)
+	for i in P.size(): for j in range(i + 1, P.size()): for k in range(j + 1, P.size()):      # every three corners with all the others on one side
+		var n: Vector3 = (P[j] - P[i]).cross(P[k] - P[i]); var over := 0; var under := 0
+		for q in P.size():
+			if q in [i, j, k]: continue
+			if n.dot(P[q] - P[i]) > 0.0: over += 1
+			else: under += 1
+		if over > 0 and under > 0: continue
+		for c in ([i, j, k] if over > 0 else [i, k, j]): st.add_vertex(P[c])
+	st.generate_normals(); st.set_material(mat); shapes[key] = st.commit(); return shapes[key]
 func _soft(glow: float) -> Mesh: var q := QuadMesh.new(); q.size = Vector2.ONE; var m := ShaderMaterial.new(); m.shader = load("res://effects/puff.gdshader"); m.set_shader_parameter("glow", glow); q.material = m; return q
 
 func _pool(n: String, many: int, mesh: Mesh, amount: int, life: float, speed: Array, spread: float, fall: float, size: Array, along := false, col := Color.WHITE, grow := 0.0) -> void:
@@ -42,7 +71,7 @@ func _pool(n: String, many: int, mesh: Mesh, amount: int, life: float, speed: Ar
 func throw(n: String, at: Vector3, dir: Vector3, col = null, size := 1.0) -> void:
 	var g: GPUParticles3D = _pools[n].pop_front(); _pools[n].append(g); g.global_transform = Transform3D(Basis(Quaternion(Vector3.UP, dir.normalized())) if dir.normalized().dot(Vector3.UP) > -0.999 else Basis.from_euler(Vector3(PI, 0, 0)), at); g.amount_ratio = clampf(size, 0.15, 1.0)
 	var m: ParticleProcessMaterial = g.process_material; if col != null: m.color = col
-	g.restart(); g.emitting = true
+	g.visible = true; g.restart(); g.emitting = true
 
 func mark(kind: String, at: Vector3, normal: Vector3, size: float, on: Node3D = null) -> void:
 	var o := _marks[_next]; _next = (_next + 1) % MARKS; if not is_instance_valid(o) or o.is_queued_for_deletion(): o = _new_mark(); _marks[(_next + MARKS - 1) % MARKS] = o
@@ -104,3 +133,5 @@ func clear() -> void:   # a mark on something that has since broken went with it
 		elif _marks[i].get_parent() != self: _marks[i].reparent(self, false)
 		_marks[i].visible = false
 	_fresh.clear()
+	for n in _pools: for g: GPUParticles3D in _pools[n]: g.emitting = false; g.visible = false      # whatever still hangs in the air: smoke stays for seconds
+	for l in _lines: l.visible = false

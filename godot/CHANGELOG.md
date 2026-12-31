@@ -24,11 +24,14 @@ the new version and the section becomes the GitHub release notes.
 - Twenty mixed bodies as skeletons, not in the game: a review sheet you can turn, with every joint, changed bone and join marked (`lab/skeletons/index.html`).
 - The crab, in the Lab only (`lab.cmd crab`): a shell on eight human legs, with arms for claws and two heads on long necks for eyes; its muscles hold on to walls inside the shell. It walks sideways, strikes (Slam, Claw) and strikes while it walks, in the physics with its own muscles: the buttons at the bottom of the window play it, and work it out again when its body is changed. Its hips have the small deep turning muscles that the human muscle model leaves out.
 - The Lab (`lab.cmd`, not in the game): turn a body's joints, see what every pose costs its muscles, resize its bones, shoot muscles out and string poses into a movement. The body is a file that can be edited from outside while the window is open.
+- Bullets go through flesh. Each kind of round has its own reach: pistol 16 cm, machine gun 34 cm, shotgun pellet 7 cm; exploding rounds burst where they land. Bone slows them, torn muscle half as much as whole, and a pistol or machine-gun round with push left goes on into whoever stands behind.
 - A main menu, settings, controls you can change, a pause menu and a results board, from the
   [Godot multiplayer template](https://github.com/afaucher/Godot-multiplayer-template). Playing together is not switched on yet.
 - Demons cut off at the waist: they drag themselves along on their hands with their guts trailing behind, shoot from the floor and go for your ankles. They learned that crawl themselves.
 - The two-headed demon, from the third hall on. Both heads have to go. The dead one hangs there, dark and slack; the other gets furious, throws its gun away and runs at you.
-- A demon that runs at you pulls up in front of you, squares up and attacks. It learned that itself. Only the furious two-headed one still runs into you and grabs hold.
+- A demon that runs at you keeps coming: one hand goes out for your shoulder, it stops itself on you, and the other hand is already swinging. It learned to find its feet afterwards by itself.
+- Demons shamble. Every step throws them about differently, their heads loll, and they stall and lurch, so you can no longer aim where a head is going to be.
+- `threat.cmd`: a stand-in player with your aim fights every kind of enemy and reports how dangerous each one is.
 - Exploding rounds and the shotgun can blow a demon in two at the waist. The top half keeps coming.
 - One decision tree for every kind of body: each body says what it has and what it knows, and the tree skips the rest.
 - The trainer practises coming to a stand in front of someone out of a run.
@@ -39,3 +42,11 @@ the new version and the section becomes the GitHub release notes.
 - The trainer branches out when a skill is stuck, keeps useful failures to start from, and practises running from the middle of a run.
 - The game runs as a packaged Windows build.
 - Spare rounds on the screen; light from lamps you can see and one under your gun; real relief in walls and floor.
+
+### Fixed
+- Shots at a demon standing at an angle pushed and tore up to 45 degrees off the line you fired along.
+- Guns lying about no longer show through doors, walls, crates and steam. Bottles, bullet marks and steam are drawn in the right order.
+- The hall no longer opens with black smoke left over from loading.
+- Blood flies as drops, not little blocks or beads, head shots too. Bone and stone break into ragged splinters of eight shapes that point the way they fly.
+- Finding what a bullet hits takes a seventh of the time.
+- A demon lying with its head against a crate no longer thinks it can see you through it. It lay there out of reach and the hall never cleared.
