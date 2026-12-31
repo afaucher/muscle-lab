@@ -8,7 +8,8 @@ the new version and the section becomes the GitHub release notes.
 
 ### Added
 - Bullets carry energy, and muscle, bone and soft organs each soak some of it up; what a muscle soaks up is what tears it. A pistol round mostly stays in the chest, a machine-gun round goes through and on into whoever stands behind, and exploding rounds burst where they land.
-- `gpu.cmd`: what the graphics card spends its time on, one effect at a time. While you play, `coach/frames.jsonl` now also gets a line every ten seconds, slow or not.
+- `peak_test.tscn`: plays the game by itself and lists the worst frames and what each was doing.
+- `gpu.cmd`: what the graphics card spends its time on, one effect at a time. It measures at the window size and edge smoothing you play with, and says so when another program was using the card. While you play, `coach/frames.jsonl` now also gets a line every ten seconds, slow or not.
 - Pictures of the thirteen mixed bodies with muscles in the game's halls, and the physics walks of three of them, on the review sheet. None of them is in the game.
 - The Centaur's and Ostrich's planned walks no longer push their legs so far into their own bodies, and the Centaur's hind legs match (review sheet only).
 - Three mixed bodies (Four-armed man, Opening rib cage, The divider) walk in the physics on their own muscles, slowly, and their limbs can no longer pass through each other or the body. In the Lab only, not in the game.
@@ -46,6 +47,8 @@ the new version and the section becomes the GitHub release notes.
 
 ### Fixed
 - Demons with pistols stood aiming at you for ever and hardly ever fired. Gunmen turn to face you in less than half the time, raise a pistol while they turn, no longer fire a long gun that has jammed against their own arm, and open fire sooner and from further away.
+- Freezes in a fight: 0.3 s at the first head shot, 0.2 s at the first limb shot off, 3 s the first time one was cut in two, 0.15 s for each demon that came in with a rifle or shotgun, and 0.05 s when a dead one's body was used again. All of it is now made while loading, or out of sight.
+- Every demon made its own copy of all the meshes and shaders. They share one, and loading is about a quarter shorter.
 - Everything froze for about a second when more demons were about than there were bodies ready: the longest dead one is used again instead.
 - The physics takes a quarter to a third less time, in the game and in the trainer, and does exactly the same.
 - Shots at a demon standing at an angle pushed and tore up to 45 degrees off the line you fired along.

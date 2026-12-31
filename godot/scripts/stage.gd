@@ -145,11 +145,13 @@ func _warm_up() -> void:
 	if OS.has_environment("NO_WARM_UP"): _ready_now(); return      # pictures on a machine without a graphics card, which runs out of memory making every shader
 	for h in [1, 2, 3]: _hang(h); _find_ways(); await get_tree().process_frame
 	_hang(0); _find_ways()
-	_aim_cam(); var p := pool[0]; p.restore(); p.position = Vector3(0, 0, 0.6); p.visible = true; pool[-1].restore(); pool[-1].position = Vector3(1.2, 0, -0.4); pool[-1].visible = true; pool[-1].body.sync(); pool[-1].grow_head(); pool[-1].refresh(1.0); for n in pool[-1].twin.necks: n._open(TwoHeads.made.mine.keys()[14]); n.face.crack(Vector3(0.02, 1.655, 0.055), 0.012)
+	_aim_cam(); var p := pool[0]; p.restore(); p.position = Vector3(0, 0, 0.6); p.visible = true; pool[-1].restore(); pool[-1].position = Vector3(1.2, 0, -0.4); pool[-1].visible = true; pool[-1].body.sync(); pool[-1].grow_head(); pool[-1].refresh(1.0); for n in pool[-1].twin.necks: n._open(TwoHeads.made.mine.keys()[14]); n.face.crack(DemonFace._shared.points[0], 0.012)
 	pool[-1].twin.show_now(0.0); p._record()
 	for i in 3: p.body.set_pose({}, 0.0); p.body.advance(2); p.body.sync(); p.refresh(1.0)
 	for i in range(0, p.parts.size(), 9): p._open(i)
 	var o := cam.global_position; var q := p.to_global(p.body.bone_middle(p.head_bone)); var h := p.shoot(o, (q - o).normalized()); if not h.is_empty(): p.face.shot(h, (q - o).normalized(), 0.012)
+	if not p.face.crack(DemonFace._shared.points[0], 0.012) and p.face.holes.is_empty(): push_warning("loading broke no skull: the first head shot will freeze the game")
+	for i in 2: await get_tree().process_frame      # draw the wounds and the broken skull once as they are: the cut below gives them other shaders
 	var b := p._bone("humerus_r"); var at: Vector3 = p.body.bind(b).affine_inverse() * (p.body.bone_pose(b).affine_inverse() * p.body.bone_middle(b)); p._off(b, at, p.body.level(b, at), Vector3.FORWARD, 1.0)
 	for n in fx._pools: for i in fx._pools[n].size(): fx.throw(n, Vector3(0.2 * i - 0.6, 1.2, 0.5), Vector3.UP)
 	for k in Impact.KIND: fx.mark(k, Vector3(0.1 * Impact.KIND[k] - 0.3, 0, 1.0), Vector3.UP, 0.3)
@@ -163,6 +165,8 @@ func _warm_up() -> void:
 	for k in 4:
 		gun.hold(k, true)
 		for i in 3: gun.fire(); await get_tree().process_frame
+		if k < 2: others[k].fighter.hold(["rifle", "shotgun"][k])
+	others[0].body.sync(); others[0].halve(); for i in 2: await get_tree().process_frame      # cut in two: 3.5 s of shaders if the first one happens in a fight
 	for g in others: g.restore(); _park(g)
 	gun.hold(0, true); p.restore(); _park(p); life = 1.0; hud.health = 1.0; hud.score = 0; hud.combo = 0; shake = 0.0; _fill(); left = ROUNDS.duplicate(); _count_rounds(); await get_tree().process_frame; _ready_now()
 
@@ -176,7 +180,7 @@ func _park(d: DemonView) -> void: d.visible = false; d.position = Vector3(0, 0, 
 ## Leaving: give back what is not in the scene any more, or Godot complains about every piece of it.
 func _exit_tree() -> void:
 	Engine.time_scale = 1.0; PhysicsServer3D.set_active(true); if not watching: Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	halls = [null, null, null, null]
+	halls = [null, null, null, null]; Fighter.kept.clear()
 
 # ---- slow frames, written down so the cause can be found: coach/frames.jsonl
 
@@ -296,6 +300,7 @@ func _direct() -> void:
 		if t > 0.0: idle_since.erase(d); continue
 		if not idle_since.has(d): idle_since[d] = clock
 		if clock - idle_since[d] > 5.0: _kill(d, "helpless")                   # it lies there, and the next one comes
+	if left_here > 0 and warmed and demons.size() >= pool.size(): _make_room()
 	_show_risen(); var alive := demons.filter(func(d): return not d.dead).size(); var want := (2.1 + 0.4 * hall + 0.6 * lap + 0.12 * mini(hud.combo, 8)) * (0.45 if clock < calm_until else 1.0)
 	if left_here > 0 and clock > next_at and alive < most and danger < want:
 		left_here -= 1
@@ -306,6 +311,12 @@ func _direct() -> void:
 	if left_here <= 0 and danger <= 0.05 and moving.is_empty() and trip == "" and not over:
 		if clear_at == 0.0: clear_at = clock + 1.6; _say("%s clear" % Dockyard.NAMES[hall]); hud.score += 3000 + 1000 * lap; tally.halls += 1; tally.score = hud.score
 		elif clock > clear_at: _set_off()
+
+## Nobody is spare for the next one: let go of the longest dead now, and hold the next one back while its body is put right on its own thread.
+func _make_room() -> void:
+	var old: DemonView = null
+	for d in demons: if d.dead and clock - gone_at.get(d, clock) > 3.0 and (old == null or gone_at[d] < gone_at[old]): old = d
+	if old: _leave(old); next_at = maxf(next_at, clock + 0.15)
 
 func _who() -> String:   # who comes next: more pipes and pistols the further you get, never too many guns at once
 	var guns := demons.filter(func(d): return not d.dead and d.fighter.weapon == "gun").size(); var deep := hall + 4 * lap; var r := randf()

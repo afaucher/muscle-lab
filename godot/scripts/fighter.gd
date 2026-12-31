@@ -206,8 +206,14 @@ static func _make(what: String) -> Node3D:   # simple shapes; the hand frame has
 		box.call(Vector3(0.036, 0.028, 0.2), Vector3(0.055, 0, 0.075), iron); box.call(Vector3(0.012, 0.012, 0.03), Vector3(0.05, 0, 0.19), iron); box.call(Vector3(0.1, 0.026, 0.045), Vector3(-0.005, 0, 0.0), wood); box.call(Vector3(0.01, 0.006, 0.012), Vector3(0.078, 0, 0.165), iron)
 	return n
 
-## The player's own long guns, turned to lie in this hand, with a stock.
+## The player's own long guns, turned to lie in this hand, with a stock. Built once, while loading: it takes 0.15 s and makes shaders. After that each is a copy.
+static var kept := {}
 static func _long(what: String) -> Node3D:
+	if not kept.has(what):
+		var first := _build_long(what); for q in first.find_children("*", "", true, false): q.owner = first
+		var p := PackedScene.new(); p.pack(first); kept[what] = p; first.free()
+	return kept[what].instantiate()
+static func _build_long(what: String) -> Node3D:
 	var f := FirstPerson.new(); var g: Node3D = f._guns[3 if what == "shotgun" else 2].duplicate(); f.free(); var root := Node3D.new(); var n := Node3D.new(); root.add_child(n); n.rotation.y = -PI / 6.0; n.add_child(g); g.visible = true; var k := 1.3      # the grip leans 30 degrees from the barrel (Arms::tilt)
 	g.transform = Transform3D(Basis(Vector3(0, k, 0), Vector3(k, 0, 0), Vector3(0, 0, -k)), Vector3(0.045 * k, 0, 0.018 * k)); var plain := Shader.new(); plain.code = (load("res://player/surface.gdshader") as Shader).code.replace("Z_CLIP_SCALE = 0.5;", "")
 	for m in g.find_children("*", "MeshInstance3D", true, false): m.layers = 1; m.visible = true; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON; var q: ShaderMaterial = m.material_override.duplicate(); q.shader = plain; m.material_override = q
