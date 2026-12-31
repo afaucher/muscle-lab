@@ -23,7 +23,7 @@ func _yes(d: DemonView, board: Blackboard) -> bool:
 			if f.weapon == "bare": return false
 			var z := "_r" if d.body.arm_state().weapon_side == 0 else "_l"; return can["reach" + z] < 0.25 or can["grip" + z] < 0.3 or (f.weapon == "club" and not f.able("club", d.body.arm_state().weapon_side))
 		"can attack": return not (f.doing == "" and d.pulling_up()) and (f.doing != "" or (f.weapon != "gun" and m.choose_attack(board.get_value("far", 99.0)).size() > 0))
-		"can aim": return f.weapon == "gun" and m.sees and board.get_value("far", 99.0) < minf(m.walk_to_shoot, Fighter.GUNS[f.kind].stand)
+		"can aim": return f.weapon == "gun" and m.sees and board.get_value("far", 99.0) < minf(m.walk_to_shoot, Fighter.GUNS[f.kind].stand) + Fighter.FARTHER
 		"at your feet":
 			if d.body.status().time < m.grab_after or d.body.crawl_state().doing == "crawling" and absf(m.aside(m.feet)) > 1.3: return false      # out of that arm's sweep, or it has just missed: crawl round to you first
 			return (not m.legs_good() or m.falls > 0) and d.body.crawl_state().doing in ["crawling", "grabbing"] and board.get_value("far", 99.0) < (1.05 if d.body.crawl_state().doing == "grabbing" else 0.72)

@@ -145,11 +145,14 @@ func _warm_up() -> void:
 	if OS.has_environment("NO_WARM_UP"): _ready_now(); return      # pictures on a machine without a graphics card, which runs out of memory making every shader
 	for h in [1, 2, 3]: _hang(h); _find_ways(); await get_tree().process_frame
 	_hang(0); _find_ways()
-	_aim_cam(); var p := pool[0]; p.restore(); p.position = Vector3(0, 0, 0.6); p.visible = true; pool[-1].restore(); pool[-1].position = Vector3(1.2, 0, -0.4); pool[-1].visible = true; pool[-1].body.sync(); pool[-1].grow_head(); pool[-1].refresh(1.0); for n in pool[-1].twin.necks: n._open(TwoHeads.made.mine.keys()[14]); n.face.crack(Vector3(0.02, 1.655, 0.055), 0.012)
+	_aim_cam(); var p := pool[0]; p.restore(); p.position = Vector3(0, 0, 0.6); p.visible = true; pool[-1].restore(); pool[-1].position = Vector3(1.2, 0, -0.4); pool[-1].visible = true; pool[-1].body.sync(); pool[-1].grow_head(); pool[-1].refresh(1.0); for n in pool[-1].twin.necks: n._open(TwoHeads.made.mine.keys()[14]); n.face.crack(DemonFace._shared.points[0], 0.012)
 	pool[-1].twin.show_now(0.0); p._record()
 	for i in 3: p.body.set_pose({}, 0.0); p.body.advance(2); p.body.sync(); p.refresh(1.0)
 	for i in range(0, p.parts.size(), 9): p._open(i)
 	var o := cam.global_position; var q := p.to_global(p.body.bone_middle(p.head_bone)); var h := p.shoot(o, (q - o).normalized()); if not h.is_empty(): p.face.shot(h, (q - o).normalized(), 0.012)
+	if not p.face.crack(DemonFace._shared.points[0], 0.012) and p.face.holes.is_empty(): push_warning("loading broke no skull: the first head shot will freeze the game")
+	p.face._spray(Vector3(0, 1.6, 0.1), Vector3.UP, true, 1.0)      # the first bone chips take 9 ms
+	for i in 2: await get_tree().process_frame      # draw the wounds and the broken skull once as they are: the cut below gives them other shaders
 	var b := p._bone("humerus_r"); var at: Vector3 = p.body.bind(b).affine_inverse() * (p.body.bone_pose(b).affine_inverse() * p.body.bone_middle(b)); p._off(b, at, p.body.level(b, at), Vector3.FORWARD, 1.0)
 	for n in fx._pools: for i in fx._pools[n].size(): fx.throw(n, Vector3(0.2 * i - 0.6, 1.2, 0.5), Vector3.UP)
 	for k in Impact.KIND: fx.mark(k, Vector3(0.1 * Impact.KIND[k] - 0.3, 0, 1.0), Vector3.UP, 0.3)
@@ -163,6 +166,8 @@ func _warm_up() -> void:
 	for k in 4:
 		gun.hold(k, true)
 		for i in 3: gun.fire(); await get_tree().process_frame
+		if k < 2: others[k].fighter.hold(["rifle", "shotgun"][k])
+	others[0].body.sync(); others[0].halve(); for i in 2: await get_tree().process_frame      # cut in two: 3.5 s of shaders if the first one happens in a fight
 	for g in others: g.restore(); _park(g)
 	gun.hold(0, true); p.restore(); _park(p); life = 1.0; hud.health = 1.0; hud.score = 0; hud.combo = 0; shake = 0.0; _fill(); left = ROUNDS.duplicate(); _count_rounds(); await get_tree().process_frame; _ready_now()
 
@@ -176,20 +181,28 @@ func _park(d: DemonView) -> void: d.visible = false; d.position = Vector3(0, 0, 
 ## Leaving: give back what is not in the scene any more, or Godot complains about every piece of it.
 func _exit_tree() -> void:
 	Engine.time_scale = 1.0; PhysicsServer3D.set_active(true); if not watching: Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	halls = [null, null, null, null]
+	halls = [null, null, null, null]; Fighter.kept.clear()
 
 # ---- slow frames, written down so the cause can be found: coach/frames.jsonl
 
 var _frame_at := 0; var _slow: FileAccess; var _parts := {}; var _slow_seen := 0; var _built := 0
 func _part(n: String, from: int) -> void: _parts[n] = _parts.get(n, 0.0) + (Time.get_ticks_usec() - from) / 1000.0
+var _all_ms: Array[float] = []; var _all_gpu := 0.0; var _sum_at := 0.0
+func _open_slow() -> void: var dir := ProjectSettings.globalize_path("res://").path_join("../coach"); if DirAccess.dir_exists_absolute(dir): _slow = FileAccess.open(dir.path_join("frames.jsonl"), FileAccess.WRITE)
 func _frame() -> void:
 	var now := Time.get_ticks_usec(); var ms := (now - _frame_at) / 1000.0; _frame_at = now; var made := 0
 	for k in [RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_CANVAS, RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_MESH, RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_SURFACE, RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_DRAW, RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_SPECIALIZATION]: made += RenderingServer.get_rendering_info(k)
 	if ms > 28.0 and ms < 5000.0 and clock > 0.5 and _slow_seen < 400:
 		_slow_seen += 1
 		if _slow == null:
-			var dir := ProjectSettings.globalize_path("res://").path_join("../coach"); if DirAccess.dir_exists_absolute(dir): _slow = FileAccess.open(dir.path_join("frames.jsonl"), FileAccess.WRITE)
+			_open_slow()
 		if _slow: _slow.store_line(JSON.stringify(_slow_line(ms, made))); _slow.flush()
+	if ms < 5000.0 and clock > 0.5: _all_ms.append(ms); _all_gpu += RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid())
+	if clock > _sum_at + 10.0 and _all_ms.size() > 5:      # and every ten seconds how it goes, slow or not
+		_all_ms.sort(); var n := _all_ms.size(); var line := {t = snappedf(clock, 0.1), hall = hall, frames = n, middle = snappedf(_all_ms[n / 2], 0.1), one_in_20 = snappedf(_all_ms[n * 19 / 20], 0.1), worst = snappedf(_all_ms[-1], 0.1), gpu = snappedf(_all_gpu / n, 0.1), bodies = demons.size(), size = [get_viewport().size.x, get_viewport().size.y]}
+		if _slow == null: _open_slow()
+		if _slow: _slow.store_line(JSON.stringify(line)); _slow.flush()
+		_sum_at = clock; _all_ms.clear(); _all_gpu = 0.0
 	_built = made; _parts.clear()
 func _slow_line(ms: float, made: int) -> Dictionary:
 	var q := {t = snappedf(clock, 0.1), ms = snappedf(ms, 0.1), bodies = demons.size(), standing = demons.filter(func(d): return not d.dead).size(), shaders_made = made - _built, draw_cpu = snappedf(RenderingServer.viewport_get_measured_render_time_cpu(get_viewport().get_viewport_rid()) + RenderingServer.get_frame_setup_time_cpu(), 0.1), draw_gpu = snappedf(RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid()), 0.1), loose = snappedf(Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0, 0.1)}
@@ -288,6 +301,7 @@ func _direct() -> void:
 		if t > 0.0: idle_since.erase(d); continue
 		if not idle_since.has(d): idle_since[d] = clock
 		if clock - idle_since[d] > 5.0: _kill(d, "helpless")                   # it lies there, and the next one comes
+	if left_here > 0 and warmed and demons.size() >= pool.size(): _make_room()
 	_show_risen(); var alive := demons.filter(func(d): return not d.dead).size(); var want := (2.1 + 0.4 * hall + 0.6 * lap + 0.12 * mini(hud.combo, 8)) * (0.45 if clock < calm_until else 1.0)
 	if left_here > 0 and clock > next_at and alive < most and danger < want:
 		left_here -= 1
@@ -298,6 +312,12 @@ func _direct() -> void:
 	if left_here <= 0 and danger <= 0.05 and moving.is_empty() and trip == "" and not over:
 		if clear_at == 0.0: clear_at = clock + 1.6; _say("%s clear" % Dockyard.NAMES[hall]); hud.score += 3000 + 1000 * lap; tally.halls += 1; tally.score = hud.score
 		elif clock > clear_at: _set_off()
+
+## Nobody is spare for the next one: let go of the longest dead now, and hold the next one back while its body is put right on its own thread.
+func _make_room() -> void:
+	var old: DemonView = null
+	for d in demons: if d.dead and clock - gone_at.get(d, clock) > 3.0 and (old == null or gone_at[d] < gone_at[old]): old = d
+	if old: _leave(old); next_at = maxf(next_at, clock + 0.15)
 
 func _who() -> String:   # who comes next: more pipes and pistols the further you get, never too many guns at once
 	var guns := demons.filter(func(d): return not d.dead and d.fighter.weapon == "gun").size(); var deep := hall + 4 * lap; var r := randf()
@@ -322,9 +342,10 @@ func _enter(weapon: String, at = null) -> void:
 	var d: DemonView = null
 	for p in pool:
 		if not demons.has(p): d = p
-	if d == null and pool.size() >= most + 4:   # take over the longest dead
+	if d == null and warmed:   # take over the longest dead: making a new body takes a second, and everything stands still for it
 		for q in demons: if q.dead and (d == null or gone_at.get(q, 0.0) < gone_at.get(d, 0.0)): d = q
 		if d: _leave(d)
+	if d == null and warmed and pool.size() >= most + 2: return
 	if d == null:
 		d = DemonView.new(); add_child(d); if not d.setup(): d.queue_free(); return
 		pool.append(d); _hooks(d); if watching: _tell(d)
@@ -347,11 +368,11 @@ func _enter_torn(what := "gun", at_ = null) -> void:
 	var had := demons.duplicate(); _enter(what, near.pick_random()); if demons.size() == had.size(): return
 	var d: DemonView = demons[-1]; d.body.sync(); d.visible = false; d.clings = true; rising[d] = clock + 0.8
 	d.halve(); _drips(d)
-	d.born = d.lost_flesh(); d.rotation.y = atan2(eye.x - d.position.x, eye.z - d.position.z); d.body.lay()
+	d.born = d.lost_flesh(); d.rotation.y = atan2(eye.x - d.position.x, eye.z - d.position.z); _bump(d); d.body.lay()
 ## Two heads on one body. Both have to go, and when the first one does the other is furious.
 func _enter_two(what := "bare", at_ = null) -> void:
 	var had := demons.duplicate(); _enter(what, at_); if demons.size() == had.size(): return
-	var d: DemonView = demons[-1]; d.body.sync(); d.scale = Vector3.ONE * 1.06; d.grow_head()
+	var d: DemonView = demons[-1]; d.body.sync(); d.scale = Vector3.ONE * 1.06; _bump(d); d.grow_head()
 	d.twin.lost_one.connect(func(_k: int): hud.score += 2500 * maxi(1, hud.combo); tally.score = hud.score; shake = maxf(shake, 0.8); _say("One head left"))
 func _show_risen() -> void:
 	for d in rising.keys():
@@ -487,8 +508,8 @@ func _aimed(o: Vector3, d: Vector3, kind: int, hard: bool) -> void:
 		if tries == 1: fx.tracer(start, from + d * best.distance)
 		if aims: aims.landed(who, best)
 		hit_at[who] = clock; demon = who; combo_until = clock + 2.4; hud.combo += 1 if w.pellets == 1 else 0; hud.score += 100 * maxi(1, hud.combo); tally.score = hud.score; tally.hits += 0 if _counted else 1; _counted = true; _apply(best, d, kind, hard); if not who.dead and randf() < 0.5: who.say("pain")
-		if w.pellets > 1 or _left_over < 0.04: _deep = -1.0; return
-		_deep = _left_over * 0.8; from = _out_at + d * 0.03; continue      # right through, and on to whoever stands behind
+		if w.pellets > 1 or _left_over <= SPENT: _deep = -1.0; return
+		_deep = _left_over; from = _out_at + d * 0.03; continue      # right through, and on to whoever stands behind
 
 var _blood := 0
 func _burst(h: Dictionary, d: Vector3, chips: bool, size := 1.0) -> void:
@@ -573,8 +594,9 @@ func _process(dt: float) -> void:
 		if reloading <= 0.0: _loaded(); _play("clack")
 	if clock > combo_until and hud.combo > 0: hud.combo = 0
 	if _note_until > 0.0 and clock > _note_until and not over: _note_until = 0.0; hud_name()
-	_walk_on(t); dark.color.a = fade; _aim_cam(); gun.aim(cam.global_position + cam.global_basis * Vector3(0, 0, -12.0)); _shine(t); _my_body(t); fx.step(t, s); loose.step(t); PhysicsServer3D.set_active(s > 0.0)
-	_crowd(t); _warnings(); if aims: aims.step(t)
+	var a0 := Time.get_ticks_usec(); _walk_on(t); dark.color.a = fade; _aim_cam(); gun.aim(cam.global_position + cam.global_basis * Vector3(0, 0, -12.0)); _shine(t); _my_body(t); fx.step(t, s); loose.step(t); PhysicsServer3D.set_active(s > 0.0); _part("you", a0)
+	_crowd(t); a0 = Time.get_ticks_usec(); _warnings(); if aims: aims.step(t)
+	_part("signs", a0)
 
 func _crowd(dt: float) -> void:
 	_tell_minds()
@@ -582,9 +604,17 @@ func _crowd(dt: float) -> void:
 	for d in demons:
 		var a0 := Time.get_ticks_usec(); d.gather(dt); _part("waiting", a0); a0 = Time.get_ticks_usec(); d.eyes.look = cam.global_position; d.eyes.alive = not d.dead; d.eyes.step(dt); d.fighter.watch(); _drive(d, dt); var l := d.body.lumps(); for i in l.size(): if i != 2: lumps.append([d.to_global(l[i]), Crowd.SIZE[i]])
 		_part("minds", a0)
-	var a1 := Time.get_ticks_usec(); loose.wade(lumps); _part("wade", a1); a1 = Time.get_ticks_usec(); _blood = 0; _between(); _part("shots", a1); a1 = Time.get_ticks_usec(); _direct(); _part("director", a1)
-	if demons.size() > 1 and dt > 0.0: Crowd.part(demons, maxf(0.01, dt))
+	var a1 := Time.get_ticks_usec(); loose.wade(lumps); _part("wade", a1); a1 = Time.get_ticks_usec(); if not _landing: _blood = 0
+	_land(); _part("shots", a1); a1 = Time.get_ticks_usec(); _direct(); _part("director", a1)
+	a1 = Time.get_ticks_usec(); if demons.size() > 1 and dt > 0.0: Crowd.part(demons, maxf(0.01, dt))
 	for d in demons: d.launch(_pose)
+	_part("poses", a1)
+
+## A load of shot lands over three frames, not all in one: a pellet through a skull takes up to 8 ms. What comes off comes off when the last one is in.
+var at_once := 3; var _landing := false      # pellets a frame; more of them to come
+func _land() -> void:
+	var now := queue.slice(0, at_once); queue = queue.slice(at_once); for c in now: c.call()
+	_landing = queue.size() > 0; if not _landing: _fall_off()
 
 ## Your body goes where your eyes go; whoever has hold of you pulls it their way, and slows you down.
 func _my_body(t: float) -> void:

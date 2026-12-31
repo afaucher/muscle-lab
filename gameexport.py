@@ -5,7 +5,7 @@ OUT=sys.argv[1]; A=json.load(open("atlas/atlas.json")); S=pickle.load(open("skin
 src=open("atlasexport.py").read(); i=src.index("\nC={")+3; j=src.index("}",i)+1; C=ast.literal_eval(src[i:j])
 mus=[N(mujoco.mjtObj.mjOBJ_ACTUATOR,i) for i in range(m.nu)]; up=lambda v:np.stack([v[...,0],v[...,2],-v[...,1]],-1); U=np.array([[1,0,0],[0,0,1],[0,-1,0.]])
 STRAPS=r"Extensor retinaculum of wrist|Flexor retinaculum of wrist|Palmar apon|patellar retin|Calcaneal|retinaculum of ankle|fibular retin|Plantar apon|Linea alba|Iliotibial tract|Inguinal|Epicranial"
-V=np.fromfile("atlas/v.bin","<i2").reshape(-1,3)/16000; Nn=np.fromfile("atlas/n.bin","i1").reshape(-1,4); F=np.fromfile("atlas/f.bin","<u4").reshape(-1,3); GV=np.fromfile("muscleshader/godot_verts.bin","<f4").reshape(-1,18)
+V=np.fromfile("atlas/v.bin","<i2").reshape(-1,3)/16000; Nn=np.fromfile("atlas/n.bin","i1").reshape(-1,4); F=np.fromfile("atlas/f.bin","<u4").reshape(-1,3); GV=np.fromfile("shader/godot_verts.bin","<f4").reshape(-1,18)
 def softverts(a,n):
     P=V[a:a+n]; nn=Nn[a:a+n,:3]/127.; nn/=np.linalg.norm(nn,axis=1,keepdims=True)+1e-9; c=P.mean(0); ax=np.linalg.svd(P-c,full_matrices=False)[2]; q=(P-c)@ax.T; t=ax[0]-nn*(nn@ax[0])[:,None]; t/=np.linalg.norm(t,axis=1,keepdims=True)+1e-9
     return np.hstack([up(P),up(nn),up(t),np.full((n,1),1.),up(P),np.full((n,1),.3),q[:,1:],q[:,:1],np.full((n,1),230+.99)])

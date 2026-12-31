@@ -14,6 +14,8 @@ const GUNS := {
 	gun = {kg = 1.15, fore = 0.0, mouth = Vector3(0.05, 0, 0.17), kick = 3.2, burst = 1, gap = 0.0, pellets = 1, spread = 0.0, hurt = 0.16, first = 1.4, again = 0.5, stand = 14.0, sound = "pistol", care = 9.0},
 	rifle = {kg = 3.1, fore = 0.22, mouth = Vector3(0.09, 0, 0.45), kick = 1.5, burst = 4, gap = 0.1, pellets = 1, spread = 1.1, hurt = 0.075, first = 1.5, again = 0.3, stand = 8.0, sound = "rifle", care = 1.8},
 	shotgun = {kg = 3.3, fore = 0.22, mouth = Vector3(0.105, 0, 0.5), kick = 7.0, burst = 1, gap = 0.0, pellets = 8, spread = 2.4, hurt = 0.06, first = 1.7, again = -0.2, stand = 4.6, sound = "shotgun", care = 2.4}}
+const EAGER := 0.45      # share of a gun's first that it really waits before the first shot
+const FARTHER := 4.0     # and it opens fire from this much further off than where it likes to stand (m)
 var kind := "gun"; var _left := 0; var _next_shot := 0.0
 static var attacks := {}
 
@@ -23,20 +25,29 @@ var side := 0           # the arm it is using
 var doing := ""          # the attack in progress
 var lost: RigidBody3D; var lost_kind := ""   # what it dropped, and where
 var grip_side := -1; var grip_at := Vector3.ZERO; var holding := false; var _grip_until := 0.0   # the hand that holds on to you while the other one hits
-var _told := false; var _prop: Node3D; var _from: Transform3D; var _pass := 0.0; var _aim_time := 0.0; var _steady := 0.0
+var _told := false; var _prop: Node3D; var _from: Transform3D; var _pass := 0.0
 
 func _init(d: DemonView) -> void:
 	demon = d; if attacks.is_empty(): attacks = JSON.parse_string(FileAccess.get_file_as_string("res://data/attacks.json")); _learned()
+	_new = Mind.as_new(self, ["demon", "weapon", "kind", "_prop", "_from", "_pass", "lost", "lost_kind"])
+var _new := {}
+func forget() -> void: release(); Mind.renew(self, _new)
 
-## Blows the coach has taught (tune/blows.cpp): used once three in four of them land hard. The file on this PC comes before the one that came with the game.
+## Blows the coach has taught (tune/blows.cpp): used once three in four of them land hard. Of the file on this PC and the one that came with the game, the better one.
 static func _learned() -> void:
 	for q in [["swipe", "rake"], ["overhead", "overhead"], ["backhand", "backhand"], ["jab", "jab"]]:
-		for at in [ProjectSettings.globalize_path("res://") + "../gaits/", "res://data/gaits/"]:
-			var f: String = at + q[1] + ".txt"; var good := 0.0; if not FileAccess.file_exists(f): continue
-			for l in FileAccess.get_file_as_string(f).split("\n"):
-				if l.begins_with("arrived "): var w := l.split(" "); good = float(w[1]) / maxf(1.0, float(w[3]))
-				if l.begins_with("json ") and good > 0.75: var m = JSON.parse_string(l.substr(5)); if m: attacks[q[0]].merge({keys = m.keys, strong = m.strong, fast = m.fast, strike = 2, learned = true}, true); print("learned blow: ", q[0], " ", good)
-			if good > 0.75: break
+		var best := taught(["res://data/gaits/" + q[1] + ".txt", ProjectSettings.globalize_path("res://") + "../gaits/" + q[1] + ".txt"])
+		if best.size(): attacks[q[0]].merge(best, true); print("learned blow: ", q[0])
+static func taught(files: Array) -> Dictionary:
+	var best := {}; var most := 0.75
+	for f: String in files:
+		if not FileAccess.file_exists(f): continue
+		var good := 0.0
+		for l in FileAccess.get_file_as_string(f).split("\n"):
+			if l.begins_with("arrived "): var w := l.split(" "); good = float(w[1]) / maxf(1.0, float(w[3]))
+			if l.begins_with("json ") and good > most:
+				var m = JSON.parse_string(l.substr(5)); if m: most = good; best = {keys = m.keys, strong = m.strong, fast = m.fast, strike = 2, learned = true}
+	return best
 func can_do() -> Dictionary: return demon.mind.can if demon.mind and demon.mind.can.size() else demon.can()
 
 ## Is this attack possible now, with what the body has left? side 0 = right, 1 = left.
@@ -54,7 +65,7 @@ func start(attack: String, which: int, at: Vector3, pace := 1.0) -> bool:
 
 ## Reach for a place with a free hand and hang on to it. The arm is posed by the walk (Menace.Gait); once the hand is there, it pulls.
 ## With a body to hold (Mind.you.body) it takes the nearest part of it and goes where that goes.
-var _pull_v := Vector3.ZERO; var _hand_was := Vector3.ZERO; var _hand_t := 0.0; var grip_on := ""; var low := false; var chew := 0.0
+var _pull_v := Vector3.ZERO; var _hand_was := Vector3.ZERO; var _hand_t := 0.0; var grip_on := ""; var low := false; var chew := 0.0; var passed := 0.0; var _watched := 0.0      # body time since the last watch (s): how long a push has to last
 func seize(which: int, at: Vector3) -> void:
 	var c := can_do(); var z := "_r" if which == 0 else "_l"; if c["reach" + z] < 0.35 or c["grip" + z] < 0.3: release(); return
 	if holding and grip_side == which: return
@@ -76,10 +87,10 @@ func _bump() -> void:
 	var y := _body_of_you()
 	if y == null or demon.body.is_limp(): return
 	if demon.mind and demon.body.status().time - demon.mind._rammed < 0.5:      # it has run into you: your weight takes the way off it
-		for n in 2: demon.body.press(n, demon.global_basis.inverse() * (demon.mind._going * -SOAK).limit_length(500.0), 0.02)
+		for n in 2: demon.body.press(n, demon.global_basis.inverse() * (demon.mind._going * -SOAK).limit_length(500.0), passed)
 	for q in [[0, 0.34], [1, 0.32], [2, 0.26]]:
 		var at := demon.to_global(demon.body.lumps()[q[0]]); var off := at - y.axis(at.y); off.y = 0.0; var l := off.length()
-		if l < q[1] and l > 0.01: demon.body.press(q[0], demon.global_basis.inverse() * (off / l * minf(260.0, (q[1] - l) * 2200.0)), 0.02)
+		if l < q[1] and l > 0.01: demon.body.press(q[0], demon.global_basis.inverse() * (off / l * minf(260.0, (q[1] - l) * 2200.0)), passed)
 const SOAK := 100.0; const SOAK_HAND := 240.0      # what your weight takes off one that has hold of you (N per m/s)
 const ROOM := 0.5; const STIFF := 900.0      # and it keeps this far off you (m), pushed back this hard (N/m)
 ## Got you by running into you: the hand is already there.
@@ -97,19 +108,19 @@ func _hang_on() -> void:
 	if not holding and y and not low: grip_on = y.nearest(hand, ["shoulder_r", "shoulder_l", "arm_r", "arm_l", "collar", "chest_r", "chest_l"]); grip_at = y.spot(grip_on)      # whatever its hand finds first
 	var gap := grip_at - hand; var far := gap.length(); _pull_v = _pull_v.lerp((hand - _hand_was) / maxf(t - _hand_t, 0.005), 0.3) if t > _hand_t else _pull_v; _hand_was = hand; _hand_t = t
 	if not holding:
-		if far < 0.5: var own_ := (gap * 260.0 - _pull_v * 25.0).limit_length(55.0); var J := demon.global_basis.inverse(); demon.body.press(5 if grip_side == 0 else 6, J * own_, 0.02); demon.body.press(0, J * -own_, 0.02)      # reaches with all its arm has
+		if far < 0.5: var own_ := (gap * 260.0 - _pull_v * 25.0).limit_length(55.0); var J := demon.global_basis.inverse(); demon.body.press(5 if grip_side == 0 else 6, J * own_, passed); demon.body.press(0, J * -own_, passed)      # reaches with all its arm has
 		if far < 0.17: holding = true; _grip_until = t + 6.0; held.emit(grip_side)
 	elif far < 1.1 and not low and demon.body.status().falling: pass            # going down: it does not let go of you for that
 	elif far > (0.75 + 1.2 * maxf(0.0, 1.0 - (t - _slid)) if low else 0.68): release(); return
 	if holding:
 		var I := demon.global_basis.inverse(); var arm := 5 if grip_side == 0 else 6; var tug := gap * 900.0 - _pull_v * 60.0
-		if low: demon.body.press(arm, I * (gap * 2200.0 - _pull_v * 90.0).limit_length(560.0), 0.02)                      # hauled along the floor
+		if low: demon.body.press(arm, I * (gap * 2200.0 - _pull_v * 90.0).limit_length(560.0), passed)                      # hauled along the floor
 		else:   # its own arm does the holding, so what the hand is pulled with pushes back on its chest; only past arm's length does it get dragged
-			var own := tug.limit_length(70.0); demon.body.press(arm, I * own, 0.02); demon.body.press(0, I * -own, 0.02)
-			if far > 0.2: demon.body.press(0, I * (gap.normalized() * minf(90.0, (far - 0.2) * 320.0)), 0.02)
+			var own := tug.limit_length(70.0); demon.body.press(arm, I * own, passed); demon.body.press(0, I * -own, passed)
+			if far > 0.2: demon.body.press(0, I * (gap.normalized() * minf(90.0, (far - 0.2) * 320.0)), passed)
 	if holding and not low and y and demon.mind and demon.pulling_up():      # came at you at a run and has hold of you: your weight takes the way off it
 		var v := demon.mind._going - y.vel; v.y = 0.0; var away := demon.to_global(demon.body.position()) - demon.mind.target; away.y = 0.0; var l := maxf(away.length(), 0.05)
-		demon.body.press(0, demon.global_basis.inverse() * (v * -SOAK_HAND + away / l * maxf(0.0, ROOM - l) * STIFF).limit_length(420.0), 0.02)
+		demon.body.press(0, demon.global_basis.inverse() * (v * -SOAK_HAND + away / l * maxf(0.0, ROOM - l) * STIFF).limit_length(420.0), passed)
 	if low and t > chew: chew = t + 1.4; struck.emit("grab", 1.0, grip_at); demon.face.bite(); demon.say("bite")
 
 ## Lunge with the head and snap the teeth shut. Needs no arms at all.
@@ -183,7 +194,8 @@ func watch() -> void:
 		var w: int = demon.body.arm_state().weapon_side; _pass = maxf(0.0, _pass - 0.1); _prop.transform = demon.body.hand_pose(w).interpolate_with(_from, smoothstep(0.0, 1.0, _pass))
 		if can_do()["grip" + ("_r" if w == 0 else "_l")] < 0.18: let_go()   # the hand simply can't hold it
 	if _left > 0 and demon.body.status().time >= _next_shot: if weapon == "gun" and not demon.dead: _fire()
-	_hang_on(); _bump()
+	passed = Mind.since(_watched, demon.body.status().time); _watched = demon.body.status().time
+	if passed > 0.0: _hang_on(); _bump()
 	if doing == "": return
 	if doing == "bite": if demon.body.is_limp() or demon.body.status().time - _bite_at > 1.0: doing = ""
 	if doing in ["", "bite"]: return
@@ -204,8 +216,14 @@ static func _make(what: String) -> Node3D:   # simple shapes; the hand frame has
 		box.call(Vector3(0.036, 0.028, 0.2), Vector3(0.055, 0, 0.075), iron); box.call(Vector3(0.012, 0.012, 0.03), Vector3(0.05, 0, 0.19), iron); box.call(Vector3(0.1, 0.026, 0.045), Vector3(-0.005, 0, 0.0), wood); box.call(Vector3(0.01, 0.006, 0.012), Vector3(0.078, 0, 0.165), iron)
 	return n
 
-## The player's own long guns, turned to lie in this hand, with a stock.
+## The player's own long guns, turned to lie in this hand, with a stock. Built once, while loading: it takes 0.15 s and makes shaders. After that each is a copy.
+static var kept := {}
 static func _long(what: String) -> Node3D:
+	if not kept.has(what):
+		var first := _build_long(what); for q in first.find_children("*", "", true, false): q.owner = first
+		var p := PackedScene.new(); p.pack(first); kept[what] = p; first.free()
+	return kept[what].instantiate()
+static func _build_long(what: String) -> Node3D:
 	var f := FirstPerson.new(); var g: Node3D = f._guns[3 if what == "shotgun" else 2].duplicate(); f.free(); var root := Node3D.new(); var n := Node3D.new(); root.add_child(n); n.rotation.y = -PI / 6.0; n.add_child(g); g.visible = true; var k := 1.3      # the grip leans 30 degrees from the barrel (Arms::tilt)
 	g.transform = Transform3D(Basis(Vector3(0, k, 0), Vector3(k, 0, 0), Vector3(0, 0, -k)), Vector3(0.045 * k, 0, 0.018 * k)); var plain := Shader.new(); plain.code = (load("res://player/surface.gdshader") as Shader).code.replace("Z_CLIP_SCALE = 0.5;", "")
 	for m in g.find_children("*", "MeshInstance3D", true, false): m.layers = 1; m.visible = true; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON; var q: ShaderMaterial = m.material_override.duplicate(); q.shader = plain; m.material_override = q

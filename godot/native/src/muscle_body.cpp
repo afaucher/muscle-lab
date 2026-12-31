@@ -87,7 +87,7 @@ VectorXd MuscleBody::start(VectorXd q) {
 		for (int g : foot) { string s = nameOf(m, mjOBJ_GEOM, g); if (s.substr(s.size() - 2) != z || m->geom_type[g] != mjGEOM_CAPSULE) continue; for (int e = -1; e < 2; e += 2) for (int j = 0; j < 2; j++) { double p = d->geom_xpos[3 * g + j] + e * d->geom_xmat[9 * g + 3 * j + 2] * m->geom_size[3 * g + 1]; a[j] = min(a[j], p); b[j] = max(b[j], p); } }
 		V2 c0(.5 * (a[0] + b[0]), .5 * (a[1] + b[1])); offC[k] = c0 - feetP[k].head<2>(); boxLo[k] = V2(a[0], a[1]) - c0; boxHi[k] = V2(b[0], b[1]) - c0; flatR[k] = feetR[k];
 	}
-	flatZ = .5 * (feetP[0][2] + feetP[1][2]); comZ = com0[2]; mode = STAND; gather = 0; heading = 0; clock = 0; steps = 0; going = moved = catching = false; tilt = swayed = bent = 0; bare = 0; plant[0] = plant[1] = true; len = 0;
+	flatZ = .5 * (feetP[0][2] + feetP[1][2]); comZ = com0[2]; mode = STAND; gather = 0; heading = 0; clock = 0; steps = 0; going = moved = catching = false; tilt = swayed = bent = pitch = tall = 0; bare = 0; plant[0] = plant[1] = true; len = 0;
 	y.resize(0); lamF.resize(0); yw.resize(0); copWant.setZero(); cop0.setZero(); cop1.setZero(); clock = 0; worst = 0; active = true; pushes.clear(); comerr.setZero(); return q;
 }
 static double yawOf(const M3 &R, const M3 &R0); static Vector2d clipHull(const vector<Vector2d> &pts, const Vector2d &p);
@@ -113,7 +113,7 @@ MatrixXd MuscleBody::reduce(const vector<double> &jac, int rows) const { MatrixX
 void MuscleBody::addTask(const MatrixXd &K, const VectorXd &acc, double w) { H.noalias() += w * K.transpose() * K; rhs.noalias() += w * K.transpose() * acc; }
 static vector<double> *jt() { static thread_local vector<double> j; return &j; }
 void MuscleBody::tick(const VectorXd &qt, double drop) {
-	mj_forward(m, d);
+	mj_forward(m, d); begun = true;      // in full: the plans read how hard the feet press. drive() then carries on from here instead of working the same step out again
 	if (!active) { for (int i = 0; i < nu; i++) d->ctrl[i] = seized[i]; a = seized; }
 	else {
 		VectorXd qi(n), vi(n), tmp(nv); for (int k = 0; k < n; k++) { qi[k] = d->qpos[ind[k]]; vi[k] = d->qvel[ind[k]]; } full(qi, tmp.data());
@@ -164,8 +164,10 @@ void MuscleBody::tick(const VectorXd &qt, double drop) {
 		if (limpArm > 0 && !track.on && vigour.size() == n && legJ.size() == (size_t)n) {              // a joint with nothing left to move it swings as its weight and the rest of the body make it: plan with that, or the body is thrown about by an arm that isn't where the plan has it
 			VectorXd bias = VectorXd::Zero(n); bool any = false; for (int k = 0; k < n; k++) any |= !legJ[k] && !isRoot[k] && vigour[k] < .95; if (any) { for (int j = 0; j < nv; j++) if (col[j] >= 0) bias[col[j]] += gv[j] * (d->qfrc_bias[j] - d->qfrc_passive[j]); for (int k = 0; k < n; k++) if (!legJ[k] && !isRoot[k] && vigour[k] < .95) { double M = Mr(k, k); addTask(Mr.row(k) / M, Eigen::Matrix<double, 1, 1>(clamp(-bias[k] / M, -200., 200.)), limpArm * (1 - vigour[k])); } }
 		}
-		mju_copy(x->qpos, d->qpos, m->nq); mju_zero(x->qvel, nv); for (int j = 0; j < nv; j++) if (col[j] >= 0) { if (run) x->qvel[j] = stride.quick * d->qvel[j]; else if (wish[col[j]]) x->qvel[j] = gv[j] * wish[col[j]]; }   // muscles pull less when shortening: judge an arm at the speed it should be moving
-		 mju_zero(x->act, m->na); mj_forward(m, x); VectorXd f0 = Map<VectorXd>(x->actuator_force, nu); mju_fill(x->act, 1, m->na); mj_fwdActuation(m, x);
+		// What the muscles would give at another speed: the same pose, so only the parts of the step that depend on speed are done, and then put back
+		vector<double> v0(d->qvel, d->qvel + nv), act0(d->act, d->act + m->na); mju_zero(d->qvel, nv); for (int j = 0; j < nv; j++) if (col[j] >= 0) { if (run) d->qvel[j] = stride.quick * v0[j]; else if (wish[col[j]]) d->qvel[j] = gv[j] * wish[col[j]]; }   // muscles pull less when shortening: judge an arm at the speed it should be moving
+		mju_zero(d->act, m->na); mj_fwdVelocity(m, d); mj_fwdActuation(m, d); VectorXd f0 = Map<VectorXd>(d->actuator_force, nu); mju_fill(d->act, 1, m->na); mj_fwdActuation(m, d); mju_copy(x->actuator_force, d->actuator_force, nu); mju_copy(x->qfrc_bias, d->qfrc_bias, nv); mju_copy(x->qfrc_passive, d->qfrc_passive, nv);
+		mju_copy(d->qvel, v0.data(), nv); mju_copy(d->act, act0.data(), m->na); mj_fwdVelocity(m, d);
 		vector<Col> Fl;
 		vector<int> on; for (int g : foot) if (m->geom_type[g] == mjGEOM_CAPSULE && plant[footSide(g)]) on.push_back(g); if (hands) for (int s = 0; s < 4; s++) if (!handFree[s]) for (int g : handG[s]) on.push_back(g); if (track.on) { on.clear(); for (auto &q_ : track.points) if (on.empty() || on.back() != q_.first) on.push_back(q_.first); }
 		for (int g : on) for (int s = -1; s < 2; s += 2) {
@@ -207,25 +209,30 @@ void MuscleBody::drive() {
 	for (int k = 0; k < sub; k++) {
 		mju_zero(d->qfrc_applied, nv);
 		for (size_t p = 0; p < pushes.size();) { Push &q = pushes[p]; double t[3] = {0, 0, 0}, at[3]; mju_mulMatVec3(at, d->xmat + 9 * q.body, q.at.data()); mju_addTo3(at, d->xpos + 3 * q.body); mj_applyFT(m, d, q.f.data(), t, at, q.body, d->qfrc_applied); if ((q.left -= m->opt.timestep) <= 1e-9) pushes.erase(pushes.begin() + p); else p++; }
-		touch.push(m, d); mj_step(m, d);
+		touch.push(m, d); if (begun) mj_step2(m, d); else mj_step(m, d); begun = false;
 	}
 }
 // least effort: min |Aa-b|^2 + e|a|^2 + s|a-prev|^2, 0<=a<=ub, by Newton's method on the small (joint-sized) dual problem
+// Only the muscles that come on or go off between rounds change the matrix, so it is carried along instead of being built again each time.
 void MuscleBody::solve(const VectorXd &b, const VectorXd &prev, const VectorXd &ub, int nm, VectorXd &out) {
-	int N = C.size(); VectorXd e(N), v(N), u(N); if (y.size() != n) y = VectorXd::Zero(n); MatrixXd K(n, n); double tol = 1e-6 * (1 + b.cwiseAbs().maxCoeff()); out.resize(N);
-	auto At = [&](const VectorXd &z, VectorXd &r) { for (int i = 0; i < N; i++) { double s = 0; const Col &c = C[i]; for (int p = 0; p < c.k; p++) s += c.v[p] * z[c.idx[p]]; r[i] = s; } };
-	for (int i = 0; i < N; i++) e[i] = i < nm ? effort + smooth : 4e-3;
-	At(y, v); for (int i = 0; i < N; i++) v[i] = v[i] / e[i] + (i < nm ? smooth * prev[i] / e[i] : 0);
+	int N = C.size(); ArrayXd e(N), v(N), u(N), w(N); if (y.size() != n) y = VectorXd::Zero(n); MatrixXd K = MatrixXd::Identity(n, n); double tol = 1e-6 * (1 + b.cwiseAbs().maxCoeff()); out.resize(N); vector<char> in(N, 0);
+	auto At = [&](const VectorXd &z, ArrayXd &r) { const double *zz = z.data(); for (int i = 0; i < N; i++) { double s = 0; const Col &c = C[i]; for (int p = 0; p < c.k; p++) s += c.v[p] * zz[c.idx[p]]; r[i] = s; } };
+	e.head(nm).setConstant(effort + smooth); e.tail(N - nm).setConstant(4e-3); const ArrayXd hi = ub.array(), ie = e.inverse();
+	At(y, v); v *= ie; v.head(nm) += smooth * prev.head(nm).array() * ie.head(nm); LLT<MatrixXd> L(n); double *k_ = K.data();
 	for (iters = 0; iters < 80; iters++) {
-		VectorXd g = y - b; K.setIdentity();
-		for (int i = 0; i < N; i++) { const Col &c = C[i]; double t = clamp(v[i], 0., ub[i]); if (t) for (int p = 0; p < c.k; p++) g[c.idx[p]] += c.v[p] * t; if (v[i] > 0 && v[i] < ub[i]) for (int p = 0; p < c.k; p++) { double s = c.v[p] / e[i]; for (int q = 0; q < c.k; q++) if (c.idx[q] <= c.idx[p]) K(c.idx[p], c.idx[q]) += s * c.v[q]; } }
+		VectorXd g = y - b; w = v.max(0.).min(hi); bool changed = iters == 0;
+		for (int i = 0; i < N; i++) {
+			const Col &c = C[i]; if (w[i] != 0) for (int p = 0; p < c.k; p++) g[c.idx[p]] += c.v[p] * w[i];
+			char now_in = v[i] > 0 && v[i] < hi[i]; if (now_in == in[i]) continue; in[i] = now_in; changed = true; const double f = now_in ? ie[i] : -ie[i];
+			for (int p = 0; p < c.k; p++) { const double s = c.v[p] * f; const int r = c.idx[p]; for (int q = 0; q < c.k; q++) { const int z = c.idx[q]; if (z <= r) k_[z * n + r] += s * c.v[q]; } }
+		}
 		if (g.cwiseAbs().maxCoeff() < tol) break;
-		VectorXd dy = -K.selfadjointView<Lower>().llt().solve(g); At(dy, u); double c0 = dy.dot(y - b), c1 = dy.squaredNorm();
-		auto slope = [&](double t) { double s = c0 + t * c1; for (int i = 0; i < N; i++) s += u[i] * clamp(v[i] + t * u[i] / e[i], 0., ub[i]); return s; };
+		if (changed) L.compute(K.selfadjointView<Lower>()); VectorXd dy = -L.solve(g); At(dy, u); double c0 = dy.dot(y - b), c1 = dy.squaredNorm(); const ArrayXd ue = u * ie;
+		auto slope = [&](double t) { return c0 + t * c1 + (u * (v + t * ue).max(0.).min(hi)).sum(); };
 		double t = 1; if (slope(1) > 0) { double l = 0, h = 1; for (int k = 0; k < 40; k++) { t = .5 * (l + h); if (slope(t) < 0) l = t; else h = t; } t = .5 * (l + h); }
-		y += t * dy; for (int i = 0; i < N; i++) v[i] += t * u[i] / e[i];
+		y += t * dy; v += t * ue;
 	}
-	for (int i = 0; i < N; i++) out[i] = clamp(v[i], 0., ub[i]);
+	out = v.max(0.).min(hi).matrix();
 }
 
 // ---- stepping: where the body is headed (its capture point) grows away from the foot it stands on, so each foot goes where it will be caught
@@ -407,21 +414,24 @@ const GaitInfo gaitInfo[Gait::N] = {{"width", .1, .34, .03}, {"swing_r", .18, .8
 
 // Movement and muscles chosen together: the accelerations asked for (H, rhs) are traded off knowing what each muscle has left and
 // that the floor only pushes, so a missing muscle changes how it moves instead of being discovered too late.
+// A muscle crosses a few joints only, so its column stays a short list, and only those that come on or go off between rounds change K.
 void MuscleBody::solveWhole(VectorXd rest, const double *stillBias) {
 	int N = C.size(); for (int j = 0; j < nv; j++) if (col[j] >= 0) rest[col[j]] += gv[j] * (d->qfrc_bias[j] - stillBias[j]);   // the swing of moving limbs
 	VectorXd Dr = VectorXd::Zero(n); for (int j = 0; j < nv; j++) if (col[j] >= 0) Dr[col[j]] += gv[j] * gv[j] * m->dof_damping[j];
-	auto Lh = H.llt(); VectorXd need = Mr * Lh.solve(rhs) + rest; MatrixXd P = Mr * Lh.solve(Mr); P = .5 * (P + P.transpose()).eval(); for (int k = 0; k < n; k++) P(k, k) += (isRoot[k] ? 1 / .36 : Mr(k, k) * 20 + .4 * Dr[k] + 1e-3) / (run ? stride.strict : now().strict); // a missing newton-metre costs what it does to the movement
-	auto Lp = P.llt(); const double e0 = run ? stride.economy : now().economy, s0 = e0 * .75;
-	vector<int> id; for (int i = 0; i < N; i++) if (i >= nu || (health[i] > 0 && seized[i] <= 0 && C[i].k)) id.push_back(i); int na = id.size(); MatrixXd Z = MatrixXd::Zero(n, na); VectorXd e(na), ub(na), off(na), v(na), u(na);
-	for (int j = 0; j < na; j++) { const Col &c = C[id[j]]; for (int p = 0; p < c.k; p++) Z(c.idx[p], j) = c.v[p]; bool mus = id[j] < nu; e[j] = mus ? e0 + s0 : 4e-3; ub[j] = mus ? health[id[j]] : 30; off[j] = mus ? s0 * d->act[id[j]] / e[j] : 0; }
-	Lp.matrixL().solveInPlace(Z); VectorXd b = Lp.matrixL().solve(need);
-	if (yw.size() != n) yw = VectorXd::Zero(n); v.noalias() = Z.transpose() * yw; v = v.cwiseQuotient(e) + off; double tol = 1e-4 * (1 + b.cwiseAbs().maxCoeff()); VectorXd t(na); MatrixXd K(n, n), Za(n, na);
+	LLT<MatrixXd> L(H); VectorXd need = Mr * L.solve(rhs) + rest; MatrixXd W = Mr, P = MatrixXd::Zero(n, n); L.matrixL().solveInPlace(W); P.selfadjointView<Lower>().rankUpdate(W.transpose()); for (int k = 0; k < n; k++) P(k, k) += (isRoot[k] ? 1 / .36 : Mr(k, k) * 20 + .4 * Dr[k] + 1e-3) / (run ? stride.strict : now().strict); // a missing newton-metre costs what it does to the movement
+	LLT<MatrixXd> Lp(P); const double e0 = run ? stride.economy : now().economy, s0 = e0 * .75;
+	vector<int> id; for (int i = 0; i < N; i++) if (i >= nu || (health[i] > 0 && seized[i] <= 0 && C[i].k)) id.push_back(i); int na = id.size(); VectorXd e(na), ub(na), off(na), v(na), u(na), t(na);
+	for (int j = 0; j < na; j++) { bool mus = id[j] < nu; e[j] = mus ? e0 + s0 : 4e-3; ub[j] = mus ? health[id[j]] : 30; off[j] = mus ? s0 * d->act[id[j]] / e[j] : 0; }
+	auto At = [&](const VectorXd &z, VectorXd &r) { for (int j = 0; j < na; j++) { const Col &c = C[id[j]]; double s = 0; for (int p = 0; p < c.k; p++) s += c.v[p] * z[c.idx[p]]; r[j] = s; } };
+	if (yw.size() != n) yw = VectorXd::Zero(n); VectorXd z = Lp.matrixU().solve(yw), Pz = P.selfadjointView<Lower>() * z - need; At(z, v); v = v.cwiseQuotient(e) + off; const double tol = 1e-4 * (1 + Lp.matrixL().solve(need).cwiseAbs().maxCoeff()); vector<char> in(na, 0); MatrixXd K = P; double *k_ = K.data();
 	for (iters = 0; iters < 30; iters++) {
-		t = v.cwiseMax(0.).cwiseMin(ub); VectorXd g = yw - b; g.noalias() += Z * t; if (g.cwiseAbs().maxCoeff() < tol) break; int k = 0; for (int j = 0; j < na; j++) if (v[j] > 0 && v[j] < ub[j]) Za.col(k++) = Z.col(j) / sqrt(e[j]);
-		if (getenv("DBG")) printf("  it %d g %.3g b %.3g active %d of %d\n", iters, g.cwiseAbs().maxCoeff(), b.cwiseAbs().maxCoeff(), k, na); K.setIdentity(); if (k) K.selfadjointView<Lower>().rankUpdate(Za.leftCols(k)); VectorXd dy = -K.selfadjointView<Lower>().llt().solve(g); u.noalias() = Z.transpose() * dy; double c0 = dy.dot(yw - b), c1 = dy.squaredNorm();
-		auto slope = [&](double q) { double s = c0 + q * c1; for (int j = 0; j < na; j++) s += u[j] * clamp(v[j] + q * u[j] / e[j], 0., ub[j]); return s; }; double q = 1; if (slope(1) > 0) { double l = 0, h = 1; for (int i = 0; i < 50; i++) { q = .5 * (l + h); if (slope(q) < 0) l = q; else h = q; } } if (getenv("DBG")) { int gi; g.cwiseAbs().maxCoeff(&gi); printf("     step %.3g row %d (%s) slope0 %.3g slope1 %.3g\n", q, gi, mj_id2name(m, mjOBJ_JOINT, ind[gi]), slope(0), slope(1)); } yw += q * dy; v += q * u.cwiseQuotient(e);
+		t = v.cwiseMax(0.).cwiseMin(ub); VectorXd g = Pz; for (int j = 0; j < na; j++) if (t[j]) { const Col &c = C[id[j]]; for (int p = 0; p < c.k; p++) g[c.idx[p]] += c.v[p] * t[j]; }
+		if (Lp.matrixL().solve(g).cwiseAbs().maxCoeff() < tol) break;
+		for (int j = 0; j < na; j++) { char on = v[j] > 0 && v[j] < ub[j]; if (on == in[j]) continue; in[j] = on; const Col &c = C[id[j]]; for (int p = 0; p < c.k; p++) { const double s = (on ? 1 : -1) * c.v[p] / e[j]; const int r = c.idx[p]; for (int q = 0; q < c.k; q++) if (c.idx[q] <= r) k_[c.idx[q] * n + r] += s * c.v[q]; } }
+		L.compute(K.selfadjointView<Lower>()); VectorXd dz = -L.solve(g), Pd = P.selfadjointView<Lower>() * dz; At(dz, u); const double c0 = dz.dot(Pz), c1 = dz.dot(Pd);
+		auto slope = [&](double q) { return c0 + q * c1 + (u.array() * (v + q * u.cwiseQuotient(e)).array().max(0.).min(ub.array())).sum(); }; double q = 1; if (slope(1) > 0) { double l = 0, h = 1; for (int i = 0; i < 50; i++) { q = .5 * (l + h); if (slope(q) < 0) l = q; else h = q; } } z += q * dz; Pz += q * Pd; v += q * u.cwiseQuotient(e);
 	}
-	t = v.cwiseMax(0.).cwiseMin(ub); a.setZero(nu); VectorXd f = -rest; floorN = 0; for (int j = 0; j < na; j++) { const Col &c = C[id[j]]; for (int p = 0; p < c.k; p++) f[c.idx[p]] += c.v[p] * t[j]; if (id[j] < nu) a[id[j]] = t[j]; else floorN += 100 * t[j]; } jointAcc = Mr.llt().solve(f); asked = need; resid = need - rest - f;
+	yw = Lp.matrixU() * z; t = v.cwiseMax(0.).cwiseMin(ub); a.setZero(nu); VectorXd f = -rest; floorN = 0; for (int j = 0; j < na; j++) { const Col &c = C[id[j]]; for (int p = 0; p < c.k; p++) f[c.idx[p]] += c.v[p] * t[j]; if (id[j] < nu) a[id[j]] = t[j]; else floorN += 100 * t[j]; } jointAcc = Mr.llt().solve(f); asked = need; resid = need - rest - f;
 }
 
 std::vector<int> halveModel(mjModel *m, mjData *scratch, std::vector<char> &gone) {

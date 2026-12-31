@@ -3,6 +3,7 @@
 //   1. choose joint accelerations that keep the feet planted, the weight over them, the trunk upright and the pose close
 //   2. find the muscle activations and floor pushes that produce them (muscles only pull, the floor only pushes)
 #pragma once
+#include <cstdlib>
 #include <mujoco/mujoco.h>
 #include <Eigen/Dense>
 #include <map>
@@ -80,7 +81,7 @@ struct MuscleBody {
 	struct Extra { virtual ~Extra() {} virtual void tasks(MuscleBody &b) = 0; }; Extra *extra = nullptr; Vec hold; double tremor = 0, guard = 1, limpArm = .013; Vec noise, wish; unsigned shaky = 7; friend struct Arms; friend struct Crawler; // hold: per joint, how strongly it keeps to the target pose (1 = as usual)
 
 	static void prepare(mjModel *m, double mu = .9);                    // collision set-up, once per model
-	bool init(const mjModel *model); ~MuscleBody();
+	bool begun = false; bool init(const mjModel *model); ~MuscleBody();
 	void full(const Vec &qi, double *q);                                // independent joints -> all joints; refreshes gv
 	Vec start(Vec q);                                                   // feet flat on the floor, weight just ahead of the ankles
 	void tick(const Vec &target, double drop);                          // one control tick (dt); drop lowers the weight, for a crouch
@@ -90,7 +91,7 @@ struct MuscleBody {
 	V3 footPath() const { return sr; }
 	double standHold = .3;           // once it has moved its feet, how strongly the legs keep to the standing pose
 	double riseHold = .2; Vec stance; double stanceRate = .01;
-	double turnLen = .9, turnFrom = .1, pivotAt = .5, turnBig = .11, turnStop = 1; bool pivot = false;   // turning right round: smaller turns per step (rad), and no striding while it is more than this far off
+	double turnLen = .9, turnFrom = .1, pivotAt = .5, turnBig = .18, turnStop = 1; bool pivot = false;   // turning right round: smaller turns per step (rad), and no striding while it is more than this far off
 	int gather = 0, gatherSteps = 2; // steps on the spot to bring its feet together, after getting up
 	double riseMost = 8, riseDamp = 1.9;
 	double pitch = 0, tall = 0;                                          // standing: trunk leans forward by this (rad); height of the weight if not 0 (m). For getting up out of a squat

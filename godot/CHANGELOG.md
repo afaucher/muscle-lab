@@ -9,12 +9,15 @@ the new version and the section becomes the GitHub release notes.
 ### Added
 - `lab/learn/`: a trainer on the graphics card. A body practises getting up thousands of times at once, on its own muscles, and it stops by itself while a game is open. First tried on Four-armed man; not in the game.
 - Human heads on the mixed bodies weigh what a head weighs, 4.6 kg instead of half a kilo, and the walks were tested again with them. Ostrich and Long neck keep light heads, since their necks cannot hold a real one; the Centaur now falls in most of its trials (review sheet only).
-- A body with a joint that the floor movements have no firmness for is refused with an error, where the joint used to hang limp unnoticed. A second pair of arms now crawls along with the first (the game library is not rebuilt yet).
+- A body with a joint that the floor movements have no firmness for is refused with an error, where the joint used to hang limp unnoticed. A second pair of arms now crawls along with the first.
 - Four-armed man stands, walks and takes shots in the test range, as a real enemy with the game's own physics, face and wounds. Start the range with `body=four_arms`. Not in the game or in its builds.
+- Bullets carry energy, and muscle, bone and soft organs each soak some of it up; what a muscle soaks up is what tears it. A pistol round mostly stays in the chest, a machine-gun round goes through and on into whoever stands behind, and exploding rounds burst where they land.
+- `peak_test.tscn`: plays the game by itself and lists the worst frames and what each was doing.
+- `gpu.cmd`: what the graphics card spends its time on, one effect at a time. It measures at the window size and edge smoothing you play with, and says so when another program was using the card. While you play, `coach/frames.jsonl` now also gets a line every ten seconds, slow or not.
 - Pictures of the thirteen mixed bodies with muscles in the game's halls, and the physics walks of three of them, on the review sheet. None of them is in the game.
 - The Centaur's and Ostrich's planned walks no longer push their legs so far into their own bodies, and the Centaur's hind legs match (review sheet only).
 - Ostrich, Backbend, Centaur and Long neck walk in the physics too, and play on the review sheet; the Centaur still falls in about half of its 20-second trials. Backbend's right shin no longer faces the wrong way, and its thigh muscles straighten the knee instead of bending it.
-- `native/tune/steer.cpp`: draws a get-up as key poses, plays it on any body from many falls, says how each try ended and tunes the rest in short bursts. A body with a second pair of arms can now push, lean and step with them on the floor (trainer only; the game library is not rebuilt).
+- `native/tune/steer.cpp`: draws a get-up as key poses, plays it on any body from many falls, says how each try ended and tunes the rest in short bursts. A body with a second pair of arms can now push, lean and step with them on the floor (test range only).
 - Three mixed bodies (Four-armed man, Opening rib cage, The divider) walk in the physics on their own muscles, slowly, and their limbs can no longer pass through each other or the body. In the Lab only, not in the game.
 - Four human muscles on the mixed bodies now pull from the right place, among them the big one at the front of the thigh, which started mid-thigh instead of at the pelvis (review sheet only).
 - Leaper, Hanging strider, Ceiling hanger and Crocodile man are now strong enough for their walks: a few muscles are thicker (review sheet only). The folded one still is not: its hips need new muscles.
@@ -32,7 +35,6 @@ the new version and the section becomes the GitHub release notes.
 - Twenty mixed bodies as skeletons, not in the game: a review sheet you can turn, with every joint, changed bone and join marked (`lab/skeletons/index.html`).
 - The crab, in the Lab only (`lab.cmd crab`): a shell on eight human legs, with arms for claws and two heads on long necks for eyes; its muscles hold on to walls inside the shell. It walks sideways, strikes (Slam, Claw) and strikes while it walks, in the physics with its own muscles: the buttons at the bottom of the window play it, and work it out again when its body is changed. Its hips have the small deep turning muscles that the human muscle model leaves out.
 - The Lab (`lab.cmd`, not in the game): turn a body's joints, see what every pose costs its muscles, resize its bones, shoot muscles out and string poses into a movement. The body is a file that can be edited from outside while the window is open.
-- Bullets go through flesh. Each kind of round has its own reach: pistol 16 cm, machine gun 34 cm, shotgun pellet 7 cm; exploding rounds burst where they land. Bone slows them, torn muscle half as much as whole, and a pistol or machine-gun round with push left goes on into whoever stands behind.
 - A main menu, settings, controls you can change, a pause menu and a results board, from the
   [Godot multiplayer template](https://github.com/afaucher/Godot-multiplayer-template). Playing together is not switched on yet.
 - Demons cut off at the waist: they drag themselves along on their hands with their guts trailing behind, shoot from the floor and go for your ankles. They learned that crawl themselves.
@@ -52,6 +54,22 @@ the new version and the section becomes the GitHub release notes.
 - Spare rounds on the screen; light from lamps you can see and one under your gun; real relief in walls and floor.
 
 ### Fixed
+- A shotgun blast to the head no longer holds one frame up for 30 to 40 ms: the pellets land three a frame. The first bone chips are made while loading.
+- `peak_test.tscn` counted its own stand-in player, up to 30 ms a frame, as the game's time. The slow-frame log now also times your own movement, the poses and the warnings.
+- Demons keep the time of their own bodies: the sway of their arms, how fast they notice you, duck, aim and are held back no longer depend on your frame rate. At 60 frames a second their arms and sway move about 1.7 times as fast as before, which is the speed the trainer grades.
+- A demon that comes back from the dead has forgotten its last life: no waiting out old ducks, weaves and shots. So demons whose bodies are used again weave as they walk at you, as new ones always did, and about one in six of them trips on the way (it was one in eighty).
+- Torn and two-headed demons bump into the walls where the walls are: they used to be set before the demon was turned or grown.
+- A blow trained on this PC is used only if it lands more often than the one that came with the game. The same for getting up and crawling.
+- A demon no longer starts with the lean and height of its last life, and its physics is freed with it.
+- The Lab works a movement out again when any file it depends on has changed, and `gameexport.py` finds the muscle shading again.
+- Demons with pistols stood aiming at you for ever and hardly ever fired. Gunmen turn to face you in less than half the time, raise a pistol while they turn, no longer fire a long gun that has jammed against their own arm, and open fire sooner and from further away.
+- Freezes in a fight: 0.3 s at the first head shot, 0.2 s at the first limb shot off, 3 s the first time one was cut in two, 0.15 s for each demon that came in with a rifle or shotgun, and 0.05 s when a dead one's body was used again. All of it is now made while loading, or out of sight.
+- Every demon made its own copy of all the meshes and shaders. They share one, and loading is about a quarter shorter.
+- Everything froze for about a second when more demons were about than there were bodies ready: the longest dead one is used again instead.
+- A blast looks only at the muscles within its reach, and finds exactly the same ones, four to nine times as fast. A shotgun to the head could hold a picture up for about 80 ms.
+- Choosing the muscles for a step skips the joints a muscle does not cross: a walking demon's physics takes about a quarter less time again, and picks the same muscles to within a ten-thousandth.
+- `demon.windows.dll` is built with a newer GCC for processors with AVX2 (Intel from 2013, AMD from 2015; some cheap Intel ones never had it). A tick takes about a quarter less time and the slowest ones over a third less. The game no longer starts on older processors. `godot/native/Makefile` builds it.
+- The physics takes a quarter to a third less time, in the game and in the trainer, and does exactly the same.
 - Shots at a demon standing at an angle pushed and tore up to 45 degrees off the line you fired along.
 - Guns lying about no longer show through doors, walls, crates and steam. Bottles, bullet marks and steam are drawn in the right order.
 - The hall no longer opens with black smoke left over from loading.

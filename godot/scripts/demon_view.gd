@@ -53,6 +53,7 @@ var acc := 0.0
 var settled := 0.0
 var manner := Menace.Gait.new()
 var gait_mix := 0.0   # 0 standing about, 1 walking
+var posed_at := 0.0   # when it was last told how to hold itself, on its body's clock
 var beat := 0.0   # so a row of them doesn't move in step
 var ready_ok := false
 static var home := _home()      # which body: a folder with demon.mjb and the rest. One kind for the whole program, set before the first setup()
@@ -94,7 +95,7 @@ func setup() -> bool:
 		var src: Shader = load("res://shaders/muscle.gdshader"); var h := ShaderMaterial.new(); h.shader = src; var ms := Shader.new(); ms.code = src.code.replace("#define WOUNDS", "#define MERGED").replace("cull_disabled", "cull_back");
 		var o := PackedInt32Array(); var n := PackedInt32Array()
 		for i in parts.size(): (o if parts[i].x >= 0.03 else n).append(i)
-		shared = {skin = skin, hurt = h, merged = ms, bone = load("res://shaders/bone.gdshader"), outer = _mesh(DemonFace.fit(body.merged_mesh(o), o, parts), 3), inner = _mesh(DemonFace.fit(body.merged_mesh(n), n, parts), 3), bones = _mesh(DemonFace.fit_bones(body.merged_bones()), 3), part = {}}
+		shared = {made = true, unpacked = true, skin = skin, hurt = h, merged = ms, bone = load("res://shaders/bone.gdshader"), outer = _mesh(DemonFace.fit(body.merged_mesh(o), o, parts), 3), inner = _mesh(DemonFace.fit(body.merged_mesh(n), n, parts), 3), bones = _mesh(DemonFace.fit_bones(body.merged_bones()), 3), part = {}}
 	hurt_mat = shared.hurt
 	for i in bl.size(): skel.add_bone(bl[i].n); if bl[i].n == "head": head_bone = i
 	state = ImageTexture.create_from_image(Image.create_from_data(parts.size(), 2, false, Image.FORMAT_RGBAF, body.state_bytes(false))); var mm := ShaderMaterial.new(); mm.shader = shared.merged; mm.set_shader_parameter("state", state); var bm := ShaderMaterial.new(); bm.shader = shared.bone
@@ -355,7 +356,7 @@ func cramp(i: int) -> void: flinch(i); body.seize(i, true); wounded[i] = true
 func rest() -> void: fighter.hold("bare"); body.reset_soon()
 
 func restore() -> void:
-	dead = false; fallen = false; plan = BodyPlan.human; heads_gone = 0; mind.forget(); fighter.hold("bare"); fighter.doing = ""; body.reset(); acc = 0.0; wounded.clear(); chips.clear(); chip(Vector3.ZERO, 0.0); chips.clear(); inner.visible = layer > 1
+	dead = false; fallen = false; plan = BodyPlan.human; heads_gone = 0; settled = 0.0; mind.forget(); fighter.hold("bare"); fighter.forget(); body.reset(); acc = 0.0; wounded.clear(); chips.clear(); chip(Vector3.ZERO, 0.0); chips.clear(); inner.visible = layer > 1
 	for i in own: body.set_instance(i, RID()); own[i].queue_free()
 	own.clear(); harm.clear(); ripped.clear(); broken.clear(); _rejoin(); face.restore()
 

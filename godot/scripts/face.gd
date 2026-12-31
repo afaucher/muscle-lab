@@ -168,13 +168,16 @@ func crack(at_rest: Vector3, radius: float, along := Vector3.ZERO) -> bool:
 	if holes.size() > 8: holes.pop_back(); _in.pop_back()
 	_crackable()
 	if _brain == null:
-		_brain = MeshInstance3D.new(); _brain.mesh = _shared.brain; var m := ShaderMaterial.new(); m.shader = load("res://shaders/brain.gdshader"); _brain.material_override = m; _brain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(_brain)
+		_brain = MeshInstance3D.new(); _brain.mesh = _shared.brain; var m := ShaderMaterial.new(); m.shader = _brain_look(); _brain.material_override = m; _brain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(_brain)
 	_send_holes()
 	for q in view.near(view.head.transform * at_rest, radius + 0.004):   # open the scalp over it, without cutting the whole muscle through
 		var i: int = q.part; view._open(i); view.wounded[i] = true; if not _scalp.has(i): _scalp[i] = []
 		_scalp[i].push_front(Vector4(at_rest.x, at_rest.y, at_rest.z, radius * 2.7)); view.own[i].set_instance_shader_parameter("wound_age", 1.0); _scalp[i].resize(mini(_scalp[i].size(), 3))
 	push(); return true
 
+static func _brain_look() -> Shader:      # kept, or it goes with the last brain and the next head shot waits 0.25 s for it to be made again
+	if not _shared.has("look"): _shared.look = load("res://shaders/brain.gdshader")
+	return _shared.look
 func _crackable() -> void:
 	if _broken == null:   # only a broken skull pays for the version of the bone shader that can have holes
 		if not _shared.has("broken"): var s := Shader.new(); s.code = DemonView.shared.bone.code.replace("shader_type spatial;", "shader_type spatial;\n#define CRACK\nrender_mode cull_disabled;"); _shared.broken = s

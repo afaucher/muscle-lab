@@ -21,7 +21,7 @@ Attacks are data: `godot/data/attacks.json` lists each one as arm poses with tim
 | File | What it does |
 |---|---|
 | `godot/` | The game. `native/src` is the physics and muscle controller in C++, `scripts` the scene, `shaders` the look. |
-| `gamemodel.py`, `gameskin.py`, `gameexport.py` | Pack the body for the game: physics, muscles hung on moving bones, baked shading. Run in that order after `read_zanatomy.py` and `shader/`. |
+| `gamemodel.py`, `gameskin.py`, `gameexport.py` | Pack the body for the game: physics, muscles hung on moving bones, baked shading. Run in that order after `read_zanatomy.py` and `shader/` (`pack_godot.py` there writes `godot_verts.bin`; `gameexport.py` looks for it in `shader/`). |
 | `muscle_pose.py` | The body, the poses and the controller. Add poses to `POSES`. |
 | `attach.py` | Continues tendons that stop in mid-air on to the bone. Drawing only; forces are unchanged. |
 | `live.py` | Plays the poses in MuJoCo's 3D window; you can shove the body with the mouse. |
@@ -68,6 +68,8 @@ Credits and licences for everything borrowed: [`THIRD_PARTY.md`](THIRD_PARTY.md)
 Start `coach.cmd` and leave it. It practises in slices of a few minutes and picks the next skill by itself: whatever matters most, still fails often and is still improving. A result is kept only if it does better on tries it never practised on. When a skill stops improving it starts again from several different places at once (the best so far searched wide, a mix with its nearest relative, bold tries that were fast but fell, the hand-made settings, somewhere far off), compares them on the same starts and drops the weak ones; the working files are in `gaits/search/`. Half of the running practice starts in the middle of a run, and the speed asked for goes up as he manages it. `coach/status.txt` shows how things stand, and `coach/plan.txt` can steer it while it runs (the commands are at the top of `coach.ps1`). The game loads what was learned when it starts.
 
 ## How dangerous is each enemy?
+
+`gpu.cmd` opens the game for about a minute, turns one effect off at a time and prints what each costs your graphics card.
 
 `threat.cmd` lets a stand-in player fight every kind of enemy, alone and then as a wave, and prints a table: the share of your life each one takes, seconds and shots to put one down, how often the wave would have killed you, and how far off you are if you aim along a straight line at its head (below 1 you hit).
 
