@@ -111,7 +111,6 @@ VectorXd MuscleBody::squat(double knee, double &p, double &height) {
 }
 MatrixXd MuscleBody::reduce(const vector<double> &jac, int rows) const { MatrixXd R = MatrixXd::Zero(rows, n); for (int j = 0; j < nv; j++) if (col[j] >= 0 && gv[j]) for (int r = 0; r < rows; r++) R(r, col[j]) += jac[r * nv + j] * gv[j]; return R; }
 void MuscleBody::addTask(const MatrixXd &K, const VectorXd &acc, double w) { H.noalias() += w * K.transpose() * K; rhs.noalias() += w * K.transpose() * acc; }
-static vector<double> *jt() { static thread_local vector<double> j; return &j; }
 void MuscleBody::tick(const VectorXd &qt, double drop) {
 	mj_forward(m, d); begun = true;      // in full: the plans read how hard the feet press. drive() then carries on from here instead of working the same step out again
 	if (!active) { for (int i = 0; i < nu; i++) d->ctrl[i] = seized[i]; a = seized; }
@@ -330,7 +329,7 @@ void MuscleBody::planRun(const V3 &com, const V3 &vc) {
 	}
 }
 void MuscleBody::lift(int k) { sw = k; plant[k] = false; mode = SWING; clock = 0; swT = now().swing[k]; sr = Map<V3>(d->xpos + 3 * bCal[k]); sv.setZero(); sa.setZero(); steps++; moved = true; }
-void MuscleBody::land() { int k = sw; if (gather > 0) gather--; plant[k] = true; V3 p = Map<V3>(d->xpos + 3 * bCal[k]); feetP[k] = V3(p[0], p[1], flatZ); double a = yawOf(rot(d->xmat + 9 * bCal[k]), flatR[k]); feetR[k] = Eigen::AngleAxisd(a, V3::UnitZ()).toRotationMatrix() * flatR[k]; mode = DOUBLE; clock = 0; cop0 = copWant; if (++caught >= rescueSteps) catching = false; if (gathering && ++gathered >= 8) gathering = false; if (canStop && stopping && going && (goal - V2(d->subtree_com[0], d->subtree_com[1])).norm() > arrive + 1.6) endStop(); if (wantRun && going && !catching && !pivot && steps > 2 && !stopping) { jt()->resize(3 * nv); mj_jacSubtreeCom(m, d, jt()->data(), 0); V3 vc = V3::Zero(); for (int i = 0; i < 3; i++) for (int j = 0; j < nv; j++) vc[i] += (*jt())[i * nv + j] * d->qvel[j]; startRun(Map<V3>(d->subtree_com), vc); } }
+void MuscleBody::land() { int k = sw; if (gather > 0) gather--; plant[k] = true; V3 p = Map<V3>(d->xpos + 3 * bCal[k]); feetP[k] = V3(p[0], p[1], flatZ); double a = yawOf(rot(d->xmat + 9 * bCal[k]), flatR[k]); feetR[k] = Eigen::AngleAxisd(a, V3::UnitZ()).toRotationMatrix() * flatR[k]; mode = DOUBLE; clock = 0; cop0 = copWant; if (++caught >= rescueSteps) catching = false; if (gathering && ++gathered >= 8) gathering = false; if (canStop && stopping && going && (goal - V2(d->subtree_com[0], d->subtree_com[1])).norm() > arrive + 1.6) endStop(); if (wantRun && going && !catching && !pivot && steps > 2 && !stopping) { vector<double> jt(3 * nv); mj_jacSubtreeCom(m, d, jt.data(), 0); V3 vc = V3::Zero(); for (int i = 0; i < 3; i++) for (int j = 0; j < nv; j++) vc[i] += jt[i * nv + j] * d->qvel[j]; startRun(Map<V3>(d->subtree_com), vc); } }
 bool MuscleBody::shouldStep(const V3 &com, const V3 &vc, double w) {
 	V2 xi = com.head<2>() + vc.head<2>() / w; vector<V2> p; corners(0, p, rescue.stepEdge); corners(1, p, rescue.stepEdge); auto h = hull(p); double out; clip(h, xi, &out);
 	if (moved) { vector<V2> q; corners(0, q, .012); corners(1, q, .012); copWant = clip(hull(q), xi + kcp * (xi - V2(support[0], support[1]))); }

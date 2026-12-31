@@ -44,8 +44,11 @@ the new version and the section becomes the GitHub release notes.
 - The trainer branches out when a skill is stuck, keeps useful failures to start from, and practises running from the middle of a run.
 - The game runs as a packaged Windows build.
 - Spare rounds on the screen; light from lamps you can see and one under your gun; real relief in walls and floor.
+- `mingw32-make -f godot/native/Makefile trainers` builds the trainers for walking, crawling and blows. The new ones have the faster muscle solver: 12 to 29% less processor time for the same tries.
+- The usual walk is practised as the game plays it: a lurch at every step, and knocks, other ways of carrying the arms and stops all at once. Its files are marked by the new rules (`marks 5`), so a walk that copes better can replace the one in the game.
 
 ### Fixed
+- The trainer built with the new compiler crashed while practising running: a scratch list kept per thread was freed twice when the thread ended. It is an ordinary list now, in the source the game shares.
 - A shotgun blast to the head no longer holds one frame up for 30 to 40 ms: the pellets land three a frame. The first bone chips are made while loading.
 - `peak_test.tscn` counted its own stand-in player, up to 30 ms a frame, as the game's time. The slow-frame log now also times your own movement, the poses and the warnings.
 - Demons keep the time of their own bodies: the sway of their arms, how fast they notice you, duck, aim and are held back no longer depend on your frame rate. At 60 frames a second their arms and sway move about 1.7 times as fast as before, which is the speed the trainer grades.
