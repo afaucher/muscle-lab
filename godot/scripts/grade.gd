@@ -112,7 +112,7 @@ func _test(t: Array) -> Dictionary:
 				q.n = -1
 			if q.n < 0:
 				if begun >= many: q.kind = "idle"; d.body.advance(0); continue
-				q.n = begun; begun += 1; seed(q.n * 7919 + 13); d.restore(); d.position = q.at; d.rotation = Vector3.ZERO; d.beat = randf() * 20.0; d.gait_mix = 0.0; d.manner = Menace.Gait.new(); d.mind.forget(); d.mind.falls = 0; d.mind.nature_name = "steady"; d.mind.nature = Mind.NATURES.steady; d.mind.walk_to_shoot = 9.0; d.fighter.hold(t[5], 1 if OS.has_environment("LEFT") else 0); q.end = ""; q.kind = t[8]; q.hurt = false; d.dead = false; q.from = 1.0; q.up = 0.0; c = 0.0; q.turn = randf_range(-0.5, 0.5) if t[9] > 2.5 else 0.0; q.pushed = false; q.tries = 0
+				q.n = begun; begun += 1; seed(q.n * 7919 + 13); d.restore(); d.position = q.at; d.rotation = Vector3.ZERO; d.beat = randf() * 20.0; d.gait_mix = 0.0; d.manner = Menace.Gait.new(); d.mind.forget(); d.mind.falls = 0; d.mind.nature_name = "steady"; d.mind.walk_to_shoot = 9.0; d.fighter.hold(t[5], 1 if OS.has_environment("LEFT") else 0); q.end = ""; q.kind = t[8]; q.hurt = false; d.dead = false; q.from = 1.0; q.up = 0.0; c = 0.0; q.turn = randf_range(-0.5, 0.5) if t[9] > 2.5 else 0.0; q.pushed = false; q.tries = 0
 			_live(q, t, c)
 		for q in ds: if q.n >= 0: q.d.body.advance(2)
 	var mean := 0.0; for x in secs: mean += x / secs.size()

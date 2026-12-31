@@ -355,7 +355,7 @@ func _enter(weapon: String, at = null) -> void:
 		at = free.pick_random(); if came_from != INF: var other := free.filter(func(e): return absf(atan2(e.x - eye.x, eye.z - e.z) - came_from) > 0.35); if other.size() and randf() < 0.75: at = other.pick_random()
 		came_from = atan2(at.x - eye.x, eye.z - at.z)
 	d.scale = Vector3.ONE * randf_range(0.94, 1.06); d.born = 0.0; d.clings = false; d.position = at + Vector3(randf_range(-0.05, 0.05), 0, 0); var out: Array = Crowd.path(d.position, eye); var first: Vector3 = (out[0] if out.size() else Vector3(eye.x, 0, eye.z)) - d.position; d.rotation.y = atan2(first.x, first.z); d.visible = true; _bump(d); d.due = 0; d.beat = randf() * 20.0; d.manner = Menace.Gait.new(); d.gait_mix = 0.0
-	d.mind.nature_name = ["reckless", "steady", "steady", "cautious"].pick_random(); d.mind.nature = Mind.NATURES[d.mind.nature_name]; d.mind.walk_to_shoot = randf_range(5.5, 8.5); d.set_eyes("smoky" if randf() < 0.2 else "frantic"); d.eyes.fear = 0.2; d.fighter.hold(weapon)
+	d.mind.nature_name = Mind.arrivals().pick_random(); d.mind.walk_to_shoot = randf_range(5.5, 8.5); d.set_eyes("smoky" if randf() < 0.2 else "frantic"); d.eyes.fear = 0.2; d.fighter.hold(weapon)
 	was_up.erase(d); tries_seen.erase(d); hit_at.erase(d); gone_at.erase(d); seen[d] = clock; look_at.erase(d); idle_since.erase(d); nearest.erase(d); demons.append(d); if demon == null: demon = d
 
 func _off_it(bit: RigidBody3D, d: Vector3) -> void:

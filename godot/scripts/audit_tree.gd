@@ -8,7 +8,7 @@ func _ok(what: String, good: bool, seen := "") -> void:
 
 ## Runs one demon for a while. setup(d) once at 1 s, each(d, seconds) every tick. Returns everything it chose, in order.
 func _play(weapon: String, far: float, secs: float, right := "", left := "", setup = null, stop_at := "", nature := "steady", covers := []) -> Array:
-	var t := ["x", "", "", "", secs, weapon, right, left, "walk", far]; var q: Dictionary = ds[0]; var d: DemonView = q.d; q.n = 5; q.end = ""; seed(7); d.body.sync(); d.restore(); d.position = q.at; d.beat = 1.0; d.gait_mix = 0.0; d.manner = Menace.Gait.new(); d.mind.forget(); d.mind.falls = 0; d.dead = false; d.mind.nature_name = nature; d.mind.nature = Mind.NATURES[nature]; d.mind.walk_to_shoot = 9.0; d.fighter.hold(weapon, 0); q.kind = "walk"; q.hurt = false; q.pushed = false; q.turn = 0.0; q.held = -1.0; q.back = 0.0; var seen := []; var done := false; var c := 0.0
+	var t := ["x", "", "", "", secs, weapon, right, left, "walk", far]; var q: Dictionary = ds[0]; var d: DemonView = q.d; q.n = 5; q.end = ""; seed(7); d.body.sync(); d.restore(); d.position = q.at; d.beat = 1.0; d.gait_mix = 0.0; d.manner = Menace.Gait.new(); d.mind.forget(); d.mind.falls = 0; d.dead = false; d.mind.nature_name = nature; d.mind.walk_to_shoot = 9.0; d.fighter.hold(weapon, 0); q.kind = "walk"; q.hurt = false; q.pushed = false; q.turn = 0.0; q.held = -1.0; q.back = 0.0; var seen := []; var done := false; var c := 0.0
 	while c < secs:
 		d.body.sync(); d.refresh(1.0); d.fighter.watch(); c = d.body.status().time; q.covers = covers; _live(q, t, c)
 		if setup != null and not done and c > 1.0: done = true; setup.call(d)
@@ -64,7 +64,7 @@ func _run_all() -> void:
 	print("-- How it decides")
 	var sense: Sense = Sense.new(); var known := {}; var board := Blackboard.new(); add_child(board); d.restore(); d.mind.forget(); sense.tick(d, board); known = (board.get_value("can") as Dictionary).duplicate(); board.get_value("can").leg_r = known.leg_r - 0.08; sense.tick(d, board); var kept: float = board.get_value("can").leg_r; board.get_value("can").leg_r = known.leg_r - 0.3; sense.tick(d, board)
 	_ok("Small changes don't change its mind, big ones do", is_equal_approx(kept, known.leg_r - 0.08) and is_equal_approx(board.get_value("can").leg_r, known.leg_r), "0.08 ignored, 0.30 believed")
-	var leaf: Do = Do.new(); leaf.what = "walk up"; d.body.sync(); d.body.limp(true); _ok("A walk that ends in a fall reports failure", leaf.tick(d, board) == BeehaveNode.FAILURE); leaf.what = "attack"; _ok("So does a blow", leaf.tick(d, board) == BeehaveNode.FAILURE)
+	var leaf: Do = load("res://mind/moves/walk_up.gd").new(); d.body.sync(); d.body.limp(true); _ok("A walk that ends in a fall reports failure", leaf.tick(d, board) == BeehaveNode.FAILURE); leaf = load("res://mind/moves/attack.gd").new(); _ok("So does a blow", leaf.tick(d, board) == BeehaveNode.FAILURE)
 	print("%d of %d" % [yes, yes + no]); d.body.sync(); get_tree().quit()
 
 func _bleed(d: DemonView) -> void:   # a lot of flesh gone, legs left alone
