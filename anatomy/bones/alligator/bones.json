@@ -1,0 +1,2376 @@
+{
+ "species": "alligator",
+ "source": "alligator_torso",
+ "licence": "CC0",
+ "axes": "x forward, y left, z up; metres; every bone where it lay in the scan",
+ "origin": "middle of the first back vertebra",
+ "bones": [
+  {
+   "bone": "skull",
+   "faces": 49690,
+   "bytes": 920650,
+   "length_mm": 169.7,
+   "volume_cm3": 72.348,
+   "middle_m": [
+    0.19703,
+    -0.01266,
+    -0.00762
+   ],
+   "off_scan_mm": {
+    "p95": 0.108,
+    "max": 0.76
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "mandible",
+   "faces": 14264,
+   "bytes": 267607,
+   "length_mm": 189.5,
+   "volume_cm3": 43.679,
+   "middle_m": [
+    0.18346,
+    -0.01133,
+    -0.01981
+   ],
+   "off_scan_mm": {
+    "p95": 0.114,
+    "max": 0.39
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "eyelid_bone_L",
+   "faces": 200,
+   "bytes": 4108,
+   "length_mm": 12.6,
+   "volume_cm3": 0.105,
+   "middle_m": [
+    0.18714,
+    0.00198,
+    0.01526
+   ],
+   "off_scan_mm": {
+    "p95": 0.105,
+    "max": 0.21
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "eyelid_bone_R",
+   "faces": 200,
+   "bytes": 4071,
+   "length_mm": 11.5,
+   "volume_cm3": 0.072,
+   "middle_m": [
+    0.18907,
+    -0.02554,
+    0.01478
+   ],
+   "off_scan_mm": {
+    "p95": 0.087,
+    "max": 0.17
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "hyoid_L",
+   "faces": 800,
+   "bytes": 14968,
+   "length_mm": 32.1,
+   "volume_cm3": 0.337,
+   "middle_m": [
+    0.12759,
+    0.00682,
+    -0.0283
+   ],
+   "off_scan_mm": {
+    "p95": 0.088,
+    "max": 0.24
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "hyoid_R",
+   "faces": 800,
+   "bytes": 14452,
+   "length_mm": 31.8,
+   "volume_cm3": 0.328,
+   "middle_m": [
+    0.1278,
+    -0.02467,
+    -0.02873
+   ],
+   "off_scan_mm": {
+    "p95": 0.127,
+    "max": 0.34
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "proatlas",
+   "faces": 200,
+   "bytes": 4108,
+   "length_mm": 15.6,
+   "volume_cm3": 0.143,
+   "middle_m": [
+    0.12324,
+    -0.01303,
+    0.01549
+   ],
+   "off_scan_mm": {
+    "p95": 0.115,
+    "max": 0.27
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "interclavicle",
+   "faces": 346,
+   "bytes": 6858,
+   "length_mm": 71.6,
+   "volume_cm3": 0.671,
+   "middle_m": [
+    0.0162,
+    -0.00433,
+    -0.0535
+   ],
+   "off_scan_mm": {
+    "p95": 0.093,
+    "max": 0.32
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "scapula_L",
+   "faces": 1622,
+   "bytes": 29807,
+   "length_mm": 47.6,
+   "volume_cm3": 2.45,
+   "middle_m": [
+    0.02322,
+    0.03384,
+    -0.0102
+   ],
+   "off_scan_mm": {
+    "p95": 0.099,
+    "max": 0.31
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "scapula_R",
+   "faces": 912,
+   "bytes": 17396,
+   "length_mm": 47.7,
+   "volume_cm3": 2.285,
+   "middle_m": [
+    0.0151,
+    -0.04036,
+    -0.01071
+   ],
+   "off_scan_mm": {
+    "p95": 0.112,
+    "max": 0.3
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "coracoid_L",
+   "faces": 1432,
+   "bytes": 26689,
+   "length_mm": 43.2,
+   "volume_cm3": 2.351,
+   "middle_m": [
+    0.02259,
+    0.02562,
+    -0.04302
+   ],
+   "off_scan_mm": {
+    "p95": 0.107,
+    "max": 0.31
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "coracoid_R",
+   "faces": 1392,
+   "bytes": 25701,
+   "length_mm": 42.1,
+   "volume_cm3": 2.244,
+   "middle_m": [
+    0.01367,
+    -0.0322,
+    -0.0417
+   ],
+   "off_scan_mm": {
+    "p95": 0.118,
+    "max": 0.41
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "humerus_L",
+   "faces": 1466,
+   "bytes": 27839,
+   "length_mm": 76.0,
+   "volume_cm3": 5.489,
+   "middle_m": [
+    -0.01082,
+    0.06242,
+    -0.02908
+   ],
+   "off_scan_mm": {
+    "p95": 0.098,
+    "max": 0.27
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "radius_L",
+   "faces": 588,
+   "bytes": 11384,
+   "length_mm": 54.8,
+   "volume_cm3": 1.442,
+   "middle_m": [
+    -0.06476,
+    0.07631,
+    -0.04379
+   ],
+   "off_scan_mm": {
+    "p95": 0.111,
+    "max": 0.36
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "ulna_L",
+   "faces": 716,
+   "bytes": 13780,
+   "length_mm": 59.3,
+   "volume_cm3": 1.969,
+   "middle_m": [
+    -0.06966,
+    0.08063,
+    -0.03584
+   ],
+   "off_scan_mm": {
+    "p95": 0.106,
+    "max": 0.35
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "humerus_R_part",
+   "faces": 644,
+   "bytes": 12160,
+   "length_mm": 23.9,
+   "volume_cm3": 1.09,
+   "middle_m": [
+    -0.00041,
+    -0.05538,
+    -0.03561
+   ],
+   "off_scan_mm": {
+    "p95": 0.138,
+    "max": 0.42
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "wrist_radiale_L",
+   "faces": 320,
+   "bytes": 6316,
+   "length_mm": 13.5,
+   "volume_cm3": 0.316,
+   "middle_m": [
+    -0.09443,
+    0.07213,
+    -0.06171
+   ],
+   "off_scan_mm": {
+    "p95": 0.109,
+    "max": 0.24
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "wrist_ulnare_L",
+   "faces": 200,
+   "bytes": 4108,
+   "length_mm": 8.3,
+   "volume_cm3": 0.072,
+   "middle_m": [
+    -0.09712,
+    0.07805,
+    -0.05962
+   ],
+   "off_scan_mm": {
+    "p95": 0.065,
+    "max": 0.12
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "wrist_pisiform_L",
+   "faces": 200,
+   "bytes": 4096,
+   "length_mm": 7.2,
+   "volume_cm3": 0.067,
+   "middle_m": [
+    -0.09368,
+    0.07615,
+    -0.05282
+   ],
+   "off_scan_mm": {
+    "p95": 0.065,
+    "max": 0.14
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "wrist_distal_L",
+   "faces": 200,
+   "bytes": 4096,
+   "length_mm": 4.3,
+   "volume_cm3": 0.029,
+   "middle_m": [
+    -0.10325,
+    0.07739,
+    -0.05797
+   ],
+   "off_scan_mm": {
+    "p95": 0.035,
+    "max": 0.08
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "neck_1",
+   "faces": 640,
+   "bytes": 12468,
+   "length_mm": 21.1,
+   "volume_cm3": 0.641,
+   "middle_m": [
+    0.11715,
+    -0.0122,
+    0.00268
+   ],
+   "off_scan_mm": {
+    "p95": 0.117,
+    "max": 0.22
+   },
+   "pieces": 3,
+   "open_edges": 0
+  },
+  {
+   "bone": "neck_2",
+   "faces": 1330,
+   "bytes": 25219,
+   "length_mm": 28.7,
+   "volume_cm3": 2.149,
+   "middle_m": [
+    0.10736,
+    -0.01178,
+    0.00533
+   ],
+   "off_scan_mm": {
+    "p95": 0.108,
+    "max": 0.3
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "neck_3",
+   "faces": 1136,
+   "bytes": 21713,
+   "length_mm": 29.2,
+   "volume_cm3": 1.768,
+   "middle_m": [
+    0.09131,
+    -0.01209,
+    0.00096
+   ],
+   "off_scan_mm": {
+    "p95": 0.116,
+    "max": 0.26
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "neck_4",
+   "faces": 1214,
+   "bytes": 23219,
+   "length_mm": 31.7,
+   "volume_cm3": 1.958,
+   "middle_m": [
+    0.07804,
+    -0.0113,
+    -0.00212
+   ],
+   "off_scan_mm": {
+    "p95": 0.103,
+    "max": 0.28
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "neck_5",
+   "faces": 1260,
+   "bytes": 24021,
+   "length_mm": 32.8,
+   "volume_cm3": 2.013,
+   "middle_m": [
+    0.06413,
+    -0.00986,
+    -0.00457
+   ],
+   "off_scan_mm": {
+    "p95": 0.112,
+    "max": 0.27
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "neck_6",
+   "faces": 1342,
+   "bytes": 25567,
+   "length_mm": 34.7,
+   "volume_cm3": 2.151,
+   "middle_m": [
+    0.05089,
+    -0.00751,
+    -0.00723
+   ],
+   "off_scan_mm": {
+    "p95": 0.112,
+    "max": 0.29
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "neck_7",
+   "faces": 1376,
+   "bytes": 26129,
+   "length_mm": 35.9,
+   "volume_cm3": 2.191,
+   "middle_m": [
+    0.03763,
+    -0.0051,
+    -0.00885
+   ],
+   "off_scan_mm": {
+    "p95": 0.126,
+    "max": 0.28
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "neck_8",
+   "faces": 1396,
+   "bytes": 26353,
+   "length_mm": 36.6,
+   "volume_cm3": 2.19,
+   "middle_m": [
+    0.02513,
+    -0.00329,
+    -0.00801
+   ],
+   "off_scan_mm": {
+    "p95": 0.137,
+    "max": 0.41
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "neck_9",
+   "faces": 2468,
+   "bytes": 46482,
+   "length_mm": 37.3,
+   "volume_cm3": 2.474,
+   "middle_m": [
+    0.0129,
+    -0.00151,
+    -0.00457
+   ],
+   "off_scan_mm": {
+    "p95": 0.093,
+    "max": 0.23
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "back_1",
+   "faces": 1680,
+   "bytes": 31557,
+   "length_mm": 39.2,
+   "volume_cm3": 2.743,
+   "middle_m": [
+    -2e-05,
+    2e-05,
+    -1e-05
+   ],
+   "off_scan_mm": {
+    "p95": 0.125,
+    "max": 0.35
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "back_2",
+   "faces": 1912,
+   "bytes": 36133,
+   "length_mm": 40.4,
+   "volume_cm3": 3.108,
+   "middle_m": [
+    -0.01363,
+    0.002,
+    0.00431
+   ],
+   "off_scan_mm": {
+    "p95": 0.109,
+    "max": 0.25
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "back_3",
+   "faces": 2094,
+   "bytes": 39616,
+   "length_mm": 47.1,
+   "volume_cm3": 3.228,
+   "middle_m": [
+    -0.02852,
+    0.00491,
+    0.00742
+   ],
+   "off_scan_mm": {
+    "p95": 0.099,
+    "max": 0.29
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "back_4",
+   "faces": 1334,
+   "bytes": 25235,
+   "length_mm": 51.6,
+   "volume_cm3": 3.092,
+   "middle_m": [
+    -0.04379,
+    0.00639,
+    0.01139
+   ],
+   "off_scan_mm": {
+    "p95": 0.142,
+    "max": 0.32
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "back_5",
+   "faces": 1336,
+   "bytes": 25333,
+   "length_mm": 52.8,
+   "volume_cm3": 3.037,
+   "middle_m": [
+    -0.05933,
+    0.00851,
+    0.01341
+   ],
+   "off_scan_mm": {
+    "p95": 0.133,
+    "max": 0.42
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "back_6",
+   "faces": 1372,
+   "bytes": 26077,
+   "length_mm": 54.9,
+   "volume_cm3": 3.126,
+   "middle_m": [
+    -0.0754,
+    0.01023,
+    0.0143
+   ],
+   "off_scan_mm": {
+    "p95": 0.129,
+    "max": 0.34
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "back_7",
+   "faces": 1422,
+   "bytes": 27039,
+   "length_mm": 57.2,
+   "volume_cm3": 3.305,
+   "middle_m": [
+    -0.09198,
+    0.01162,
+    0.0145
+   ],
+   "off_scan_mm": {
+    "p95": 0.125,
+    "max": 0.3
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "back_8",
+   "faces": 1374,
+   "bytes": 26115,
+   "length_mm": 55.8,
+   "volume_cm3": 3.176,
+   "middle_m": [
+    -0.10817,
+    0.01322,
+    0.01391
+   ],
+   "off_scan_mm": {
+    "p95": 0.141,
+    "max": 0.36
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "back_9",
+   "faces": 1348,
+   "bytes": 25585,
+   "length_mm": 54.5,
+   "volume_cm3": 3.154,
+   "middle_m": [
+    -0.1248,
+    0.01511,
+    0.01317
+   ],
+   "off_scan_mm": {
+    "p95": 0.135,
+    "max": 0.38
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "back_10",
+   "faces": 2074,
+   "bytes": 39103,
+   "length_mm": 50.9,
+   "volume_cm3": 3.166,
+   "middle_m": [
+    -0.14201,
+    0.0154,
+    0.01197
+   ],
+   "off_scan_mm": {
+    "p95": 0.102,
+    "max": 0.29
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "back_11",
+   "faces": 1312,
+   "bytes": 24901,
+   "length_mm": 45.9,
+   "volume_cm3": 3.156,
+   "middle_m": [
+    -0.15976,
+    0.0165,
+    0.01015
+   ],
+   "off_scan_mm": {
+    "p95": 0.14,
+    "max": 0.43
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "back_12",
+   "faces": 1316,
+   "bytes": 25061,
+   "length_mm": 43.7,
+   "volume_cm3": 3.307,
+   "middle_m": [
+    -0.17787,
+    0.01758,
+    0.00752
+   ],
+   "off_scan_mm": {
+    "p95": 0.136,
+    "max": 0.35
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "back_13",
+   "faces": 1942,
+   "bytes": 36667,
+   "length_mm": 43.6,
+   "volume_cm3": 3.188,
+   "middle_m": [
+    -0.19321,
+    0.01793,
+    0.00488
+   ],
+   "off_scan_mm": {
+    "p95": 0.098,
+    "max": 0.27
+   },
+   "pieces": 1,
+   "open_edges": 0,
+   "cut_off_at": [
+    "first slice"
+   ]
+  },
+  {
+   "bone": "hand_1_0_L",
+   "faces": 200,
+   "bytes": 4108,
+   "length_mm": 16.1,
+   "volume_cm3": 0.212,
+   "middle_m": [
+    -0.11178,
+    0.06733,
+    -0.06589
+   ],
+   "off_scan_mm": {
+    "p95": 0.097,
+    "max": 0.23
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "hand_1_1_L",
+   "faces": 200,
+   "bytes": 4108,
+   "length_mm": 9.7,
+   "volume_cm3": 0.116,
+   "middle_m": [
+    -0.12523,
+    0.06535,
+    -0.06713
+   ],
+   "off_scan_mm": {
+    "p95": 0.099,
+    "max": 0.21
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "hand_1_2_L",
+   "faces": 200,
+   "bytes": 4084,
+   "length_mm": 12.2,
+   "volume_cm3": 0.088,
+   "middle_m": [
+    -0.13575,
+    0.06355,
+    -0.06763
+   ],
+   "off_scan_mm": {
+    "p95": 0.077,
+    "max": 0.19
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "hand_2_0_L",
+   "faces": 200,
+   "bytes": 4108,
+   "length_mm": 19.3,
+   "volume_cm3": 0.21,
+   "middle_m": [
+    -0.11639,
+    0.07268,
+    -0.0638
+   ],
+   "off_scan_mm": {
+    "p95": 0.093,
+    "max": 0.18
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "hand_2_1_L",
+   "faces": 200,
+   "bytes": 4108,
+   "length_mm": 10.6,
+   "volume_cm3": 0.107,
+   "middle_m": [
+    -0.13241,
+    0.07391,
+    -0.06375
+   ],
+   "off_scan_mm": {
+    "p95": 0.079,
+    "max": 0.21
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "hand_2_2_L",
+   "faces": 200,
+   "bytes": 4096,
+   "length_mm": 8.4,
+   "volume_cm3": 0.071,
+   "middle_m": [
+    -0.14187,
+    0.07409,
+    -0.06074
+   ],
+   "off_scan_mm": {
+    "p95": 0.069,
+    "max": 0.13
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "hand_2_3_L",
+   "faces": 200,
+   "bytes": 4096,
+   "length_mm": 10.8,
+   "volume_cm3": 0.052,
+   "middle_m": [
+    -0.15126,
+    0.07444,
+    -0.05872
+   ],
+   "off_scan_mm": {
+    "p95": 0.059,
+    "max": 0.16
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "hand_3_0_L",
+   "faces": 200,
+   "bytes": 4059,
+   "length_mm": 20.2,
+   "volume_cm3": 0.199,
+   "middle_m": [
+    -0.11788,
+    0.0788,
+    -0.06042
+   ],
+   "off_scan_mm": {
+    "p95": 0.103,
+    "max": 0.28
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "hand_3_1_L",
+   "faces": 200,
+   "bytes": 4108,
+   "length_mm": 10.1,
+   "volume_cm3": 0.087,
+   "middle_m": [
+    -0.13347,
+    0.08307,
+    -0.05836
+   ],
+   "off_scan_mm": {
+    "p95": 0.067,
+    "max": 0.13
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "hand_3_2_L",
+   "faces": 200,
+   "bytes": 4096,
+   "length_mm": 8.1,
+   "volume_cm3": 0.052,
+   "middle_m": [
+    -0.14211,
+    0.0849,
+    -0.05504
+   ],
+   "off_scan_mm": {
+    "p95": 0.064,
+    "max": 0.15
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "hand_3_3_L",
+   "faces": 200,
+   "bytes": 4108,
+   "length_mm": 6.6,
+   "volume_cm3": 0.034,
+   "middle_m": [
+    -0.14843,
+    0.08703,
+    -0.05144
+   ],
+   "off_scan_mm": {
+    "p95": 0.047,
+    "max": 0.12
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "hand_3_4_L",
+   "faces": 200,
+   "bytes": 4096,
+   "length_mm": 9.0,
+   "volume_cm3": 0.031,
+   "middle_m": [
+    -0.15537,
+    0.0889,
+    -0.04759
+   ],
+   "off_scan_mm": {
+    "p95": 0.047,
+    "max": 0.1
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "hand_4_0_L",
+   "faces": 200,
+   "bytes": 4096,
+   "length_mm": 17.3,
+   "volume_cm3": 0.114,
+   "middle_m": [
+    -0.11318,
+    0.08414,
+    -0.05451
+   ],
+   "off_scan_mm": {
+    "p95": 0.094,
+    "max": 0.22
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "hand_4_1_L",
+   "faces": 200,
+   "bytes": 4108,
+   "length_mm": 8.1,
+   "volume_cm3": 0.037,
+   "middle_m": [
+    -0.12389,
+    0.09067,
+    -0.04858
+   ],
+   "off_scan_mm": {
+    "p95": 0.048,
+    "max": 0.1
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "hand_4_2_L",
+   "faces": 200,
+   "bytes": 4096,
+   "length_mm": 6.3,
+   "volume_cm3": 0.018,
+   "middle_m": [
+    -0.1304,
+    0.09319,
+    -0.04445
+   ],
+   "off_scan_mm": {
+    "p95": 0.034,
+    "max": 0.08
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "hand_5_0_L",
+   "faces": 200,
+   "bytes": 4108,
+   "length_mm": 9.0,
+   "volume_cm3": 0.083,
+   "middle_m": [
+    -0.10554,
+    0.08172,
+    -0.04901
+   ],
+   "off_scan_mm": {
+    "p95": 0.06,
+    "max": 0.12
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "hand_5_1_L",
+   "faces": 200,
+   "bytes": 4108,
+   "length_mm": 6.3,
+   "volume_cm3": 0.036,
+   "middle_m": [
+    -0.11298,
+    0.08469,
+    -0.04361
+   ],
+   "off_scan_mm": {
+    "p95": 0.045,
+    "max": 0.09
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "hand_5_2_L",
+   "faces": 200,
+   "bytes": 4096,
+   "length_mm": 4.8,
+   "volume_cm3": 0.014,
+   "middle_m": [
+    -0.11878,
+    0.08688,
+    -0.04061
+   ],
+   "off_scan_mm": {
+    "p95": 0.031,
+    "max": 0.06
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "neck_rib_1_L",
+   "faces": 200,
+   "bytes": 4096,
+   "length_mm": 38.0,
+   "volume_cm3": 0.216,
+   "middle_m": [
+    0.0979,
+    -0.00241,
+    -0.01353
+   ],
+   "off_scan_mm": {
+    "p95": 0.115,
+    "max": 0.37
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "neck_rib_2_L",
+   "faces": 200,
+   "bytes": 4047,
+   "length_mm": 23.3,
+   "volume_cm3": 0.071,
+   "middle_m": [
+    0.10381,
+    -0.00352,
+    -0.00724
+   ],
+   "off_scan_mm": {
+    "p95": 0.099,
+    "max": 0.27
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "neck_rib_3_L",
+   "faces": 200,
+   "bytes": 4084,
+   "length_mm": 18.5,
+   "volume_cm3": 0.117,
+   "middle_m": [
+    0.09223,
+    -0.00327,
+    -0.01121
+   ],
+   "off_scan_mm": {
+    "p95": 0.135,
+    "max": 0.28
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "neck_rib_4_L",
+   "faces": 200,
+   "bytes": 4084,
+   "length_mm": 17.3,
+   "volume_cm3": 0.164,
+   "middle_m": [
+    0.08096,
+    -0.00117,
+    -0.01478
+   ],
+   "off_scan_mm": {
+    "p95": 0.137,
+    "max": 0.26
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "neck_rib_5_L",
+   "faces": 200,
+   "bytes": 4084,
+   "length_mm": 16.4,
+   "volume_cm3": 0.2,
+   "middle_m": [
+    0.06888,
+    0.00074,
+    -0.0174
+   ],
+   "off_scan_mm": {
+    "p95": 0.135,
+    "max": 0.26
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "neck_rib_6_L",
+   "faces": 200,
+   "bytes": 4096,
+   "length_mm": 14.7,
+   "volume_cm3": 0.185,
+   "middle_m": [
+    0.05626,
+    0.00317,
+    -0.01888
+   ],
+   "off_scan_mm": {
+    "p95": 0.123,
+    "max": 0.25
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "neck_rib_7_L",
+   "faces": 200,
+   "bytes": 4108,
+   "length_mm": 14.6,
+   "volume_cm3": 0.169,
+   "middle_m": [
+    0.04205,
+    0.00642,
+    -0.01905
+   ],
+   "off_scan_mm": {
+    "p95": 0.116,
+    "max": 0.28
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "neck_rib_8_L",
+   "faces": 320,
+   "bytes": 6352,
+   "length_mm": 22.7,
+   "volume_cm3": 0.175,
+   "middle_m": [
+    0.02411,
+    0.01382,
+    -0.01747
+   ],
+   "off_scan_mm": {
+    "p95": 0.112,
+    "max": 0.25
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "neck_rib_9_L",
+   "faces": 734,
+   "bytes": 14098,
+   "length_mm": 54.6,
+   "volume_cm3": 0.714,
+   "middle_m": [
+    -0.00223,
+    0.0242,
+    -0.02445
+   ],
+   "off_scan_mm": {
+    "p95": 0.11,
+    "max": 0.31
+   },
+   "pieces": 2,
+   "open_edges": 0
+  },
+  {
+   "bone": "rib_1_upper_L",
+   "faces": 812,
+   "bytes": 15472,
+   "length_mm": 47.4,
+   "volume_cm3": 0.9,
+   "middle_m": [
+    -0.00834,
+    0.02818,
+    -0.0156
+   ],
+   "off_scan_mm": {
+    "p95": 0.137,
+    "max": 0.45
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "rib_2_upper_L",
+   "faces": 744,
+   "bytes": 14120,
+   "length_mm": 49.4,
+   "volume_cm3": 0.732,
+   "middle_m": [
+    -0.01858,
+    0.03274,
+    -0.00843
+   ],
+   "off_scan_mm": {
+    "p95": 0.118,
+    "max": 0.34
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "rib_3_upper_L",
+   "faces": 586,
+   "bytes": 11082,
+   "length_mm": 52.0,
+   "volume_cm3": 0.438,
+   "middle_m": [
+    -0.03111,
+    0.04044,
+    -0.00405
+   ],
+   "off_scan_mm": {
+    "p95": 0.142,
+    "max": 0.41
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "rib_4_upper_L",
+   "faces": 544,
+   "bytes": 10512,
+   "length_mm": 53.6,
+   "volume_cm3": 0.406,
+   "middle_m": [
+    -0.04704,
+    0.04617,
+    0.00054
+   ],
+   "off_scan_mm": {
+    "p95": 0.122,
+    "max": 0.29
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "rib_5_upper_L",
+   "faces": 510,
+   "bytes": 9770,
+   "length_mm": 53.5,
+   "volume_cm3": 0.375,
+   "middle_m": [
+    -0.06299,
+    0.05016,
+    0.00407
+   ],
+   "off_scan_mm": {
+    "p95": 0.13,
+    "max": 0.36
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "rib_6_upper_L",
+   "faces": 500,
+   "bytes": 9700,
+   "length_mm": 53.1,
+   "volume_cm3": 0.348,
+   "middle_m": [
+    -0.07912,
+    0.05371,
+    0.00556
+   ],
+   "off_scan_mm": {
+    "p95": 0.113,
+    "max": 0.31
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "rib_7_upper_L",
+   "faces": 500,
+   "bytes": 9712,
+   "length_mm": 53.6,
+   "volume_cm3": 0.351,
+   "middle_m": [
+    -0.09609,
+    0.05682,
+    0.00504
+   ],
+   "off_scan_mm": {
+    "p95": 0.12,
+    "max": 0.29
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "rib_8_upper_L",
+   "faces": 320,
+   "bytes": 6376,
+   "length_mm": 51.2,
+   "volume_cm3": 0.247,
+   "middle_m": [
+    -0.11439,
+    0.05755,
+    0.00383
+   ],
+   "off_scan_mm": {
+    "p95": 0.136,
+    "max": 0.35
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "rib_9_upper_L",
+   "faces": 500,
+   "bytes": 9772,
+   "length_mm": 61.7,
+   "volume_cm3": 0.157,
+   "middle_m": [
+    -0.13834,
+    0.05879,
+    -0.0022
+   ],
+   "off_scan_mm": {
+    "p95": 0.105,
+    "max": 0.23
+   },
+   "pieces": 2,
+   "open_edges": 0
+  },
+  {
+   "bone": "rib_10_upper_L",
+   "faces": 200,
+   "bytes": 4084,
+   "length_mm": 26.1,
+   "volume_cm3": 0.044,
+   "middle_m": [
+    -0.14356,
+    0.05027,
+    0.00661
+   ],
+   "off_scan_mm": {
+    "p95": 0.111,
+    "max": 0.25
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "rib_1_middle_L",
+   "faces": 200,
+   "bytes": 4071,
+   "length_mm": 20.3,
+   "volume_cm3": 0.124,
+   "middle_m": [
+    -0.02559,
+    0.04369,
+    -0.03991
+   ],
+   "off_scan_mm": {
+    "p95": 0.103,
+    "max": 0.22
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "rib_2_middle_L",
+   "faces": 200,
+   "bytes": 4108,
+   "length_mm": 23.8,
+   "volume_cm3": 0.126,
+   "middle_m": [
+    -0.03746,
+    0.0516,
+    -0.03693
+   ],
+   "off_scan_mm": {
+    "p95": 0.117,
+    "max": 0.21
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "rib_3_middle_L",
+   "faces": 200,
+   "bytes": 4084,
+   "length_mm": 28.6,
+   "volume_cm3": 0.148,
+   "middle_m": [
+    -0.0522,
+    0.0596,
+    -0.03299
+   ],
+   "off_scan_mm": {
+    "p95": 0.117,
+    "max": 0.31
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "rib_4_middle_L",
+   "faces": 200,
+   "bytes": 4096,
+   "length_mm": 33.0,
+   "volume_cm3": 0.163,
+   "middle_m": [
+    -0.0695,
+    0.065,
+    -0.02755
+   ],
+   "off_scan_mm": {
+    "p95": 0.108,
+    "max": 0.24
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "rib_5_middle_L",
+   "faces": 200,
+   "bytes": 4047,
+   "length_mm": 37.0,
+   "volume_cm3": 0.171,
+   "middle_m": [
+    -0.08487,
+    0.07049,
+    -0.02546
+   ],
+   "off_scan_mm": {
+    "p95": 0.126,
+    "max": 0.24
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "rib_6_middle_L",
+   "faces": 320,
+   "bytes": 6280,
+   "length_mm": 37.6,
+   "volume_cm3": 0.153,
+   "middle_m": [
+    -0.10079,
+    0.07482,
+    -0.02397
+   ],
+   "off_scan_mm": {
+    "p95": 0.109,
+    "max": 0.26
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "rib_7_middle_L",
+   "faces": 320,
+   "bytes": 6292,
+   "length_mm": 38.4,
+   "volume_cm3": 0.138,
+   "middle_m": [
+    -0.1205,
+    0.07672,
+    -0.02329
+   ],
+   "off_scan_mm": {
+    "p95": 0.106,
+    "max": 0.27
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "rib_8_middle_L",
+   "faces": 200,
+   "bytes": 4071,
+   "length_mm": 34.0,
+   "volume_cm3": 0.1,
+   "middle_m": [
+    -0.13919,
+    0.0761,
+    -0.02155
+   ],
+   "off_scan_mm": {
+    "p95": 0.129,
+    "max": 0.24
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "rib_1_lower_L",
+   "faces": 200,
+   "bytes": 4108,
+   "length_mm": 24.9,
+   "volume_cm3": 0.137,
+   "middle_m": [
+    -0.02369,
+    0.02784,
+    -0.05029
+   ],
+   "off_scan_mm": {
+    "p95": 0.109,
+    "max": 0.24
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "rib_2_lower_L",
+   "faces": 320,
+   "bytes": 6364,
+   "length_mm": 42.5,
+   "volume_cm3": 0.261,
+   "middle_m": [
+    -0.03466,
+    0.02811,
+    -0.05115
+   ],
+   "off_scan_mm": {
+    "p95": 0.112,
+    "max": 0.26
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "rib_3_lower_L",
+   "faces": 320,
+   "bytes": 6340,
+   "length_mm": 50.8,
+   "volume_cm3": 0.338,
+   "middle_m": [
+    -0.05144,
+    0.0339,
+    -0.05153
+   ],
+   "off_scan_mm": {
+    "p95": 0.139,
+    "max": 0.34
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "rib_4_lower_L",
+   "faces": 516,
+   "bytes": 10040,
+   "length_mm": 57.8,
+   "volume_cm3": 0.416,
+   "middle_m": [
+    -0.06752,
+    0.039,
+    -0.05208
+   ],
+   "off_scan_mm": {
+    "p95": 0.114,
+    "max": 0.29
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "rib_5_lower_L",
+   "faces": 330,
+   "bytes": 6506,
+   "length_mm": 62.6,
+   "volume_cm3": 0.373,
+   "middle_m": [
+    -0.08205,
+    0.04268,
+    -0.0531
+   ],
+   "off_scan_mm": {
+    "p95": 0.14,
+    "max": 0.36
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "rib_6_lower_L",
+   "faces": 344,
+   "bytes": 6820,
+   "length_mm": 65.6,
+   "volume_cm3": 0.357,
+   "middle_m": [
+    -0.0968,
+    0.04607,
+    -0.05397
+   ],
+   "off_scan_mm": {
+    "p95": 0.13,
+    "max": 0.38
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "rib_7_lower_L",
+   "faces": 320,
+   "bytes": 6364,
+   "length_mm": 63.9,
+   "volume_cm3": 0.29,
+   "middle_m": [
+    -0.11607,
+    0.0498,
+    -0.05352
+   ],
+   "off_scan_mm": {
+    "p95": 0.116,
+    "max": 0.38
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "rib_8_lower_L",
+   "faces": 320,
+   "bytes": 6328,
+   "length_mm": 55.6,
+   "volume_cm3": 0.162,
+   "middle_m": [
+    -0.13149,
+    0.05753,
+    -0.05062
+   ],
+   "off_scan_mm": {
+    "p95": 0.133,
+    "max": 0.37
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "neck_rib_1_R",
+   "faces": 200,
+   "bytes": 4108,
+   "length_mm": 36.8,
+   "volume_cm3": 0.199,
+   "middle_m": [
+    0.09799,
+    -0.0199,
+    -0.01378
+   ],
+   "off_scan_mm": {
+    "p95": 0.104,
+    "max": 0.24
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "neck_rib_4_R",
+   "faces": 200,
+   "bytes": 4059,
+   "length_mm": 16.9,
+   "volume_cm3": 0.16,
+   "middle_m": [
+    0.07901,
+    -0.02055,
+    -0.01507
+   ],
+   "off_scan_mm": {
+    "p95": 0.141,
+    "max": 0.25
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "neck_rib_5_R",
+   "faces": 200,
+   "bytes": 4096,
+   "length_mm": 15.7,
+   "volume_cm3": 0.187,
+   "middle_m": [
+    0.06615,
+    -0.01972,
+    -0.01778
+   ],
+   "off_scan_mm": {
+    "p95": 0.125,
+    "max": 0.26
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "neck_rib_6_R",
+   "faces": 200,
+   "bytes": 4108,
+   "length_mm": 15.9,
+   "volume_cm3": 0.187,
+   "middle_m": [
+    0.05194,
+    -0.01825,
+    -0.01925
+   ],
+   "off_scan_mm": {
+    "p95": 0.109,
+    "max": 0.25
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "neck_rib_7_R",
+   "faces": 200,
+   "bytes": 4108,
+   "length_mm": 14.1,
+   "volume_cm3": 0.167,
+   "middle_m": [
+    0.0376,
+    -0.01631,
+    -0.01952
+   ],
+   "off_scan_mm": {
+    "p95": 0.118,
+    "max": 0.26
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "neck_rib_8_R",
+   "faces": 320,
+   "bytes": 6316,
+   "length_mm": 22.6,
+   "volume_cm3": 0.192,
+   "middle_m": [
+    0.02033,
+    -0.01923,
+    -0.01785
+   ],
+   "off_scan_mm": {
+    "p95": 0.11,
+    "max": 0.3
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "neck_rib_9_R",
+   "faces": 730,
+   "bytes": 14082,
+   "length_mm": 52.0,
+   "volume_cm3": 0.734,
+   "middle_m": [
+    -0.00641,
+    -0.02425,
+    -0.02274
+   ],
+   "off_scan_mm": {
+    "p95": 0.109,
+    "max": 0.27
+   },
+   "pieces": 2,
+   "open_edges": 0
+  },
+  {
+   "bone": "rib_1_upper_R",
+   "faces": 796,
+   "bytes": 15312,
+   "length_mm": 45.8,
+   "volume_cm3": 0.883,
+   "middle_m": [
+    -0.01386,
+    -0.02573,
+    -0.01456
+   ],
+   "off_scan_mm": {
+    "p95": 0.106,
+    "max": 0.3
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "rib_2_upper_R",
+   "faces": 780,
+   "bytes": 14900,
+   "length_mm": 48.1,
+   "volume_cm3": 0.818,
+   "middle_m": [
+    -0.02399,
+    -0.02727,
+    -0.00703
+   ],
+   "off_scan_mm": {
+    "p95": 0.103,
+    "max": 0.26
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "rib_3_upper_R",
+   "faces": 396,
+   "bytes": 7760,
+   "length_mm": 50.7,
+   "volume_cm3": 0.508,
+   "middle_m": [
+    -0.03596,
+    -0.03215,
+    -0.00128
+   ],
+   "off_scan_mm": {
+    "p95": 0.131,
+    "max": 0.34
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "rib_4_upper_R",
+   "faces": 380,
+   "bytes": 7504,
+   "length_mm": 52.1,
+   "volume_cm3": 0.487,
+   "middle_m": [
+    -0.05074,
+    -0.03412,
+    0.00307
+   ],
+   "off_scan_mm": {
+    "p95": 0.117,
+    "max": 0.33
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "rib_5_upper_R",
+   "faces": 348,
+   "bytes": 6884,
+   "length_mm": 52.2,
+   "volume_cm3": 0.434,
+   "middle_m": [
+    -0.06613,
+    -0.0344,
+    0.00827
+   ],
+   "off_scan_mm": {
+    "p95": 0.142,
+    "max": 0.34
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "rib_6_upper_R",
+   "faces": 324,
+   "bytes": 6464,
+   "length_mm": 52.9,
+   "volume_cm3": 0.388,
+   "middle_m": [
+    -0.08377,
+    -0.03506,
+    0.01095
+   ],
+   "off_scan_mm": {
+    "p95": 0.136,
+    "max": 0.26
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "rib_7_upper_R",
+   "faces": 320,
+   "bytes": 6364,
+   "length_mm": 52.5,
+   "volume_cm3": 0.343,
+   "middle_m": [
+    -0.10173,
+    -0.03459,
+    0.01221
+   ],
+   "off_scan_mm": {
+    "p95": 0.14,
+    "max": 0.31
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "rib_8_upper_R",
+   "faces": 320,
+   "bytes": 6244,
+   "length_mm": 50.9,
+   "volume_cm3": 0.272,
+   "middle_m": [
+    -0.12054,
+    -0.03252,
+    0.01305
+   ],
+   "off_scan_mm": {
+    "p95": 0.143,
+    "max": 0.37
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "rib_9_upper_R",
+   "faces": 500,
+   "bytes": 9808,
+   "length_mm": 69.9,
+   "volume_cm3": 0.153,
+   "middle_m": [
+    -0.14391,
+    -0.03224,
+    0.00295
+   ],
+   "off_scan_mm": {
+    "p95": 0.116,
+    "max": 0.28
+   },
+   "pieces": 2,
+   "open_edges": 0
+  },
+  {
+   "bone": "rib_10_upper_R",
+   "faces": 200,
+   "bytes": 4108,
+   "length_mm": 27.5,
+   "volume_cm3": 0.051,
+   "middle_m": [
+    -0.14799,
+    -0.0197,
+    0.01436
+   ],
+   "off_scan_mm": {
+    "p95": 0.106,
+    "max": 0.22
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "rib_1_middle_R",
+   "faces": 200,
+   "bytes": 4096,
+   "length_mm": 20.9,
+   "volume_cm3": 0.137,
+   "middle_m": [
+    -0.03366,
+    -0.03579,
+    -0.03704
+   ],
+   "off_scan_mm": {
+    "p95": 0.12,
+    "max": 0.25
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "rib_2_middle_R",
+   "faces": 200,
+   "bytes": 4084,
+   "length_mm": 23.3,
+   "volume_cm3": 0.119,
+   "middle_m": [
+    -0.04506,
+    -0.04192,
+    -0.03393
+   ],
+   "off_scan_mm": {
+    "p95": 0.114,
+    "max": 0.28
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "rib_3_middle_R",
+   "faces": 200,
+   "bytes": 4084,
+   "length_mm": 29.6,
+   "volume_cm3": 0.163,
+   "middle_m": [
+    -0.05892,
+    -0.0478,
+    -0.0282
+   ],
+   "off_scan_mm": {
+    "p95": 0.107,
+    "max": 0.29
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "rib_4_middle_R",
+   "faces": 200,
+   "bytes": 4084,
+   "length_mm": 33.4,
+   "volume_cm3": 0.17,
+   "middle_m": [
+    -0.07395,
+    -0.05249,
+    -0.02387
+   ],
+   "off_scan_mm": {
+    "p95": 0.128,
+    "max": 0.31
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "rib_5_middle_R",
+   "faces": 200,
+   "bytes": 4035,
+   "length_mm": 36.1,
+   "volume_cm3": 0.176,
+   "middle_m": [
+    -0.08904,
+    -0.05504,
+    -0.01921
+   ],
+   "off_scan_mm": {
+    "p95": 0.136,
+    "max": 0.44
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "rib_6_middle_R",
+   "faces": 320,
+   "bytes": 6316,
+   "length_mm": 38.2,
+   "volume_cm3": 0.168,
+   "middle_m": [
+    -0.10618,
+    -0.05692,
+    -0.01639
+   ],
+   "off_scan_mm": {
+    "p95": 0.11,
+    "max": 0.27
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "rib_7_middle_R",
+   "faces": 200,
+   "bytes": 4084,
+   "length_mm": 35.8,
+   "volume_cm3": 0.119,
+   "middle_m": [
+    -0.12492,
+    -0.05828,
+    -0.01323
+   ],
+   "off_scan_mm": {
+    "p95": 0.135,
+    "max": 0.28
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "rib_8_middle_R",
+   "faces": 200,
+   "bytes": 4096,
+   "length_mm": 32.1,
+   "volume_cm3": 0.094,
+   "middle_m": [
+    -0.14493,
+    -0.05461,
+    -0.00989
+   ],
+   "off_scan_mm": {
+    "p95": 0.132,
+    "max": 0.29
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "rib_1_lower_R",
+   "faces": 200,
+   "bytes": 4108,
+   "length_mm": 23.0,
+   "volume_cm3": 0.133,
+   "middle_m": [
+    -0.02953,
+    -0.0212,
+    -0.04846
+   ],
+   "off_scan_mm": {
+    "p95": 0.09,
+    "max": 0.22
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "rib_2_lower_R",
+   "faces": 320,
+   "bytes": 6376,
+   "length_mm": 41.1,
+   "volume_cm3": 0.248,
+   "middle_m": [
+    -0.04012,
+    -0.02073,
+    -0.04896
+   ],
+   "off_scan_mm": {
+    "p95": 0.113,
+    "max": 0.22
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "rib_3_lower_R",
+   "faces": 500,
+   "bytes": 9736,
+   "length_mm": 51.0,
+   "volume_cm3": 0.375,
+   "middle_m": [
+    -0.05472,
+    -0.02411,
+    -0.04899
+   ],
+   "off_scan_mm": {
+    "p95": 0.112,
+    "max": 0.29
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "rib_4_lower_R",
+   "faces": 500,
+   "bytes": 9760,
+   "length_mm": 56.9,
+   "volume_cm3": 0.4,
+   "middle_m": [
+    -0.07151,
+    -0.02717,
+    -0.04909
+   ],
+   "off_scan_mm": {
+    "p95": 0.104,
+    "max": 0.27
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "rib_5_lower_R",
+   "faces": 564,
+   "bytes": 10988,
+   "length_mm": 65.1,
+   "volume_cm3": 0.414,
+   "middle_m": [
+    -0.08552,
+    -0.02784,
+    -0.04929
+   ],
+   "off_scan_mm": {
+    "p95": 0.101,
+    "max": 0.26
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "rib_6_lower_R",
+   "faces": 346,
+   "bytes": 6858,
+   "length_mm": 66.1,
+   "volume_cm3": 0.353,
+   "middle_m": [
+    -0.10008,
+    -0.02954,
+    -0.04958
+   ],
+   "off_scan_mm": {
+    "p95": 0.121,
+    "max": 0.29
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "rib_7_lower_R",
+   "faces": 340,
+   "bytes": 6744,
+   "length_mm": 65.9,
+   "volume_cm3": 0.314,
+   "middle_m": [
+    -0.11857,
+    -0.03488,
+    -0.04638
+   ],
+   "off_scan_mm": {
+    "p95": 0.14,
+    "max": 0.37
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "rib_8_lower_R",
+   "faces": 500,
+   "bytes": 9676,
+   "length_mm": 54.1,
+   "volume_cm3": 0.165,
+   "middle_m": [
+    -0.1357,
+    -0.04194,
+    -0.04127
+   ],
+   "off_scan_mm": {
+    "p95": 0.113,
+    "max": 0.3
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "neck_rib_2_and_3_R",
+   "faces": 320,
+   "bytes": 6292,
+   "length_mm": 33.1,
+   "volume_cm3": 0.172,
+   "middle_m": [
+    0.09901,
+    -0.02052,
+    -0.00935
+   ],
+   "off_scan_mm": {
+    "p95": 0.129,
+    "max": 0.29
+   },
+   "pieces": 1,
+   "open_edges": 0
+  },
+  {
+   "bone": "belly_ribs",
+   "faces": 6128,
+   "bytes": 115206,
+   "length_mm": 115.4,
+   "volume_cm3": 1.383,
+   "middle_m": [
+    -0.14627,
+    0.00642,
+    -0.06048
+   ],
+   "off_scan_mm": {
+    "p95": 0.125,
+    "max": 0.34
+   },
+   "pieces": 23,
+   "open_edges": 0,
+   "cut_off_at": [
+    "first slice"
+   ]
+  },
+  {
+   "bone": "back_plates",
+   "faces": 15290,
+   "bytes": 291385,
+   "length_mm": 315.1,
+   "volume_cm3": 12.621,
+   "middle_m": [
+    -0.04713,
+    0.01242,
+    0.02382
+   ],
+   "off_scan_mm": {
+    "p95": 0.111,
+    "max": 0.57
+   },
+   "pieces": 92,
+   "open_edges": 0,
+   "cut_off_at": [
+    "first slice"
+   ]
+  }
+ ]
+}
