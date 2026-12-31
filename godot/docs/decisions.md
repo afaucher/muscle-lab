@@ -26,3 +26,30 @@ decided here.
 - **Vector and rotation stream kinds.** A 3D game had to send position and velocity as six `mm` fields, and its
   orientation as hand-picked angles. Proposed: a `vec3` kind (three `mm` with Hermite blending) and a `quat` / `dir`
   kind (slerp), in `NetStream` and `NetPuppetBuffer`, with tests under coast and rough.
+
+## 2026-12-30: the crab waits for its own level
+
+- **Held:** the crab learns nothing new for now (turning and hitting a target come later).
+- **Levels:** they will be redesigned, with more variety. One will be designed for the crab, around how it moves.
+- **Measured for that level:** walking, the crab covers 2.8 x 2.0 m and is about 1.4 m high. It goes sideways at 0.6 m/s, reaches about 1 m
+  in front of its middle and cannot turn yet. In the present halls it fits from the far end to the player in all but
+  the Boiler hall, which a row of crates blocks. It does not fit the 2 m passages between halls.
+
+## 2026-12-30: how the mixed bodies attack
+
+Decided so far (the rest of `lab/skeletons/attacks.js` is a proposal):
+
+- **Four-armed man:** carries up to four weapons.
+- **Opening rib cage:** tries to get close and attacks with the small skull.
+- **Backbend, Crocodile man:** melee only.
+- **Leaper:** stays under cover until it is close enough to leap.
+- **Ceiling hanger:** hangs from pipes with weapons in its lower hands.
+- **One of them runs at you with a barrel.** Proposed: the centaur.
+
+## 2026-12-30: Horse on hands keeps the horse's skull
+
+The whole head and neck are the horse's. The human head with a stretched face is dropped.
+
+## 2026-12-30: Turtle man is not for the game
+
+Paused. A version on real turtle bones is kept in `creatures/turtle.py`; the review sheet shows the old one.

@@ -39,27 +39,36 @@ def fused_pose(curl):
         c=M.eq_data[e][:5]; u=0 if b<0 else q[b]-M.qpos0[b]; q[a]=M.qpos0[a]+c[0]+u*(c[1]+u*(c[2]+u*(c[3]+u*c[4])))
     return q
 class Piece:
-    def __init__(s,tag,keep,at=np.eye(3),pivot=None,to=None,on=None,stand=None,size=None,bend=(25,15,20),curl=.15,stiff=6.,wrist=None,same=None):
+    def __init__(s,tag,keep,at=np.eye(3),pivot=None,to=None,on=None,stand=None,size=None,bend=(25,15,20),curl=.15,stiff=6.,wrist=None,same=None,anchor=None):
         """tag: name; keep: set of bones; at: turned by this about the bone `pivot`, which is put at `to` (world, metres);
         same: tag of a copy whose own bones stand in for the missing ones, each in its proper place (a turned head on its old neck);
-        on: (tag, bone) it hangs on; stand: {missing bone: (tag, bone)} stand-ins, `on` otherwise; size: {bone: scale}"""
-        s.wrist=wrist; s.same=same; s.tag,s.keep,s.at,s.pivot,s.to,s.on,s.stand,s.size,s.bend,s.curl,s.stiff=tag,keep,at,pivot,to,on,stand or {},size or {},bend,curl,stiff
-def splice(pieces,name,palms=True,power=1.,seam=1.,spine=0.):
-    """power: muscle strength against a person's; seam: how firm the joins between copies are; spine: extra stiffness of every lower back, Nm/rad (discs and ligaments)"""
-    sp=mujoco.MjSpec(); sp.compiler.autolimits=False; sp.compiler.degree=False; sp.option.timestep=M.opt.timestep; sp.option.integrator=M.opt.integrator; sp.option.impratio=M.opt.impratio; sp.option.cone=M.opt.cone
+        anchor: where muscles that lose their bone take hold instead, f(muscle, place, is it the very end) -> place (world);
+        on: (tag, bone) it hangs on; stand: {missing bone: (tag, bone)} stand-ins, `on` otherwise; size: {bone: scale, or (thickness, length)};
+        hinge (set afterwards): the place its join turns about, world; its topmost bone's own origin otherwise; mirror: its join sways and twists the other way, for a left one that goes with a right one;
+        extra: muscles the human model has not got, [(name, bone, place on it, bone, place on it, a muscle to copy the behaviour of, newtons)]"""
+        s.hinge=None; s.extra=[]; s.mirror=False; s.wrist=wrist; s.same=same; s.anchor=anchor; s.tag,s.keep,s.at,s.pivot,s.to,s.on,s.stand,s.size,s.bend,s.curl,s.stiff=tag,keep,at,pivot,to,on,stand or {},size or {},bend,curl,stiff
+def splice(pieces,name,palms=True,power=1.,seam=1.,spine=0.,frame=None):
+    """power: muscle strength against a person's; seam: how firm the joins between copies are; spine: extra stiffness of every lower back, Nm/rad (discs and ligaments);
+    frame: a first bone that is no copy of anything (a shell), for the pieces to hang on: f(spec) -> (name, place, bone)"""
+    sp=mujoco.MjSpec(); sp.compiler.autolimits=False; sp.compiler.degree=False; sp.compiler.balanceinertia=True; sp.option.timestep=M.opt.timestep; sp.option.integrator=M.opt.integrator; sp.option.impratio=M.opt.impratio; sp.option.cone=M.opt.cone
     f=sp.worldbody.add_geom(); f.name="floor"; f.type=mujoco.mjtGeom.mjGEOM_PLANE; f.size=[20,20,.1]; f.contype=0; f.conaffinity=1; f.friction=[.35,.005,.0001]
     world={}; sbody={}; info=[]; d=mujoco.MjData(M); ends={}
+    def loose(b,Q):
+        for n,t,ax in (("root_x",0,0),("root_y",0,1),("root_z",0,2),("root_rz",1,2),("root_ry",1,1),("root_rx",1,0)):
+            j=b.add_joint(); j.name=n; j.type=mujoco.mjtJoint.mjJNT_SLIDE if t==0 else mujoco.mjtJoint.mjJNT_HINGE; j.axis=Q@np.eye(3)[ax]; j.armature=.15 if t else 0; j.limited=0
+    if frame: n_,p_,b_=frame(sp); world[n_]=(np.asarray(p_,float),np.eye(3)); sbody[n_]=b_; loose(b_,np.eye(3))
     for P in pieces:
-        d.qpos[:]=fused_pose(P.curl); mujoco.mj_kinematics(M,d); S=np.ones(M.nbody)
-        for i in range(1,M.nbody): S[i]=P.size.get(BN[i],S[par[i]] if P.size else 1.)
+        d.qpos[:]=fused_pose(P.curl); mujoco.mj_kinematics(M,d); S3=np.ones((M.nbody,3))                          # across, along, across: a bone's own y axis runs along it
+        for i in range(1,M.nbody): z=P.size.get(BN[i]); S3[i]=S3[par[i]] if z is None else (z[0],z[1],z[0]) if np.ndim(z) else z
+        S=S3[:,0]; V=S*S*S3[:,1]                                    # thickness; volume
         X=np.zeros((M.nbody,3)); R=d.xmat.reshape(-1,3,3).copy()
-        for i in range(1,M.nbody): X[i]=X[par[i]]+S[par[i]]*(d.xpos[i]-d.xpos[par[i]])
+        for i in range(1,M.nbody): X[i]=X[par[i]]+R[par[i]]@(S3[par[i]]*(R[par[i]].T@(d.xpos[i]-d.xpos[par[i]])))
         if P.pivot: X=(X-X[BI[P.pivot]])@P.at.T+np.asarray(P.to)
         R=P.at@R; K=np.array([n in P.keep for n in BN])
         if P.same:
             o=next(q for q in pieces if q.tag==P.same); X[~K]=o.X[~K]; R[~K]=o.R[~K]
-        P.X,P.R,P.S,P.K=X,R,S,K; host=None
-        P.world=world
+        P.X,P.R,P.S,P.S3,P.K=X,R,S,S3,K; host=None
+        P.world=world; P.world_at=world
         def key(i,P=P): return P.tag+BN[i]
         def standin(i,P=P,K=K,key=key):
             """(bone in the creature) that takes over from bone i of this copy"""
@@ -77,24 +86,23 @@ def splice(pieces,name,palms=True,power=1.,seam=1.,spine=0.):
             while c>0 and not K[c]: c=par[c]
             up=key(c) if c>0 else (P.on[0]+P.on[1] if P.on else None)
             pb=sbody[up] if up else sp.worldbody; px,pr=world[up] if up else (np.zeros(3),np.eye(3))
-            b=pb.add_body(); b.name=key(i); b.pos=pr.T@(X[i]-px); b.quat=quat(pr.T@R[i]); s=S[i]; b.explicitinertial=True; b.mass=max(M.body_mass[i]*s**3,1e-4); b.ipos=M.body_ipos[i]*s; b.iquat=M.body_iquat[i]; b.inertia=np.maximum(M.body_inertia[i]*s**5,1e-7); world[key(i)]=(X[i],R[i]); sbody[key(i)]=b
+            b=pb.add_body(); b.name=key(i); b.pos=pr.T@(X[i]-px); b.quat=quat(pr.T@R[i]); s=S[i]; b.explicitinertial=True; b.mass=max(M.body_mass[i]*V[i],1e-4); b.ipos=M.body_ipos[i]*S3[i]; b.iquat=M.body_iquat[i]; b.inertia=np.maximum(M.body_inertia[i]*V[i]*(s*s+S3[i,1]**2)/2,1e-7); world[key(i)]=(X[i],R[i]); sbody[key(i)]=b
             if c==0:                                                # this copy's topmost bone
                 Q=R[i].T
                 if not P.on:
-                    for n,t,ax in (("root_x",0,0),("root_y",0,1),("root_z",0,2),("root_rz",1,2),("root_ry",1,1),("root_rx",1,0)):
-                        j=b.add_joint(); j.name=n; j.type=mujoco.mjtJoint.mjJNT_SLIDE if t==0 else mujoco.mjtJoint.mjJNT_HINGE; j.axis=Q@np.eye(3)[ax]; j.armature=.15 if t else 0; j.limited=0
+                    loose(b,Q)
                 elif P.bend:
-                    for n,ax,l in zip(("bend","sway","twist"),(0,1,2),P.bend): j=b.add_joint(); j.name=P.tag+"join_"+n; j.type=mujoco.mjtJoint.mjJNT_HINGE; j.axis=(P.at.T@R[i]).T@np.eye(3)[ax]; j.range=np.radians([-l,l]); j.limited=1; j.stiffness[0]=P.stiff*seam; j.damping[0]=max(2.,.05*P.stiff*seam); j.armature=.02
+                    for n,ax,l in zip(("bend","sway","twist"),(0,1,2),P.bend): j=b.add_joint(); j.name=P.tag+"join_"+n; j.type=mujoco.mjtJoint.mjJNT_HINGE; j.axis=(P.at.T@R[i]).T@np.eye(3)[ax]*(-1 if P.mirror and ax else 1); j.pos=np.zeros(3) if P.hinge is None else R[i].T@(np.asarray(P.hinge)-X[i]); j.range=np.radians([-l,l]); j.limited=1; j.stiffness[0]=P.stiff*seam; j.damping[0]=max(2.,.05*P.stiff*seam); j.armature=.02
             for k in range(M.body_jntadr[i],M.body_jntadr[i]+M.body_jntnum[i]):
                 if JN[k].startswith("root") or isfinger(k): continue
-                j=b.add_joint(); j.name=P.tag+JN[k]; j.type=mujoco.mjtJoint(int(M.jnt_type[k])); sl=M.jnt_type[k]==2; j.axis=M.jnt_axis[k]; j.pos=M.jnt_pos[k]*s; j.range=M.jnt_range[k]*(s if sl else 1); j.limited=int(M.jnt_limited[k]); j.range=np.radians([-P.wrist,P.wrist]) if P.wrist and re.match('flexion_',JN[k]) else j.range; a=M.jnt_dofadr[k]; j.damping[0]=M.dof_damping[a]*s**3; j.armature=M.dof_armature[a]*s**3; j.stiffness[0]=M.jnt_stiffness[k]*s**3; j.springref=M.qpos_spring[k]
+                j=b.add_joint(); j.name=P.tag+JN[k]; j.type=mujoco.mjtJoint(int(M.jnt_type[k])); sl=M.jnt_type[k]==2; j.axis=M.jnt_axis[k]; j.pos=M.jnt_pos[k]*S3[i]; j.range=M.jnt_range[k]*(s if sl else 1); j.limited=int(M.jnt_limited[k]); j.range=np.radians([-P.wrist,P.wrist]) if P.wrist and re.match('flexion_',JN[k]) else j.range; a=M.jnt_dofadr[k]; j.damping[0]=M.dof_damping[a]*s**3; j.armature=M.dof_armature[a]*s**3; j.stiffness[0]=M.jnt_stiffness[k]*s**3; j.springref=M.qpos_spring[k]
                 if spine and JN[k] in ('flex_extension','lat_bending','axial_rotation'): j.stiffness[0]+=spine; j.damping[0]+=.05*spine
         for g in range(M.ngeom):
             i=M.geom_bodyid[g]; gn=N(5,g)
             if i==0 or not K[i]: continue
             foot=bool(re.match("(foot_col|bofoot_col)",gn)); solid=M.geom_group[g]==4; wrap=g in WRAPG
             if not (foot or solid or wrap): continue
-            q=sbody[key(i)].add_geom(); q.name=P.tag+(gn or f"g{g}"); q.type=mujoco.mjtGeom(int(M.geom_type[g])); q.size=M.geom_size[g]*S[i]; q.pos=M.geom_pos[g]*S[i]; q.quat=M.geom_quat[g]; q.mass=0; q.contype=int(bool(foot or solid) and not (P.wrist and re.match('(radius|ulna)_coll',gn))); q.conaffinity=0; q.condim=3; q.friction=[.9 if foot else .35,.005,.0001]; q.group=int(M.geom_group[g])
+            q=sbody[key(i)].add_geom(); q.name=P.tag+(gn or f"g{g}"); q.type=mujoco.mjtGeom(int(M.geom_type[g])); q.size=M.geom_size[g]*S[i]; q.pos=M.geom_pos[g]*S3[i]; q.quat=M.geom_quat[g]; q.mass=0; q.contype=int(bool(foot or solid) and not (P.wrist and re.match('(radius|ulna)_coll',gn))); q.conaffinity=0; q.condim=3; q.friction=[.9 if foot else .35,.005,.0001]; q.group=int(M.geom_group[g])
             if foot: ends.setdefault(P.tag+"foot"+gn[-2:],[]).append(q.name)
         for z in "rl":                                              # hands to stand on: heel of the hand, knuckles and fingertips
             if palms and K[BI["lunate_"+z]]:
@@ -114,9 +122,11 @@ def splice(pieces,name,palms=True,power=1.,seam=1.,spine=0.):
                 else: q.name2=P.tag+JN[b]
             q.data=c; q.solref=M.eq_solref[e]; q.solimp=M.eq_solimp[e]
         P.muscles={}; done={}
-        def site(i):
+        def site(i,u=0,tip=False):
             if i in done: return done[i]
-            b=M.site_bodyid[i]; p=X[b]+R[b]@(M.site_pos[i]*S[b]); h=standin(b); q=sbody[h].add_site(); q.name=f"{P.tag}s{i}"; q.pos=world[h][1].T@(p-world[h][0]); done[i]=q.name; return q.name
+            b=M.site_bodyid[i]; p=X[b]+R[b]@(M.site_pos[i]*S3[b]); h=standin(b)
+            if P.anchor and not K[b]: P.moved=getattr(P,'moved',{}); o=p; p=np.asarray(P.anchor(u,p,tip)); P.moved.setdefault(u,[]).append((o,p))
+            q=sbody[h].add_site(); q.name=f"{P.tag}s{i}"; q.pos=world[h][1].T@(p-world[h][0]); done[i]=q.name; return q.name
         for u in range(M.nu):
             t=int(M.actuator_trnid[u][0]); w=range(M.tendon_adr[t],M.tendon_adr[t]+M.tendon_num[t]); bs=[(M.site_bodyid if M.wrap_type[k]==3 else M.geom_bodyid)[M.wrap_objid[k]] for k in w]
             sb=[b for k,b in zip(w,bs) if M.wrap_type[k]==3]; own=[b for b in sb if K[b]]
@@ -125,10 +135,19 @@ def splice(pieces,name,palms=True,power=1.,seam=1.,spine=0.):
             tn=sp.add_tendon(); tn.name=P.tag+N(int(O.mjOBJ_ACTUATOR),u)+"_t"
             for k,b in zip(w,bs):
                 o=int(M.wrap_objid[k])
-                if M.wrap_type[k]==3: tn.wrap_site(site(o))
+                if M.wrap_type[k]==3: tn.wrap_site(site(o,u,k in (w[0],w[-1])))
                 elif K[b]: sd=int(M.wrap_prm[k]); tn.wrap_geom(P.tag+(N(5,o) or f"g{o}"),site(sd) if sd>=0 else "")
             tn.stiffness[0]=M.tendon_stiffness[t]; tn.damping[0]=M.tendon_damping[t]; ss=float(np.mean([S[b] for b in own]))
             a=sp.add_actuator(); a.name=P.tag+N(int(O.mjOBJ_ACTUATOR),u); a.trntype=mujoco.mjtTrn.mjTRN_TENDON; a.target=tn.name; a.dyntype=mujoco.mjtDyn.mjDYN_MUSCLE; a.gaintype=mujoco.mjtGain.mjGAIN_MUSCLE; a.biastype=mujoco.mjtBias.mjBIAS_MUSCLE; a.dynprm=M.actuator_dynprm[u]; g=M.actuator_gainprm[u].copy(); g[2]*=ss*ss*power; a.gainprm=g; g=M.actuator_biasprm[u].copy(); g[2]*=ss*ss*power; a.biasprm=g; a.ctrlrange=[0,1]; a.ctrllimited=1; a.lengthrange=M.actuator_lengthrange[u]; a.gear=M.actuator_gear[u]; P.muscles[u]=a.name; info.append((P,u,a,a.name))
+        P.more={}
+        for nm,b0,p0,b1,p1,like,force in P.extra:
+            u=mujoco.mj_name2id(M,O.mjOBJ_ACTUATOR,like); tn=sp.add_tendon(); tn.name=P.tag+nm+"_t"; f_=float(S[BI[b1]]**2*power*force)
+            for k,(b,p) in enumerate(((BI[b0],p0),(BI[b1],p1))):
+                x=X[b]+R[b]@(np.asarray(p)*S3[b]); h=standin(b)
+                if P.anchor and not K[b]: P.moved=getattr(P,'moved',{}); o=x; x=np.asarray(P.anchor(u,x,True)); P.moved.setdefault(nm,[]).append((o,x))
+                q=sbody[h].add_site(); q.name=f"{P.tag}{nm}_{k}"; q.pos=world[h][1].T@(x-world[h][0]); tn.wrap_site(q.name)
+            t=int(M.actuator_trnid[u][0]); tn.stiffness[0]=M.tendon_stiffness[t]; tn.damping[0]=M.tendon_damping[t]
+            a=sp.add_actuator(); a.name=P.tag+nm; a.trntype=mujoco.mjtTrn.mjTRN_TENDON; a.target=tn.name; a.dyntype=mujoco.mjtDyn.mjDYN_MUSCLE; a.gaintype=mujoco.mjtGain.mjGAIN_MUSCLE; a.biastype=mujoco.mjtBias.mjBIAS_MUSCLE; a.dynprm=M.actuator_dynprm[u]; g=M.actuator_gainprm[u].copy(); g[2]=f_; a.gainprm=g; g=M.actuator_biasprm[u].copy(); g[2]=f_; a.biasprm=g; a.ctrlrange=[0,1]; a.ctrllimited=1; a.lengthrange=M.actuator_lengthrange[u]; a.gear=M.actuator_gear[u]; P.more[nm]=a.name; info.append((P,u,a,a.name))
     m=sp.compile(); c=mujoco.MjData(m); mujoco.mj_forward(m,c); d.qpos[:]=M.qpos0; mujoco.mj_forward(M,d); dq=[]
     for P in pieces:                                                # resting length of each muscle in the original, fingers as frozen here
         d.qpos[:]=fused_pose(P.curl); mujoco.mj_forward(M,d); P.L0=d.actuator_length.copy()

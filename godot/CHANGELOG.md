@@ -7,6 +7,23 @@ the new version and the section becomes the GitHub release notes.
 ## [Unreleased]
 
 ### Added
+- Pictures of the thirteen mixed bodies with muscles in the game's halls, and the physics walks of three of them, on the review sheet. None of them is in the game.
+- The Centaur's and Ostrich's planned walks no longer push their legs so far into their own bodies, and the Centaur's hind legs match (review sheet only).
+- Three mixed bodies (Four-armed man, Opening rib cage, The divider) walk in the physics on their own muscles, slowly, and their limbs can no longer pass through each other or the body. In the Lab only, not in the game.
+- Four human muscles on the mixed bodies now pull from the right place, among them the big one at the front of the thigh, which started mid-thigh instead of at the pelvis (review sheet only).
+- Leaper, Hanging strider, Ceiling hanger and Crocodile man are now strong enough for their walks: a few muscles are thicker (review sheet only). The folded one still is not: its hips need new muscles.
+- Long neck's head moves like a snake's while it walks: out to one side, a pause, across to the other, a pause, with the face kept forwards (review sheet only).
+- The Hanging strider's arms no longer pass through its legs as it walks: the body sways away from each leg and the arms hang clear (review sheet only).
+- The Hanging strider no longer has a loop of chest muscle standing off its ribs (review sheet only).
+- A first walk for each of the thirteen mixed bodies with muscles, playing on the review sheet, with how hard each works its joints. Planned movements, not yet driven by muscles, and not in the game.
+- Crocodile man now has a real alligator's neck, head and jaws, with the muscles that work them, and stronger arms to carry them (review sheet only).
+- The trailing legs of the bird and greyhound bodies are now as strong as they should be: their mirrored bones were inside out, which pulled the muscles into them (review sheet only).
+- Muscles on the mixed bodies no longer sag when a limb is held far from a standing pose: they pull straight between their ends, round the bones (review sheet only).
+- The Centaur and Horse on hands are now built on a complete horse skeleton, and the Snake has a real snake's jaw joints and second row of teeth under its human face (review sheet only).
+- Muscles for thirteen of the twenty mixed bodies, with how strong each joint is, and a proposed attack profile for each. On the same review sheet, not in the game.
+- Twenty mixed bodies as skeletons, not in the game: a review sheet you can turn, with every joint, changed bone and join marked (`lab/skeletons/index.html`).
+- The crab, in the Lab only (`lab.cmd crab`): a shell on eight human legs, with arms for claws and two heads on long necks for eyes; its muscles hold on to walls inside the shell. It walks sideways, strikes (Slam, Claw) and strikes while it walks, in the physics with its own muscles: the buttons at the bottom of the window play it, and work it out again when its body is changed. Its hips have the small deep turning muscles that the human muscle model leaves out.
+- The Lab (`lab.cmd`, not in the game): turn a body's joints, see what every pose costs its muscles, resize its bones, shoot muscles out and string poses into a movement. The body is a file that can be edited from outside while the window is open.
 - A main menu, settings, controls you can change, a pause menu and a results board, from the
   [Godot multiplayer template](https://github.com/afaucher/Godot-multiplayer-template). Playing together is not switched on yet.
 - Demons cut off at the waist: they drag themselves along on their hands with their guts trailing behind, shoot from the floor and go for your ankles. They learned that crawl themselves.
