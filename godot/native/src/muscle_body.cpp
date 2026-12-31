@@ -178,7 +178,7 @@ void MuscleBody::tick(const VectorXd &qt, double drop) {
 		bool one = whole && (run || track.on || now().whole > .5) && (mode != STAND || moved || track.on); VectorXd qdd; if (one) qdd = VectorXd::Zero(n); else if (mode == STAND && !moved) qdd = H.llt().solve(rhs); else { VectorXd bias = VectorXd::Zero(n); for (int j = 0; j < nv; j++) if (col[j] >= 0) bias[col[j]] += gv[j] * (d->qfrc_bias[j] - d->qfrc_passive[j]); qdd = grounded(bias, Fl); }
 		// what the joints need, and what each muscle could give, both judged at zero speed so natural damping stays in the loop
 		VectorXd Dr = VectorXd::Zero(n), need = Mr * qdd; for (int j = 0; j < nv; j++) if (col[j] >= 0) { Dr[col[j]] += gv[j] * gv[j] * m->dof_damping[j]; need[col[j]] += gv[j] * (x->qfrc_bias[j] - x->qfrc_passive[j]); }
-		C.resize(nu); double acc2[256];
+		C.resize(nu);
 		for (int i = 0; i < nu; i++) {
 			Col &c = C[i]; c.k = 0; double g = x->actuator_force[i] - f0[i]; int ad = d->moment_rowadr[i];
 			for (int r = 0; r < d->moment_rownnz[i]; r++) {

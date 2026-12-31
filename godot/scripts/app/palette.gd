@@ -5,7 +5,6 @@ extends RefCounted
 
 const SEATS := [Color("#e8553d"), Color("#3d8be8"), Color("#4cc06a"), Color("#e8c23d")]
 const SEATS_CVD := [Color("#d55e00"), Color("#0072b2"), Color("#009e73"), Color("#f0e442")]
-const SEAT_NAMES := ["Red", "Blue", "Green", "Yellow"]
 ## Profile colour choices (Settings > Profile): a player's preferred colour, used when no lower seat has it.
 const CHOICES := [Color("#e8553d"), Color("#3d8be8"), Color("#4cc06a"), Color("#e8c23d"), Color("#b05ce8"), Color("#e87fb5"),
 	Color("#4fd1d9"), Color("#f2f2f2")]
@@ -16,7 +15,6 @@ const TEXT := Color("#e8eaf0")
 const TEXT_DIM := Color("#9aa3b5")
 const ACCENT := Color("#f2a33a")
 const GOOD := Color("#5fd38a")
-const BAD := Color("#e85d5d")
 
 static var colorblind := false
 

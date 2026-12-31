@@ -269,9 +269,6 @@ static func ready_cuts() -> void:
 	for q in [["merged_cut", shared.merged.code, "#define MERGED"], ["hurt_cut", shared.hurt.shader.code, "#define WOUNDS"]]: var sh := Shader.new(); sh.code = q[1].replace("cull_back", "cull_disabled").replace(q[2], q[2] + "\n#define SEVER"); shared[q[0]] = sh
 	var bs := Shader.new(); bs.code = shared.bone.code.replace("shader_type spatial;", "shader_type spatial;\n#define CRACK\n#define SEVER\nrender_mode cull_disabled;"); shared.bone_cut = bs
 
-## Let go of everything kept between demons, on the way out.
-static func forget_all() -> void: Impact.shapes.clear(); shared.clear(); sounds.clear(); recorded.clear()
-
 ## Cut in two at the waist. Everything below is gone; what is left has a stump of spine and its guts hanging out.
 const WAIST := 1.075
 var plan := BodyPlan.human

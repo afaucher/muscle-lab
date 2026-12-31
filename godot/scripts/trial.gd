@@ -14,7 +14,7 @@ var KINDS := {
 	"half, pistol": func(): _enter_torn("gun"),
 	"two-headed": func(): _enter_two("bare")}
 const LIMIT := 90.0      # seconds, and it is called off
-var man: Gunner; var bill := 0.0; var bills := []; var how := {}; var born_at := {}; var gone := []; var to_come := 0; var kind := ""; var at_once := 3; var died_at := -1.0; var began_at := 0.0; var heads := {}; var guess := []; var step_log := []
+var man: Gunner; var bill := 0.0; var how := {}; var born_at := {}; var gone := []; var to_come := 0; var kind := ""; var at_once := 3; var died_at := -1.0; var began_at := 0.0; var heads := {}; var guess := []
 
 func _ready() -> void:
 	if OS.get_cmdline_user_args().size() > 2 and OS.get_cmdline_user_args()[1] == "learn": print(JSON.stringify(AimLog.learn(OS.get_cmdline_user_args()[2]))); get_tree().quit(); return      # what the stand-in would make of these shots

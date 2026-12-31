@@ -3,7 +3,6 @@ extends RefCounted
 ## The things standing about in the dockyard. Each function adds to a DockKit; the origin is on the floor under the middle of the thing.
 
 const BLUE := Color(0.045, 0.13, 0.24)
-const STEEL := Color(0.42, 0.44, 0.45, 0.35)
 
 static func crate(k: DockKit, x: Transform3D, s: Vector3) -> void:
 	var c := x * Transform3D(Basis.IDENTITY, Vector3(0, s.y * 0.5, 0)); var h := s * 0.5; var th := 0.022; var w := 0.095

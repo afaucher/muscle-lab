@@ -92,31 +92,6 @@ class Beast:
                 for _ in range(25): t=.5*(lo+hi); lo,hi=(t,hi) if sl(t)<0 else (lo,t)
             y=y+t*dy; v=v+t*u
         s.y=y; return np.clip(v,0,ub)
-    def walk(s,groups,v,T=.45,both=.12,lift=.07,secs=6,each=None,start=.8,shift=.5,talk=0):
-        """groups of ends that swing together, in turn; v: metres a second (x,y)"""
-        v=np.asarray(v,float); d=s.d; home={e:s.hold[e][0]-np.r_[s.support().mean(0),0] for e in s.plant}; ref=s.support().mean(0); lean=s.d.subtree_com[0][:2]*0; g=0; ph=-start; sw=[]; per=len(groups)*(T+both); off=s.com0[:2]-ref; s.path=[]
-        for k in range(int(secs/s.dt)):
-            go=min(1,max(0,s.t/start-.0)); vv=v*np.clip((k*s.dt-start+.3)/1.5,0,1); ref=ref+vv*s.dt
-            ph+=s.dt
-            if ph>=0 and not sw:
-                sw=groups[g%len(groups)]; frm={e:s.hold[e][0].copy() for e in sw}
-                for e in sw: s.down[e]=False
-            if sw:
-                u=min(1,ph/T); r=.5-.5*np.cos(np.pi*u); rd=.5*np.pi*np.sin(np.pi*u)/T; rem=T-ph
-                for e in sw:
-                    to=np.r_[ref+vv*(rem+(per-T)/2)+home[e][:2],home[e][2]]; p=frm[e]+(to-frm[e])*r; p[2]=frm[e][2]+(home[e][2]-frm[e][2])*r+lift*np.sin(np.pi*u)**1.0*(1 if u<1 else 0); s.hold[e]=(p,s.hold[e][1]); s.vel[e]=np.r_[(to-frm[e])[:2]*rd,lift*np.pi/T*np.cos(np.pi*u)]
-                if u>=1:
-                    for e in sw: s.hold[e]=(np.r_[d.xpos[s.eb[e]][:2],home[e][2]],s.hold[e][1]); s.vel[e]=np.zeros(3); s.down[e]=True
-                    sw=[]; g+=1; ph=-both
-            P=s.support(); up=groups[g%len(groups)] if not sw else sw; Q=np.array([p[:2] for e in s.plant if e not in up for p,_ in s.pts(e)]); q=Q[ConvexHull(Q).vertices]; c=q.mean(0); want=ref+off; f=1.
-            hs=ConvexHull(q).equations                              # the weight goes over the hands and feet that stay down
-            while f>0 and (hs[:,:2]@(c+(want-c)*f)+hs[:,2]).max()>-.045: f-=.05
-            t=c+(want-c)*max(f,0); o=s.d.subtree_com[0][:2].copy() if s.goal is None else s.goal; e_=t-o; l=np.linalg.norm(e_); s.goal=o+e_*min(1,shift*s.dt/max(l,1e-9)); s.vgoal=np.clip((s.goal-o)/s.dt,-1,1)
-            s.tick(); s.path.append(s.d.subtree_com[0].copy())
-            if talk and k%talk==0: print('   %.2f swing %s off cm %s effort %.2f flat out %d short %.0f %s'%(s.t,sw,(s.comerr*100).round(1),s.effort[-1],(s.a>.98).sum(),np.abs(s.resid).max(),s.jn[np.abs(s.resid).argmax()]))
-            if each: each(k)
-            if s.d.subtree_com[0][2]<.6*s.com0[2] or not np.isfinite(d.qpos).all(): print("  FELL",round(s.t,2),"after",np.round(s.path[-1][:2]-s.path[0][:2],2),"m"); return False
-        return True
     def setup(s,plant,where,trunks,rest,yaw=0,guide=(),lean=0.):
         """plant: ends on the floor, where: {end: (x,y)}, rest: joint angles in degrees, trunks: {bone:(turn or None, weight)}"""
         m,d=s.m,s.d; s.plant=plant; d.qpos[:]=m.qpos0; mujoco.mj_kinematics(m,d); mujoco.mj_comPos(m,d); s.flat0={}; s.fing={}

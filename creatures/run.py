@@ -16,10 +16,6 @@ def real(B):
     f=np.zeros(6); t=0
     for c in range(B.d.ncon): mujoco.mj_contactForce(B.m,B.d,c,f); t+=f[0]
     return t
-GAIT=dict(crawler=dict(groups=[["a_hand_r","b_hand_l","c_hand_r"],["a_hand_l","b_hand_r","c_hand_l"]],v=(0,-.35),T=.38,both=.10,lift=.07),
-    centaur=dict(groups=[["a_foot_r"],["b_foot_r"],["a_foot_l"],["b_foot_l"]],v=(0,-.22),T=.42,both=.16,lift=.07),
-    ogre=dict(groups=[['a_foot_r'],['a_foot_l']],v=(0,-.12),T=.45,both=.8,lift=.06,shift=.25),
-    brute=dict(groups=[["a_foot_r"],["a_hand_r"],["a_foot_l"],["a_hand_l"]],v=(0,-.22),T=.42,both=.16,lift=.07))
 if __name__=="__main__":
     for n in sys.argv[1].split(","):
         B=make(n); print("  start: off by (cm, deg)",{k:(float(a) if a is not None else None,float(b) if b is not None else None) for k,(a,b) in B.err.items()},"ends",{k:float(v) for k,v in B.report().items()},"height",round(B.com0[2],2)); t0=time.time(); secs=float(sys.argv[2])

@@ -72,3 +72,6 @@ the new version and the section becomes the GitHub release notes.
 - Blood flies as drops, not little blocks or beads, head shots too. Bone and stone break into ragged splinters of eight shapes that point the way they fly.
 - Finding what a bullet hits takes a seventh of the time.
 - A demon lying with its head against a crate no longer thinks it can see you through it. It lay there out of reach and the hall never cleared.
+
+### Removed
+- Dead code: 30 old trainer programs (59 MB) with the `train.cmd` and `tune.cmd` that ran three of them (`coach.cmd` does the training), test programs nothing built, replaced creature scripts, a limp the game never loaded, and functions and constants nothing used.

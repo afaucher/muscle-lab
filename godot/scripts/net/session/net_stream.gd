@@ -78,10 +78,6 @@ func drop_local(actor: int) -> void:
 	_local.erase(actor)
 
 
-func is_local(actor: int) -> bool:
-	return _local.has(actor)
-
-
 ## The actor's current ownership epoch. A change empties its buffer (the new owner's stream starts fresh).
 func set_epoch(actor: int, epoch: int) -> void:
 	if int(_epochs.get(actor, -1)) == epoch:
