@@ -21,7 +21,7 @@ Attacks are data: `godot/data/attacks.json` lists each one as arm poses with tim
 | File | What it does |
 |---|---|
 | `godot/` | The game. `native/src` is the physics and muscle controller in C++, `scripts` the scene, `shaders` the look. |
-| `gamemodel.py`, `gameskin.py`, `gameexport.py` | Pack the body for the game: physics, muscles hung on moving bones, baked shading. Run in that order after `read_zanatomy.py` and `shader/`. |
+| `gamemodel.py`, `gameskin.py`, `gameexport.py` | Pack the body for the game: physics, muscles hung on moving bones, baked shading. Run in that order after `read_zanatomy.py` and `shader/` (`pack_godot.py` there writes `godot_verts.bin`; `gameexport.py` looks for it in `shader/`). |
 | `muscle_pose.py` | The body, the poses and the controller. Add poses to `POSES`. |
 | `attach.py` | Continues tendons that stop in mid-air on to the bone. Drawing only; forces are unchanged. |
 | `live.py` | Plays the poses in MuJoCo's 3D window; you can shove the body with the mouse. |

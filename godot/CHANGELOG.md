@@ -48,10 +48,18 @@ the new version and the section becomes the GitHub release notes.
 ### Fixed
 - A shotgun blast to the head no longer holds one frame up for 30 to 40 ms: the pellets land three a frame. The first bone chips are made while loading.
 - `peak_test.tscn` counted its own stand-in player, up to 30 ms a frame, as the game's time. The slow-frame log now also times your own movement, the poses and the warnings.
+- Demons keep the time of their own bodies: the sway of their arms, how fast they notice you, duck, aim and are held back no longer depend on your frame rate. At 60 frames a second their arms and sway move about 1.7 times as fast as before, which is the speed the trainer grades.
+- A demon that comes back from the dead has forgotten its last life: no waiting out old ducks, weaves and shots. So demons whose bodies are used again weave as they walk at you, as new ones always did, and about one in six of them trips on the way (it was one in eighty).
+- Torn and two-headed demons bump into the walls where the walls are: they used to be set before the demon was turned or grown.
+- A blow trained on this PC is used only if it lands more often than the one that came with the game. The same for getting up and crawling.
+- A demon no longer starts with the lean and height of its last life, and its physics is freed with it.
+- The Lab works a movement out again when any file it depends on has changed, and `gameexport.py` finds the muscle shading again.
 - Demons with pistols stood aiming at you for ever and hardly ever fired. Gunmen turn to face you in less than half the time, raise a pistol while they turn, no longer fire a long gun that has jammed against their own arm, and open fire sooner and from further away.
 - Freezes in a fight: 0.3 s at the first head shot, 0.2 s at the first limb shot off, 3 s the first time one was cut in two, 0.15 s for each demon that came in with a rifle or shotgun, and 0.05 s when a dead one's body was used again. All of it is now made while loading, or out of sight.
 - Every demon made its own copy of all the meshes and shaders. They share one, and loading is about a quarter shorter.
 - Everything froze for about a second when more demons were about than there were bodies ready: the longest dead one is used again instead.
+- A blast looks only at the muscles within its reach, and finds exactly the same ones, four to nine times as fast. A shotgun to the head could hold a picture up for about 80 ms.
+- `demon.windows.dll` is built with a newer GCC for processors with AVX2 (Intel from 2013, AMD from 2015; some cheap Intel ones never had it). A tick takes about a quarter less time and the slowest ones over a third less. The game no longer starts on older processors. `godot/native/Makefile` builds it.
 - The physics takes a quarter to a third less time, in the game and in the trainer, and does exactly the same.
 - Shots at a demon standing at an angle pushed and tore up to 45 degrees off the line you fired along.
 - Guns lying about no longer show through doors, walls, crates and steam. Bottles, bullet marks and steam are drawn in the right order.

@@ -221,7 +221,7 @@ def clip(b,name):
     """a movement the body did with its own muscles in the physics (creatures/crab.py), worked out once for every design and kept in lab/out/clips"""
     import hashlib,subprocess
     C=HERE+"/../creatures/"; h=hashlib.sha1(json.dumps([b.spec.get(k) for k in ("size","limits","curl","plan","build")],sort_keys=True).encode()+name.encode())
-    for f in ("crab","gait","hold","shell","splice"): h.update(open(C+f+".py","rb").read())
+    for f in [C+n+".py" for n in ("crab","gait","run","hold","shell","beasts","splice")]+[__file__,DATA+"/demon.mjb"]: h.update(open(f,"rb").read())
     D=HERE+"/out/clips"; os.makedirs(D,exist_ok=True); p=f"{D}/{name.replace(' ','_')}-{h.hexdigest()[:12]}.npz"
     if not os.path.exists(p):
         json.dump(b.spec,open(p+".json","w",encoding="utf8")); r=subprocess.run([sys.executable,C+"crab.py","record",name,p[:-4]+".new.npz",p+".json"],stdin=subprocess.DEVNULL,capture_output=True,text=True); os.remove(p+".json")

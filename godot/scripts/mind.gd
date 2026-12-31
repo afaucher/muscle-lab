@@ -18,10 +18,14 @@ var trail := []; var _pick := {}; var _until := 0.0
 
 func _init(d: DemonView, kind := "steady") -> void:
 	if OS.has_environment("NATURE"): kind = OS.get_environment("NATURE")   # for tests
-	demon = d; nature_name = kind; nature = NATURES[kind]; tree = load("res://mind/mind.tscn").instantiate(); tree.process_thread = BeehaveTree.ProcessThread.MANUAL; tree.actor = d; add_child(tree)
+	demon = d; nature_name = kind; nature = NATURES[kind]; tree = load("res://mind/mind.tscn").instantiate(); tree.process_thread = BeehaveTree.ProcessThread.MANUAL; tree.actor = d; add_child(tree); _new = as_new(self, ["demon", "tree", "nature", "nature_name", "yours"])
 
+## Seconds the body has lived since `was`: what to count time with. Frames come at any rate, and in slow motion they are not seconds at all.
+static func since(was: float, now_: float) -> float: return clampf(now_ - was, 0.0, 0.05)
+var passed := 0.0; var _thought := 0.0      # since the last thought (s), and when that was
 func think() -> void:   # only while the body's physics is idle
-	if demon.body.walking().phase == "stand": demon.settled += 0.016
+	passed = since(_thought, demon.body.status().time); _thought = demon.body.status().time
+	if demon.body.walking().phase == "stand": demon.settled += passed
 	else: demon.settled = 0.0
 	if demon.body.walking().steps > 6: falls = 0   # walking again: it may try getting up afresh next time
 	demon.body.look_at_point(demon.to_local(target), 0.0 if demon.dead else 1.0); _mouth(); if demon.body.status().time < shaken and not demon.dead: threat = 0.0; demon.fighter.spoil(); demon.fighter.halt(); return
@@ -56,9 +60,9 @@ var weave := 1.0; var _tack := 0.0; var _tack_at := 0.0; var bob := 0.0; var duc
 func _dodge(t: float) -> void:
 	if you.is_empty() or demon.dead: duck = 0.0; bob = 0.0; return
 	var h: Vector3 = demon.to_global(demon.body.crawl_state().head); var to: Vector3 = h - you.eye; var miss: float = (to - (you.look as Vector3) * to.dot(you.look)).length()
-	_aimed_for = _aimed_for + 0.016 if miss < 0.2 else 0.0
+	_aimed_for = _aimed_for + passed if miss < 0.2 else 0.0
 	if _aimed_for > {furious = 0.12, reckless = 0.45, steady = 0.28, cautious = 0.16}[nature_name] and t > _duck_next: _duck_to = [-1.0, 1.0].pick_random(); _duck_end = t + randf_range(0.35, 0.7); _duck_next = _duck_end + randf_range(0.25, 0.9)
-	duck = move_toward(duck, _duck_to if t < _duck_end else 0.0, 0.016 * 7.0)
+	duck = move_toward(duck, _duck_to if t < _duck_end else 0.0, passed * 7.0)
 	bob = sin(t * 4.3 * _sway + _sway * 40.0) * 0.6 + sin(t * 2.6 * _sway) * 0.4
 
 ## It can't stop from a run, but you are in the way: it slams into you, and that stops it.
@@ -67,7 +71,7 @@ var _at := Vector3.INF; var _then := 0.0; var _pace := 0.0; var _going := Vector
 func _ram() -> void:
 	var t: float = demon.body.status().time; var at := demon.to_global(demon.body.position()); at.y = 0.0; var on := Vector3(target.x, 0, target.z); var dt := t - _then
 	if _at == Vector3.INF or dt > 0.3 or dt < 0.0: _pace = 0.0; _going = Vector3.ZERO
-	elif dt > 0.0: _pace = lerpf(_pace, (_at.distance_to(on) - at.distance_to(on)) / dt, 0.15); _going = _going.lerp((at - _at) / dt, 0.25)
+	elif dt > 0.0: _pace = lerpf(_pace, (_at.distance_to(on) - at.distance_to(on)) / dt, 1.0 - exp(-9.0 * dt)); _going = _going.lerp((at - _at) / dt, 1.0 - exp(-16.0 * dt))
 	_at = at; _then = t
 	if demon.dead or demon.body.is_limp() or _pace < 0.9 or at.distance_to(on) > RAM or t - _rammed < 3.0: return
 	_rammed = t; rammed.emit(_pace); demon.say("growl")
@@ -94,8 +98,8 @@ var eyed := 0.0; var heard := -9.0; var _go := false; var _go_since := -9.0
 func wants_run() -> bool:
 	if you.is_empty(): return demon.manner.fast
 	var t: float = demon.body.status().time; var at := demon.to_global(demon.body.position()); var off: float = rad_to_deg((you.look as Vector3).angle_to(at + Vector3.UP * 0.3 - you.eye)); var go := false
-	if off < 6.0: eyed = minf(eyed + 0.016, 2.0)
-	else: eyed = maxf(0.0, eyed - 0.03)
+	if off < 6.0: eyed = minf(eyed + passed, 2.0)
+	else: eyed = maxf(0.0, eyed - 1.9 * passed)
 	var hers: bool = you.held != null and you.held != demon
 	match nature_name:
 		"reckless", "furious": go = true
@@ -177,4 +181,12 @@ func can_reach() -> int:
 	return -1
 
 func brace() -> void: if demon.fighter.doing == "" and demon.fighter.weapon == "bare": var side := 0 if demon.can().reach_r >= demon.can().reach_l else 1; demon.body.strike(Fighter.attacks.brace, side, Vector3.ZERO, 1.0)
-func forget() -> void: _hand = -1; _blow = ""; catching = false; shaken = -9.0; _rammed = -9.0; _at = Vector3.INF; now = ""; grab_after = 0.0; trail.clear(); sees = true; flushed = false; eyed = 0.0; heard = -9.0; _go = false; _go_since = -9.0; _path_at = 1e9; _cry = 0.0; _pick = {}; can = {}; no_shot_until = 0.0; hide_after = 0.0; falls = 0; steady_at = 0.0; up_after = 0.0; tree.blackboard.erase_value("can"); tree.interrupt()
+## Everything it remembers goes back to how it was made: its moments are on the body's clock, which starts again at nought.
+var _new := {}
+func forget() -> void: renew(self, _new); tree.blackboard.erase_value("can"); tree.interrupt()
+static func as_new(o: Object, but: Array) -> Dictionary:
+	var r := {}
+	for p in o.get_property_list(): if p.usage & PROPERTY_USAGE_SCRIPT_VARIABLE and p.name != "_new" and not p.name in but: r[p.name] = _own(o.get(p.name))
+	return r
+static func renew(o: Object, was: Dictionary) -> void: for k in was: o.set(k, _own(was[k]))
+static func _own(v: Variant) -> Variant: return v.duplicate(true) if v is Array or v is Dictionary else v
