@@ -1,0 +1,121 @@
+{
+	"name": "Crab",
+	"plan": "shell",
+	"build": {
+		"shell": {
+			"width": 1.34,
+			"length": 1.08,
+			"rim": 0.055,
+			"rise": 0.27,
+			"under": 0.21,
+			"plate": 0.007,
+			"flesh": 520.0
+		},
+		"legs": {
+			"yaw": [
+				-40.0,
+				-14.0,
+				14.0,
+				42.0
+			],
+			"x": [
+				0.33,
+				0.42,
+				0.41,
+				0.31
+			],
+			"y": [
+				-0.27,
+				-0.1,
+				0.13,
+				0.33
+			],
+			"z": -0.1,
+			"tilt": -12.0,
+			"long": 1.25,
+			"thick": 1.55,
+			"shin": 1.3,
+			"foot": 1.5,
+			"up": 22.0
+		},
+		"arms": {
+			"x": 0.325,
+			"y": -0.405,
+			"z": -0.045,
+			"hole": 0.112,
+			"pitch": 62.0,
+			"yaw": 10.0,
+			"size": 1.3,
+			"thick": 1.55,
+			"hand": 1.9
+		},
+		"heads": {
+			"x": 0.125,
+			"y": -0.345,
+			"z": 0.0,
+			"yaw": 13.0,
+			"pitch": [
+				64.0,
+				42.0,
+				4.0
+			],
+			"size": 1.05,
+			"long": 3.0,
+			"hole": 0.086
+		}
+	},
+	"size": {},
+	"limits": {},
+	"pose": {
+		"L1_ankle_angle_r": 3.0,
+		"L1_hip_flexion_r": 90.0,
+		"L1_knee_angle_r": 105.4,
+		"L1_subtalar_angle_r": -4.5,
+		"L2_ankle_angle_r": 3.0,
+		"L2_hip_flexion_r": 90.0,
+		"L2_knee_angle_r": 105.4,
+		"L2_subtalar_angle_r": -4.5,
+		"L3_ankle_angle_l": 3.0,
+		"L3_hip_flexion_l": 90.0,
+		"L3_knee_angle_l": 105.4,
+		"L3_subtalar_angle_l": -4.5,
+		"L4_ankle_angle_l": 3.0,
+		"L4_hip_flexion_l": 90.0,
+		"L4_knee_angle_l": 105.4,
+		"L4_subtalar_angle_l": -4.5,
+		"LA_elbow_flexion_l": 81.0,
+		"LA_elv_angle_l": 55.0,
+		"LA_pro_sup_l": -46.0,
+		"LA_shoulder_elv_l": 111.0,
+		"LA_shoulder_rot_l": 23.0,
+		"R1_ankle_angle_l": 3.0,
+		"R1_hip_flexion_l": 90.0,
+		"R1_knee_angle_l": 105.4,
+		"R1_subtalar_angle_l": -4.5,
+		"R2_ankle_angle_l": 3.0,
+		"R2_hip_flexion_l": 90.0,
+		"R2_knee_angle_l": 105.4,
+		"R2_subtalar_angle_l": -4.5,
+		"R3_ankle_angle_r": 3.0,
+		"R3_hip_flexion_r": 90.0,
+		"R3_knee_angle_r": 105.4,
+		"R3_subtalar_angle_r": -4.5,
+		"R4_ankle_angle_r": 3.0,
+		"R4_hip_flexion_r": 90.0,
+		"R4_knee_angle_r": 105.4,
+		"R4_subtalar_angle_r": -4.5,
+		"RA_elbow_flexion_r": 81.0,
+		"RA_elv_angle_r": 55.0,
+		"RA_pro_sup_r": -46.0,
+		"RA_shoulder_elv_r": 111.0,
+		"RA_shoulder_rot_r": 23.0
+	},
+	"motion": {
+		"length": 2.0,
+		"loop": true,
+		"keys": []
+	},
+	"mine": [
+		"pose"
+	]
+}

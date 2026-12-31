@@ -97,6 +97,7 @@ vec4 bundles(vec2 p, float s) {
 	return vec4(d2 - d1, g1 / max(d1, 0.001) - g2 / max(d2, 0.001), id);
 }
 
+const float OVER_BONE = 0.0035;   // metres
 void vertex() {
 #ifdef MERGED
 	int part = int(UV.x + 0.5); vec4 push = texelFetch(state, ivec2(part, 0), 0); vec4 mood = texelFetch(state, ivec2(part, 1), 0); v_state = mood.xy;
@@ -126,6 +127,12 @@ void vertex() {
 		VERTEX += t * sign(ds) * tear.z * near + n * tear.z * 0.35 * near * (1.0 - exp(-abs(ds) / 0.012)) * belly;
 	}
 #endif
+	// The face's muscles are thin sheets lying in the skull's surface. They are drawn a little nearer the eye than they are, so the bone never shows through in crawling patches.
+	// Moving along the line of sight changes nothing but the depth. Not for faces turned away, nor for shadows. layers/skull.py measures it.
+	if (!IN_SHADOW_PASS && CUSTOM1.y > 1.47) {
+		vec3 eye = (inverse(MODELVIEW_MATRIX) * vec4(0.0, 0.0, 0.0, 1.0)).xyz - VERTEX; float far = length(eye);
+		VERTEX += eye / max(far, 0.001) * min(OVER_BONE, far * 0.1) * smoothstep(1.47, 1.50, CUSTOM1.y) * smoothstep(-0.1, 0.15, dot(n, eye) / max(far, 0.001));
+	}
 	mat3 mv = mat3(MODELVIEW_MATRIX);
 	v_along = vec4(mv * t, CUSTOM0.w);
 	v_across = mv * b;

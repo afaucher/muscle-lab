@@ -1,0 +1,12 @@
+{
+	"name": "Human",
+	"size": {},
+	"limits": {},
+	"pose": {},
+	"motion": {
+		"length": 2.0,
+		"loop": true,
+		"keys": []
+	},
+	"mine": []
+}

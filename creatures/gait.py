@@ -18,7 +18,8 @@ K=40
 def smooth(u): u=np.clip(u,0,1); return u*u*u*(10-15*u+6*u*u)
 class Walk:
     def __init__(s,B,**g):
-        s.B=B; s.ease=.12; s.__dict__.update(g); s.st=1-s.air; sup=B.support(); s.mid=B.com0[:2].copy(); L=B.loads(); s.home={}; s.share={}
+        s.B=B; s.ease=.12; s.dir=(0,-1.); s.__dict__.update(g); s.dir=np.array(s.dir,float)      # dir: which way it goes, forwards unless said otherwise
+        s.st=1-s.air; sup=B.support(); s.mid=B.com0[:2].copy(); L=B.loads(); s.home={}; s.share={}
         for e in B.plant:
             P=np.array([p for p,_ in B.pts(e)]); s.home[e]=B.hold[e][0].copy(); s.home[e][:2]-=s.mid; s.home[e]=s.home[e]; near=[b for b in L if np.linalg.norm(B.d.xpos[B.bid(b)][:2]-P[:,:2].mean(0))<.14 and b[:2]==e[:2] and b[-1]==e[-1]]; s.share[e]=max(20.,sum(L[b] for b in near)); setattr(s,"_",0)
             s.__dict__.setdefault("mark",{})[e]=P[:,:2].mean(0)-B.hold[e][0][:2]
@@ -30,7 +31,7 @@ class Walk:
         q=(u-s.air)/s.st; r=min(.45,s.ease/s.st); return half-2*half*q,0.,True,min(1,q/r,(1-q)/r)
     def sway(s,v):
         """the push point and the weight over one cycle, relative to the moving middle"""
-        z=np.zeros((K*4,2)); d=np.array([0,-1.])
+        z=np.zeros((K*4,2)); d=s.dir
         for k in range(K*4):
             W=0
             for e in s.at: o,_,_,c=s.end(e,k/(K*4),v); c=(c+1e-6)*s.share[e]; z[k]+=c*(s.home[e][:2]+s.mark[e]+d*o); W+=c
@@ -38,7 +39,7 @@ class Walk:
         F=np.fft.rfft(z,axis=0); om=2*np.pi*np.arange(len(F))[:,None]/s.P; C=F*s.w**2/(s.w**2+om**2); n=K*4; return z,np.fft.irfft(C,n,axis=0),np.fft.irfft(1j*om*C,n,axis=0)
     def anim(s,v):
         """joint angles over one cycle at speed v"""
-        B=s.B; m,d=B.m,B.d; z,c,cd=s.sway(v); q=B.qt.copy(); out=[]; f=np.array([0,-1.,0])
+        B=s.B; m,d=B.m,B.d; z,c,cd=s.sway(v); q=B.qt.copy(); out=[]; f=np.r_[s.dir,0.]
         for k in list(range(K//2,K))+list(range(K)):
             goals=[]
             for e in s.at: o,h,_,_=s.end(e,k/K,v); x=s.home[e]+np.r_[s.mid,0]+f*o+[0,0,h]; goals.append((B.eb[e],np.zeros(3),x,B.hold[e][1],3.,.3))
@@ -53,9 +54,9 @@ class Walk:
         """joints, their speed and acceleration, push point, weight and its speed; r: 0 on the spot .. 1 full speed"""
         x=(ph%1)*K; a=int(x)%K; f=x-int(x); b=(a+1)%K; g=lambda A: A[a]*(1-f)+A[b]*f; J=[(1-r)*g(s.q[0][i])+r*g(s.q[1][i]) for i in range(3)]
         y=(ph%1)*K*4; a=int(y)%(4*K); f=y-int(y); b=(a+1)%(4*K); return J+[(1-r)*g(s.slow[i])+r*g(s.fast[i]) for i in (1,2,3)]
-def stroll(B,W,secs,each=None,wait=.7,ramp=2.5,adjust=1.,talk=0,k_=1.,follow=3.,soft=.35):
-    """the muscles follow the walk"""
-    d=B.d; f=np.array([0,-1.]); ref=W.mid.copy(); B.path=[]; first=min(W.at.values()); ph=first-.5*(W.st-W.air)*.5 if len(set(W.at.values()))==2 else first-.04; lift={}; land={}; q0=B.qt.copy(); rx=[B.jn.index("root_x"),B.jn.index("root_y")]; base=np.array([W.mid[0],W.mid[1]])
+def stroll(B,W,secs,each=None,wait=.7,ramp=2.5,adjust=1.,talk=0,k_=1.,follow=3.,soft=.35,also=None):
+    """the muscles follow the walk. also(t): called every tick before the muscles act, to lay something else over the walk"""
+    d=B.d; f=W.dir; ref=W.mid.copy(); B.path=[]; first=min(W.at.values()); ph=first-.5*(W.st-W.air)*.5 if len(set(W.at.values()))==2 else first-.04; lift={}; land={}; q0=B.qt.copy(); rx=[B.jn.index("root_x"),B.jn.index("root_y")]; base=np.array([W.mid[0],W.mid[1]])
     ends=dict(B.hold); z0={e:B.hold[e][0][2] for e in ends}; stepped=0
     for k in range(int(secs/B.dt)):
         t=k*B.dt; going=t>=wait; r=np.clip((t-wait)/ramp,0,1); v=W.v*r
@@ -82,6 +83,7 @@ def stroll(B,W,secs,each=None,wait=.7,ramp=2.5,adjust=1.,talk=0,k_=1.,follow=3.,
                 land[e]=to; s_=smooth(qn); T=W.air*W.P; ds=30*qn**2*(1-qn)**2/T; p=lift[e]+(to-lift[e])*s_; p[2]+=W.lift*np.sin(np.pi*qn)**2; B.hold[e]=(p,B.hold[e][1]); B.vel[e]=np.r_[(to-lift[e])[:2]*ds,(z0[e]-lift[e][2])*ds+W.lift*np.pi/T*np.sin(2*np.pi*qn)]
                 B.acc[e]=np.r_[(to-lift[e])[:2]*(60*qn-180*qn**2+120*qn**3)/T**2,W.lift*2*(np.pi/T)**2*np.cos(2*np.pi*qn)]
             elif not B.down[e]: B.down[e]=True; stepped+=1; land.pop(e,None); B.hold[e]=(np.r_[d.xpos[B.eb[e]][:2],z0[e]],B.hold[e][1]); B.vel[e]=B.acc[e]=np.zeros(3)
+        if also: also(t)
         B.tick(sw=300); B.path.append(d.subtree_com[0].copy())
         if talk and k%talk==0: print("   %.2f drift cm %s height %.1f effort %.2f flat out %d short %.0f %s"%(B.t,(drift*100).round(1),(com[2]-B.com0[2])*100,B.effort[-1],(B.a>.98).sum(),np.abs(B.resid).max(),B.jn[np.abs(B.resid).argmax()]))
         if each: each(k)
