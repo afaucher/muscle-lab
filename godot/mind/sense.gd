@@ -12,5 +12,6 @@ func tick(actor: Node, board: Blackboard) -> int:
 	board.set_value("weak_leg", d.plan.weakest(known, "leg", d.plan.legs)); board.set_value("strong_leg", d.plan.strongest(known, "leg", d.plan.legs))
 	if d.lost_flesh() - d.born > 0.4 or d.heads_left() <= 0: d.dead = true
 	if d.body.is_limp() and not d.fallen and d.fighter.weapon == "gun" and not d.clings and (randf() < 0.5 or OS.has_environment("DROP")): d.fighter.let_go()   # half the time the fall knocks it out of the hand
+	if d.body.is_limp() and not d.fallen: d.fighter.fell()
 	d.fallen = d.body.is_limp()
 	return FAILURE

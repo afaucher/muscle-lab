@@ -287,7 +287,7 @@ func _write(q: Dictionary) -> void:
 
 func _threat(d: DemonView) -> float:
 	if d.dead: return 0.0
-	var c: Dictionary = d.fighter.can_do(); var far: float = d.fighter.distance(Vector3(eye.x, 0, eye.z)); var arm := maxf(minf(c.reach_r, c.swing_r), minf(c.reach_l, c.swing_l)); var side := "_r" if d.body.arm_state().weapon_side == 0 else "_l"
+	var c: Dictionary = d.fighter.can_do(); var far: float = d.fighter.distance(Vector3(eye.x, 0, eye.z)); var arm := maxf(minf(c.reach_r, c.swing_r), minf(c.reach_l, c.swing_l)); var side: String = Fighter.HANDS[d.body.arm_state().weapon_side]
 	if not nearest.has(d) or far < nearest[d][0] - 0.2: nearest[d] = [far, clock]
 	var shoots: bool = d.fighter.weapon == "gun" and c["reach" + side] > 0.25 and c["grip" + side] > 0.25; var stuck: bool = clock - nearest[d][1] > 9.0
 	if not d.body.is_limp(): return 0.0 if stuck and far > 2.0 and not shoots else 1.0                       # on its feet: arms or teeth will do
@@ -317,7 +317,7 @@ func _send() -> void:
 		left_here -= 1
 		if (randf() < 0.09 and hall + lap > 0 or OS.has_environment("TORN")) and rising.is_empty() and demons.all(func(d): return d.dead or not d.clings): _enter_torn("gun" if randf() < 0.4 else "bare")
 		elif (randf() < 0.07 and hall + 4 * lap > 1 or OS.has_environment("TWO")) and demons.all(func(d): return d.dead or d.twin == null): _enter_two(_who())
-		elif rare.size() and (randf() < 0.08 and hall + lap > 0 or OS.has_environment("FOUR")) and not demons.has(rare[0]): _enter("bare", null, rare[0].kind)
+		elif rare.size() and (randf() < 0.08 and hall + lap > 0 or OS.has_environment("FOUR")) and not demons.has(rare[0]): _enter(["bare", "bare", "pipes", "pistols", "both"].pick_random(), null, rare[0].kind)
 		else: _enter(_who())
 		next_at = clock + (0.35 if randf() < 0.45 else randf_range(0.8, 1.9)) / (1.0 + 0.2 * lap)    # often two at once, from different sides
 	if left_here <= 0 and danger <= 0.05 and moving.is_empty() and trip == "" and not over:
@@ -366,7 +366,7 @@ func _enter(weapon: String, at = null, kind := DemonView.home) -> void:
 		at = free.pick_random(); if came_from != INF: var other := free.filter(func(e): return absf(atan2(e.x - eye.x, eye.z - e.z) - came_from) > 0.35); if other.size() and randf() < 0.75: at = other.pick_random()
 		came_from = atan2(at.x - eye.x, eye.z - at.z)
 	d.scale = Vector3.ONE * randf_range(0.94, 1.06); d.born = 0.0; d.clings = false; d.position = at + Vector3(randf_range(-0.05, 0.05), 0, 0); var out: Array = Crowd.path(d.position, eye); var first: Vector3 = (out[0] if out.size() else Vector3(eye.x, 0, eye.z)) - d.position; d.rotation.y = atan2(first.x, first.z); d.visible = true; _bump(d); d.due = 0; d.beat = randf() * 20.0; d.manner = Menace.Gait.new(); d.gait_mix = 0.0
-	d.mind.nature_name = Mind.arrivals().pick_random(); d.mind.walk_to_shoot = randf_range(5.5, 8.5); d.set_eyes("smoky" if randf() < 0.2 else "frantic"); d.eyes.fear = 0.2; d.fighter.hold(weapon)
+	d.mind.nature_name = Mind.arrivals().pick_random(); d.mind.walk_to_shoot = randf_range(5.5, 8.5); d.set_eyes("smoky" if randf() < 0.2 else "frantic"); d.eyes.fear = 0.2; d.fighter.equip(weapon)
 	was_up.erase(d); tries_seen.erase(d); hit_at.erase(d); gone_at.erase(d); seen[d] = clock; look_at.erase(d); idle_since.erase(d); nearest.erase(d); demons.append(d); if demon == null: demon = d
 
 func _off_it(bit: RigidBody3D, d: Vector3) -> void:

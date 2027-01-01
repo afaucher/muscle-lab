@@ -20,12 +20,12 @@ const QUICK := 8.0       # how fast a hand shuts and opens (1/s)
 const NEAR := 0.10       # the front hand takes hold once it is this close to its place on the gun (m),
 const FAR := 0.20        # and begins to turn towards it from here
 
-var _view: DemonView; var _sides: Array[Dictionary] = []; var _shut := [0.0, 0.0]; var _what := "gun"; var _armed := 0; var _at := -1.0      # _what, _armed: what it holds or has just let go of, and in which hand
+var _view: DemonView; var _sides: Array[Dictionary] = []; var _shut := [0.0, 0.0, 0.0, 0.0]; var _last := {}; var _what := "gun"; var _armed := 0; var _at := -1.0      # _what, _armed: what it holds or has just let go of, and in which hand. _last: the same for each hand
 
 func _init(v: DemonView) -> void:
 	_view = v
-	for s in 2:
-		var z: String = ["_r", "_l"][s]; var find := func(n: String) -> int: return v._bone(n + z)
+	for s in (4 if v.four_arms() else 2):
+		var z: String = ["_r", "_l"][s % 2]; var w := "low_" if s > 1 else ""; var find := func(n: String) -> int: return v._bone(w + n + z)
 		var chains := [THUMB.map(find)]; for f: Array in FINGERS: chains.append(f.map(find))
 		var all := WRIST.map(find); for c: Array in chains: all.append_array(c)
 		# the way each bone points, in its own space: to the next joint, and the last one to its own middle
@@ -39,21 +39,21 @@ func _init(v: DemonView) -> void:
 ## Once a picture, after the bones are where the physics has them.
 func close(sk: Skeleton3D) -> void:
 	var f := _view.fighter; var t := f._watched; var dt := clampf(t - _at, 0.0, 0.1) if _at >= 0.0 and t >= _at else 1.0; _at = t
-	var now := "" if f.weapon == "bare" or f._prop == null else f.kind if f.weapon == "gun" else f.weapon
-	if now != "": _what = now; _armed = f.armed
-	elif _shut[0] + _shut[1] <= 0.0: return
+	var now := {}; if f.weapon != "bare" and f._prop: _armed = f.armed; _what = f.kind if f.weapon == "gun" else f.weapon; now[_armed] = _what
+	for h: int in f.more: now[h] = f.more[h].kind if f.more[h].weapon == "gun" else f.more[h].weapon
+	_last.merge(now, true)
+	if now.is_empty() and _shut.max() <= 0.0: return
 	var long: bool = HOLDS[_what].has("front"); var gun := _hand(sk, _armed)
 	if long: gun.basis *= Basis(Vector3.UP, -PI / 6.0)      # its grip leans 30 degrees from the barrel (Arms::tilt)
-	for s in 2:
-		var mine := s == _armed; var want := 0.0
-		if now != "": want = 1.0 if mine else _near(sk, s, gun) if long else 0.0
-		_shut[s] = move_toward(_shut[s], want, dt * QUICK); var k := smoothstep(0.0, 1.0, _shut[s])
+	for s in _sides.size():
+		var front := long and s == _armed ^ 1 and not now.has(s)
+		_shut[s] = move_toward(_shut[s], 1.0 if now.has(s) else _near(sk, s, gun) if front and now.size() else 0.0, dt * QUICK); var k := smoothstep(0.0, 1.0, _shut[s])
 		if k <= 0.0: continue
-		if long and mine: _meet(sk, s, gun, k)
-		elif long: _reach(sk, s, gun, k)
-		_curl(sk, s, HOLDS[_what] if mine or not long else FRONT, k)
+		if long and s == _armed: _meet(sk, s, gun, k)
+		elif front: _reach(sk, s, gun, k)
+		_curl(sk, s, FRONT if front else HOLDS[_last.get(s, _what)], k)
 
-func _hand(sk: Skeleton3D, s: int) -> Transform3D: return sk.get_bone_global_pose(_sides[s].palm) * Transform3D(Basis.IDENTITY, Vector3(0, 0.03 if s else -0.03, 0.03))
+func _hand(sk: Skeleton3D, s: int) -> Transform3D: return sk.get_bone_global_pose(_sides[s].palm) * Transform3D(Basis.IDENTITY, Vector3(0, 0.03 if s % 2 else -0.03, 0.03))
 
 func _turn(sk: Skeleton3D, bones: Array, about: Vector3, q: Quaternion) -> void:
 	var x := Transform3D(Basis.IDENTITY, about) * Transform3D(Basis(q), Vector3.ZERO) * Transform3D(Basis.IDENTITY, -about)
@@ -70,12 +70,12 @@ func _meet(sk: Skeleton3D, s: int, gun: Transform3D, k: float) -> void:
 
 ## Where the front hand belongs, and how near it is to it, 0 to 1.
 func _place(s: int, gun: Transform3D) -> Vector3:
-	var at: Vector2 = HOLDS[_what].front; return gun * Vector3(at.y, -0.005 if s else 0.005, at.x)
+	var at: Vector2 = HOLDS[_what].front; return gun * Vector3(at.y, -0.005 if s % 2 else 0.005, at.x)
 func _near(sk: Skeleton3D, s: int, gun: Transform3D) -> float: return 1.0 - smoothstep(NEAR, FAR, _hand(sk, s).origin.distance_to(_place(s, gun)))
 
 ## The front hand: the forearm rolls until the palm is up against the gun, and swings the last bit to it.
 func _reach(sk: Skeleton3D, s: int, gun: Transform3D, k: float) -> void:
-	var d := _sides[s]; var up := gun.basis.x; var facing := 1.0 if s else -1.0; var to := _place(s, gun)
+	var d := _sides[s]; var up := gun.basis.x; var facing := 1.0 if s % 2 else -1.0; var to := _place(s, gun)
 	var elbow := sk.get_bone_global_pose(d.ulna).origin; var wrist := sk.get_bone_global_pose(d.lunate).origin; var line := (wrist - elbow).normalized()
 	var palm := _hand(sk, s).basis.y * facing; _turn(sk, [d.radius] + d.all, wrist, Quaternion(line, palm.slide(line).signed_angle_to(up.slide(line), line) * k))
 	_bend(sk, d.all, wrist, _hand(sk, s).basis.y * facing, up, 0.6 * k)
@@ -83,7 +83,7 @@ func _reach(sk: Skeleton3D, s: int, gun: Transform3D, k: float) -> void:
 	_bend(sk, [d.radius, d.ulna] + d.all, elbow, _hand(sk, s).origin - elbow, to - elbow, 0.35 * k)
 
 func _curl(sk: Skeleton3D, s: int, how: Dictionary, k: float) -> void:
-	var d := _sides[s]; var h := _hand(sk, s).basis; var palm := h.y * (1.0 if s else -1.0)
+	var d := _sides[s]; var h := _hand(sk, s).basis; var palm := h.y * (1.0 if s % 2 else -1.0)
 	for c in 5:
 		var bones: Array = d.chains[c]; var at := sk.get_bone_global_pose(bones[0]).origin
 		for i in 3:

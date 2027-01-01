@@ -24,7 +24,7 @@ struct Arms : MuscleBody::Extra {
 	void tasks(MuscleBody &b) override; void after();                      // after(): call once per tick, to see what the blow did
 	V3 grip(int side, const mjData *d) const; V3 tip(int side, const mjData *d) const; V3 along(int side, const mjData *d) const; V3 grip(int s) const { return grip(s, b.d); } V3 tip(int s) const { return tip(s, b.d); } V3 along(int s) const { return along(s, b.d); }
 	V3 muzzle() const, aim() const; M3 hand(int side, const mjData *d) const; void recoil(double newtonSeconds); static Move swipe(), overhead(), backhand(), jab(), clubSwing();
-	int many = 2, bHand[4], bShoulder[4]; std::vector<int> armJ[4];      // how many arms it has: the third and fourth are a lower pair, right and left
+	bool alone = true; int many = 2, bHand[4], bShoulder[4]; std::vector<int> armJ[4];      // how many arms it has: the third and fourth are a lower pair, right and left
 	 int jTwist = -1, jLean = -1; double twist = 0, lean = 0;  // add twist and lean to the target pose
 private:
 	void seek(const V3 &lead, double most); bool coming = false; double raw[7] = {0}; V3 shWas{0, 0, 0}, shV{0, 0, 0}; int seekIn = 0;

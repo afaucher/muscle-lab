@@ -22,7 +22,7 @@ func _do(d: DemonView, t: float, board: Blackboard) -> int:
 	if dragged and d.body.walking().going and f.holding and f.distance(m.target) > m.stand_off() + 0.04: began = t; return RUNNING
 	if dragged: dragged = false; f.halt(); began = t; return RUNNING
 	if f.doing != "":
-		var blow: Dictionary = Fighter.attacks[f.doing]; var when: float = blow.keys[maxi(0, int(blow.strike))][0]; m.threat = clampf(0.35 + 0.65 * d.body.arm_state().time * m.nature.pace / when, 0.0, 1.0) if d.body.arm_state().time * m.nature.pace < when + 0.05 else 0.0
+		var blow: Dictionary = f.blow; var when: float = blow.keys[maxi(0, int(blow.strike))][0]; m.threat = clampf(0.35 + 0.65 * d.body.arm_state().time * m.nature.pace / when, 0.0, 1.0) if d.body.arm_state().time * m.nature.pace < when + 0.05 else 0.0
 		return RUNNING
 	m.threat = 0.2
 	if landed > 0: return SUCCESS

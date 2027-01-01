@@ -39,6 +39,7 @@ struct Rig {
 	template <class F> static double most(F left, double hi) { if (left(0.) > 1) return 0; double lo = 0; if (left(hi) <= 1) return hi; for (int k = 0; k < 9; k++) { double t = .5 * (lo + hi); (left(t) <= 1 ? lo : hi) = t; } return lo; }
 };
 const int STAGES = 13;
+int stages(const mjModel *m) { return mj_name2id(m, mjOBJ_BODY, "low_humerus_r") > 0 ? STAGES + 4 : STAGES; }
 void stage(int at, MuscleBody &b, const VectorXd &health, const VectorXd &seized, Abilities &r) {      // one piece of the measuring at a time, so it can be spread over many ticks: for each side leg, step, arm, two pairs of fingers... and the trunk
 	if (at == 0) r = Abilities{}; Rig k(b, health, seized); double W = mj_getTotalmass(b.m) * 9.81;
 	if (at < 12) { int z = at / 6, what = at % 6;
@@ -55,9 +56,12 @@ void stage(int at, MuscleBody &b, const VectorXd &health, const VectorXd &seized
 		if (what > 3) for (string f : what == 4 ? vector<string>{"2", "3"} : vector<string>{"4", "5"}) { vector<string> fj{"mcp" + f + "_flexion" + s, "pm" + f + "_flexion" + s}; k.pose({{fj[0], 45}, {fj[1], 60}}, fj); if (k.dof.size() < 2) continue; int fb = k.body("distph" + f + s); Vector3d p = Map<Vector3d>(b.x->xpos + 3 * fb); Matrix<double, 3, 3, RowMajor> M = Map<Matrix<double, 3, 3, RowMajor>>(b.x->xmat + 9 * fb); Vector3d dir(0, 0, 0); double best = 0;
 			for (int c = 0; c < 3; c++) for (int e = -1; e < 2; e += 2) { VectorXd v = k.push(fb, p, M.col(c) * e); double sc = v.minCoeff(); if (sc > best) { best = sc; dir = M.col(c) * e; } } if (best <= 0) continue; VectorXd v = k.push(fb, p, dir); r.squeeze[z] += Rig::most([&](double t) { return k.leftover(k.grav + v * t, nullptr, 0, .6); }, 400); }
 	return; }
+	if (at > 12) {      // the lower pair: how hard each hand can push up, and across. Its fingers don't move by themselves, so its grip goes with the arm
+		int z = (at - 13) / 2, what = (at - 13) % 2; string s = k.Z[z]; double sg = z ? -1 : 1; r.arms = 4; vector<string> arm{"low_elv_angle" + s, "low_shoulder_elv" + s, "low_shoulder_rot" + s, "low_elbow_flexion" + s}; k.pose({{arm[0], 75}, {arm[1], 75}, {arm[2], 10}, {arm[3], 45}, {"low_pro_sup" + s, 20}}, arm); int h = k.body("low_thirdmc" + s); Vector3d p = Map<Vector3d>(b.x->xpos + 3 * h); VectorXd v = k.push(h, p, what ? Vector3d(sg, 0, 0) : Vector3d(0, 0, 1));
+		(what ? r.side : r.lift)[2 + z] = Rig::most([&](double t) { return k.leftover(k.grav + v * t, nullptr, 0, 1.5); }, 400); return; }
 	vector<string> tr{"flex_extension", "lat_bending", "axial_rotation"}; k.pose({{"flex_extension", -20}}, tr); r.trunk = Rig::most([&](double t) { return k.leftover(k.grav * t, nullptr, 0, 6); }, 12);
 }
-Abilities raw(MuscleBody &b, const VectorXd &health, const VectorXd &seized) { Abilities r{}; for (int i = 0; i < STAGES; i++) stage(i, b, health, seized, r); return r; }
+Abilities raw(MuscleBody &b, const VectorXd &health, const VectorXd &seized) { Abilities r{}; for (int i = 0; i < stages(b.m); i++) stage(i, b, health, seized, r); return r; }
 }
 static std::map<uint64_t, Abilities> wholes; static std::mutex wholesLock;      // what each kind of body can do unhurt
 static uint64_t kindOf(const mjModel *m) { uint64_t h = 1469598103934665603ull; for (int i = 0; i < m->nnames; i++) h = (h ^ (unsigned char)m->names[i]) * 1099511628211ull; return h; }      // told apart by the names of its parts: every copy of a model has the same
@@ -68,8 +72,8 @@ static Abilities wholeOf(MuscleBody &b) {
 }
 static Abilities compare(MuscleBody &b, Abilities r) {
 	const Abilities w = wholeOf(b); auto f = [](double x, double y) { return y > 1e-9 ? min(1., x / y) : 0; };
-	for (int z = 0; z < 2; z++) { r.leg[z] = f(r.support[z], w.support[z]); r.step[z] = f(r.step[z], w.step[z]); r.reach[z] = f(r.lift[z], w.lift[z]); r.swing[z] = f(r.side[z], w.side[z]); r.grip[z] = f(r.squeeze[z], w.squeeze[z]); } r.upright = f(r.trunk, w.trunk); return r;
+	for (int z = 0; z < 2; z++) { r.leg[z] = f(r.support[z], w.support[z]); r.step[z] = f(r.step[z], w.step[z]); r.reach[z] = f(r.lift[z], w.lift[z]); r.swing[z] = f(r.side[z], w.side[z]); r.grip[z] = f(r.squeeze[z], w.squeeze[z]); } for (int z = 2; z < w.arms; z++) { r.reach[z] = f(r.lift[z], w.lift[z]); r.swing[z] = f(r.side[z], w.side[z]); r.grip[z] = r.reach[z]; } r.arms = w.arms; r.upright = f(r.trunk, w.trunk); return r;
 }
 Abilities measure(MuscleBody &b) { return compare(b, raw(b, b.health, b.seized)); }
 Abilities unhurt(MuscleBody &b) { return compare(b, wholeOf(b)); }
-bool measureSome(MuscleBody &b, int &at, Abilities &part, Abilities &out) { stage(at, b, b.health, b.seized, part); if (++at < STAGES) return false; out = compare(b, part); at = -1; return true; }
+bool measureSome(MuscleBody &b, int &at, Abilities &part, Abilities &out) { stage(at, b, b.health, b.seized, part); if (++at < stages(b.m)) return false; out = compare(b, part); at = -1; return true; }

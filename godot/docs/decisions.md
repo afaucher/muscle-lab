@@ -64,3 +64,8 @@ Paused. A version on real turtle bones is kept in `creatures/turtle.py`; the rev
 
 - **Why the basement:** the lift goes to the ground floor, as the signs say. The corridor to Administration is barricaded from the other side, so you go round: kitchens, kitchen stairs, morgue, boiler room, service lift up behind the barricade.
 - **The laundry is dropped.** The kitchens replace it.
+
+## 2027-01-01: which bodies come next
+
+- **After the Four-armed man:** the Leaper and the Ceiling hanger. Both will have unique motions.
+- As many of the Four-armed man's behaviors as possible go into the shared trainer and into the game.

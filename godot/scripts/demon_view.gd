@@ -202,7 +202,7 @@ func lost_flesh() -> float:
 ## Reflex, not a decision: a hit on the arm that is busy spoils what it was doing. The tree hears about it as a failed action.
 func flinch(i: int) -> void:
 	var c := centre(i); if absf(c.x) < 0.17 or body.is_limp() or fighter.doing == "": return
-	if parts[i].side == ("right" if fighter.side == 0 else "left"): fighter.spoil()
+	if parts[i].side == ("right" if fighter.side % 2 == 0 else "left"): fighter.spoil()
 
 func tear(hit: Dictionary, radius: float) -> float:
 	if hit.has("neck") and twin: return twin.necks[hit.neck].tear(hit, radius)
@@ -216,10 +216,11 @@ var harm := {}; var ripped := {}; var broken := {}
 ## Which limb a bullet on this line goes through first: {bone, name, i, distance, at (on the bone, in my space), off (how far from its middle, 1 = the edge)} or {}
 func limb_on(from: Vector3, dir: Vector3, far: float) -> Dictionary:
 	var o := to_local(from); var d := (global_basis.inverse() * dir).normalized(); var best := {}
-	for z in ["_r", "_l"]:
-		for i in LIMBS.size():
-			var l: Array = LIMBS[i]; var b := _bone(l[0] + z); var a := body.bone_pose(b).origin; var e := body.bone_pose(_bone(l[1] + z)).origin; var p := Geometry3D.get_closest_points_between_segments(o, o + d * far, a, e); var off := p[0].distance_to(p[1]) / float(l[2])
-			if off < 1.0: _nearer(best, {bone = b, name = l[0] + z, i = i, distance = o.distance_to(p[0]), at = p[1], off = off})
+	for wz: Array in [["", "_r"], ["", "_l"], ["low_", "_r"], ["low_", "_l"]] if four_arms() else [["", "_r"], ["", "_l"]]:
+		var w: String = wz[0]; var z: String = wz[1]
+		for i in (LIMBS.size() if w == "" else 2):
+			var l: Array = LIMBS[i]; var b := _bone(w + l[0] + z); var a := body.bone_pose(b).origin; var e := body.bone_pose(_bone(w + l[1] + z)).origin; var p := Geometry3D.get_closest_points_between_segments(o, o + d * far, a, e); var off := p[0].distance_to(p[1]) / float(l[2])
+			if off < 1.0: _nearer(best, {bone = b, name = w + l[0] + z, i = i, distance = o.distance_to(p[0]), at = p[1], off = off})
 	var h := body.bone_pose(head_bone).origin; var c := h - body.bone_pose(_bone("torso")).basis.y.normalized() * 0.11; var q := Geometry3D.get_closest_points_between_segments(o, o + d * far, c, h); var off2 := q[0].distance_to(q[1]) / 0.06
 	if twin:
 		for n in twin.necks:
@@ -237,14 +238,16 @@ func _nearer(best: Dictionary, h: Dictionary) -> void:
 func can() -> Dictionary:
 	var c := body.abilities()
 	for n in broken:
-		var z: String = n.right(2)
+		var z: String = ("_low" if n.begins_with("low_") else "") + n.right(2); n = n.trim_prefix("low_")
 		if n.begins_with("ulna"): c["grip" + z] = 0.0; c["swing" + z] *= 0.15; c["reach" + z] *= 0.4
 		elif n.begins_with("humerus"): c["swing" + z] *= 0.1; c["reach" + z] *= 0.2; c["grip" + z] *= 0.4
-		elif z in ["_r", "_l"]: c["leg" + z] *= 0.1; c["step" + z] *= 0.2
+		elif n.begins_with("femur") or n.begins_with("tibia"): c["leg" + z] *= 0.1; c["step" + z] *= 0.2
 	for q in cuts:
 		var z := "_r" if q.limb % 2 == 1 else "_l"
 		if q.limb == 6: for y in ["_r", "_l"]: c["leg" + y] = 0.0; c["step" + y] = 0.0
-		elif q.limb < 3: c["grip" + z] = 0.0; c["swing" + z] = 0.0; c["reach" + z] = 0.0
+		elif q.limb < 3 or q.limb > 6:
+			if q.limb > 6: z = "_low" + z
+			c["grip" + z] = 0.0; c["swing" + z] = 0.0; c["reach" + z] = 0.0
 		elif q.limb < 5: c["leg" + z] = 0.0; c["step" + z] = 0.0
 	return c
 
@@ -259,7 +262,7 @@ func limb_shot(h: Dictionary, dir: Vector3, bone_: float, rip: float) -> bool:
 	if h.has("neck"): harm[n] = -99.0; say("crack"); twin.lose(h.neck); return true
 	var X := body.bone_pose(h.bone) * body.bind(h.bone); broken[n] = {bone = h.bone, at = h.rest, i = h.i}; face.hurt(1.0); say("crack")
 	if h.i < 0: face.brain_gone.emit()
-	else: face.gap(h.rest, 0.017 if n.begins_with("femur") else 0.014, X.basis.inverse() * dir); body.break_bone(h.bone, 0.12); for x in ({tibia = ["patella", "talus", "calcn"], ulna = ["radius", "thirdmc"]}.get(n.left(-2), []) as Array): body.break_bone(_bone(x + n.right(2)), 0.12)
+	else: face.gap(h.rest, 0.017 if n.begins_with("femur") else 0.014, X.basis.inverse() * dir); body.break_bone(h.bone, 0.12); for x in ({tibia = ["patella", "talus", "calcn"], ulna = ["radius", "thirdmc"]}.get(n.left(-2).trim_prefix("low_"), []) as Array): body.break_bone(_bone(("low_" if n.begins_with("low_") else "") + x + n.right(2)), 0.12)
 	return true
 
 ## A limb comes off where its bone is broken and most of the flesh passing that spot is torn. Returns the loose piece, or null.
@@ -296,19 +299,21 @@ func halve() -> void:
 
 const FOLLOW := ["wound", "wound_2", "wound_3", "wound_age", "tear", "seized", "jaw", "head_x", "head_y", "head_z"]
 func _off(which: int, at: Vector3, l: Dictionary, dir: Vector3, force: float) -> RigidBody3D:
-	if l.limb < 3 and fighter.weapon != "bare" and body.arm_state().weapon_side == l.limb - 1: fighter.let_go()
+	if hand_of(l.limb) >= 0: fighter.lose_hand(hand_of(l.limb))
 	cuts.append({limb = l.limb, at = at, dir = l.dir}); body.sever(which, at, l.dir)
 	_show_cuts()
 	# the piece: the same meshes, frozen in the pose they were in, showing only what is past the cut
 	var X := body.bone_pose(which) * body.bind(which); var tip: Vector3 = X * (at + l.dir * 0.2)
-	if l.limb < 3: tip = body.hand_pose(l.limb - 1).origin
+	if hand_of(l.limb) >= 0: tip = body.hand_pose(hand_of(l.limb)).origin
 	elif l.limb < 5: tip = body.bone_middle(_bone("talus_r" if l.limb == 3 else "talus_l"))
 	else: tip = body.bone_middle(head_bone)
 	return _loose(l.limb, to_global(X * at), to_global(tip), dir, force)
 
+## The hand at the end of a limb, as the arms count them (0 right, 1 left, 2 and 3 the lower pair), or -1: limbs 1 and 2 are the arms, 7 and 8 a lower pair.
+static func hand_of(limb: int) -> int: return limb - 1 if limb in [1, 2] else limb - 5 if limb in [7, 8] else -1
 ## What has come off, as a thing of its own that falls and lies about.
 func _loose(limb: int, a: Vector3, c: Vector3, dir: Vector3, force: float) -> RigidBody3D:
-	var piece := RigidBody3D.new(); piece.mass = [0.0, 2.5, 2.5, 6.0, 6.0, 4.5, 28.0][limb]; get_parent().add_child(piece); piece.global_position = (a + c) * 0.5
+	var piece := RigidBody3D.new(); piece.mass = [0.0, 2.5, 2.5, 6.0, 6.0, 4.5, 28.0, 2.5, 2.5][limb]; get_parent().add_child(piece); piece.global_position = (a + c) * 0.5
 	var shape := CollisionShape3D.new(); var long := a.distance_to(c)
 	if limb == 5: var ball := SphereShape3D.new(); ball.radius = 0.1; shape.shape = ball; piece.add_child(shape); shape.global_position = c
 	elif limb == 6:
@@ -317,8 +322,8 @@ func _loose(limb: int, a: Vector3, c: Vector3, dir: Vector3, force: float) -> Ri
 			for q in [["femur", "tibia", 0.07], ["tibia", "talus", 0.05], ["talus", "toes", 0.04]]:
 				var p0 := to_global(body.bone_pose(_bone(q[0] + z)).origin); var p1 := to_global(body.bone_pose(_bone(q[1] + z)).origin); var k := CapsuleShape3D.new(); k.radius = q[2]; k.height = maxf(p0.distance_to(p1) + q[2], q[2] * 2.1); var s := CollisionShape3D.new(); s.shape = k; piece.add_child(s); s.global_transform = Transform3D(Basis(Quaternion(Vector3.UP, (p1 - p0).normalized())), (p0 + p1) * 0.5)
 	else:
-		var cap := CapsuleShape3D.new(); cap.radius = 0.04 if limb < 3 else 0.055; cap.height = maxf(long, cap.radius * 2.1); shape.shape = cap; piece.add_child(shape); shape.global_transform = Transform3D(Basis(Quaternion(Vector3.UP, (c - a).normalized())), (a + c) * 0.5)
-		if limb > 2: var foot := CollisionShape3D.new(); var ball := SphereShape3D.new(); ball.radius = 0.045; foot.shape = ball; piece.add_child(foot); foot.global_position = to_global(body.bone_middle(_bone("toes_r" if limb == 3 else "toes_l")))
+		var cap := CapsuleShape3D.new(); cap.radius = 0.04 if hand_of(limb) >= 0 else 0.055; cap.height = maxf(long, cap.radius * 2.1); shape.shape = cap; piece.add_child(shape); shape.global_transform = Transform3D(Basis(Quaternion(Vector3.UP, (c - a).normalized())), (a + c) * 0.5)
+		if limb in [3, 4]: var foot := CollisionShape3D.new(); var ball := SphereShape3D.new(); ball.radius = 0.045; foot.shape = ball; piece.add_child(foot); foot.global_position = to_global(body.bone_middle(_bone("toes_r" if limb == 3 else "toes_l")))
 	var sk := Skeleton3D.new(); piece.add_child(sk); sk.global_transform = skel.global_transform
 	for i in body.bones().size(): sk.add_bone(body.bones()[i].n); sk.set_bone_global_pose(i, body.bone_pose(i))
 	var still := ImageTexture.create_from_image(Image.create_from_data(parts.size(), 2, false, Image.FORMAT_RGBAF, body.state_bytes(false))); var keep := cuts.size() - 1; var mats := []

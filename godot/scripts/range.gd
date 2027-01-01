@@ -151,7 +151,7 @@ func _apply(h: Dictionary, d: Vector3, kind: int, hard: bool) -> void:
 
 ## Something came off.
 func _off_it(bit: RigidBody3D, d: Vector3) -> void:
-	_spray(bit.global_position, Vector3.UP, d, Color(0.22, 0.004, 0.006), 2.6, 110); demon.say("scream"); _note("Lost %s" % ["", "its right arm", "its left arm", "its right leg", "its left leg", "its head", "everything below the waist"][demon.cuts[-1].limb])
+	_spray(bit.global_position, Vector3.UP, d, Color(0.22, 0.004, 0.006), 2.6, 110); demon.say("scream"); _note("Lost %s" % ["", "its right arm", "its left arm", "its right leg", "its left leg", "its head", "everything below the waist", "its lower right arm", "its lower left arm"][demon.cuts[-1].limb])
 	if demon.cuts[-1].limb == 5 and not demon.dead: demon.face.brain_gone.emit()
 
 const BONE := {humerus = 225.0, ulna = 175.0, radius = 125.0, femur = 275.0, tibia = 225.0, pelvis = 300.0, sacrum = 300.0, lumbar5 = 250.0, lumbar4 = 250.0, lumbar3 = 250.0, lumbar2 = 250.0, lumbar1 = 250.0, neck = 200.0, torso = 62.0, scapula = 88.0, clavicle = 100.0, patella = 125.0, head = 125.0}      # joules to get through
@@ -197,7 +197,7 @@ func _travel(h: Dictionary, d: Vector3, l: Vector3, w: Dictionary) -> void:
 				skull = true; var f := demon.face_at(q); if f.shot(q, l, w.hole * w.skull * hard) or push > 150.0 and f.shot_through(q, l, w.hole * w.skull * 0.85 * hard): says = "Head shot, %d%% of the brain left" % roundi((1.0 - f.gone_share) * 100.0)
 				elif chips < 2: chips += 1; demon.chip_at(q, w.hole * 0.8 * hard)
 			elif chips < 2: chips += 1; demon.chip_at(q, w.hole * 0.8 * hard)
-			push -= BONE.get(n.get_slice("_", 0), 50.0)
+			push -= BONE.get(n.trim_prefix("low_").get_slice("_", 0), 50.0)
 		out = q.get("exit", q.point)
 	_burst(h, d, h.part < 0, w.hole / HOLE)
 	if push > SPENT and way[0].has("exit"):      # out at the back

@@ -17,7 +17,8 @@ const GUNS := {
 const EAGER := 0.45      # share of a gun's first that it really waits before the first shot
 const FARTHER := 4.0     # and it opens fire from this much further off than where it likes to stand (m)
 var kind := "gun"; var _left := 0; var _next_shot := 0.0
-static var attacks := {}
+static var books := {}      # kind of body: its blows, see book()
+var attacks := {}; var low_attacks := {}; var blow := {}      # what its upper arms can do, what a lower pair can, and the one under way
 
 var demon: DemonView
 var weapon := "bare"
@@ -29,16 +30,90 @@ var grip_side := -1; var grip_at := Vector3.ZERO; var holding := false; var _gri
 var _told := false; var _prop: Node3D; var _from: Transform3D; var _pass := 0.0
 
 func _init(d: DemonView) -> void:
-	demon = d; if attacks.is_empty(): attacks = JSON.parse_string(FileAccess.get_file_as_string("res://data/attacks.json")); _learned()
-	_new = Mind.as_new(self, ["demon", "weapon", "kind", "_prop", "_from", "_pass", "lost", "lost_kind"])
+	demon = d; attacks = book(d.kind).upper; low_attacks = book(d.kind).lower
+	_new = Mind.as_new(self, ["demon", "weapon", "kind", "_prop", "_from", "_pass", "lost", "lost_kind", "attacks", "low_attacks", "more", "armed", "_litter"])
 var _new := {}
+
+## With more than two arms each hand can have a weapon of its own. The one in front is weapon, kind, _prop and armed, as for anybody; the others wait here, each in its hand: {hand: {weapon, kind, prop}}. Hands: 0 right, 1 left, 2 and 3 the lower pair
+var more := {}; var _shots := {}; var _full := {}; var _litter := []; var _hit_hand := 0; var _partner_at := 0.0; var _mark := Vector3.ZERO
+const HANDS := ["_r", "_l", "_low_r", "_low_l"]      # the endings in DemonView.can()
+const ROUNDS := 4; const RELOAD := 2.5      # with several guns: shots before a pair of hands reloads (s), and the other pair takes over
+const CLOSE := 1.6      # with guns and pipes: nearer than this it is the pipes (m)
+const LOADS := {pipes = ["club", "club", "club", "club"], pistols = ["gun", "gun", "gun", "gun"], both = ["gun", "gun", "club", "club"]}
+func equip(what: String) -> void:
+	if LOADS.has(what): carry_all(LOADS[what])
+	else: hold(what)
+func carry_all(what: Array) -> void:      # one for each hand, "bare" for an empty one
+	hold("bare")
+	for h: int in what.size():
+		if what[h] == "bare": continue
+		if weapon == "bare": hold(what[h], h); continue
+		var gun := GUNS.has(what[h]); demon.body.lead(h)
+		if gun: demon.body.gun_shape(GUNS[what[h]].kg, GUNS[what[h]].fore, GUNS[what[h]].mouth)
+		demon.body.hold_weapon(2 if gun else 1, h); more[h] = {weapon = "gun" if gun else what[h], kind = what[h] if gun else "gun", prop = _make(what[h])}; demon.add_child(more[h].prop)
+	demon.body.lead(armed)
+func holds(h: int) -> bool: return weapon != "bare" and armed == h or more.has(h)
+## Another hand's weapon becomes the one in front.
+func take_over(h: int) -> bool:
+	if not more.has(h): return false
+	_rest_guns(); _put_by(); _bring(h); return true
+func _put_by() -> void: if weapon != "bare": more[armed] = {weapon = weapon, kind = kind, prop = _prop}
+func _bring(h: int) -> void:
+	var m: Dictionary = more[h]; more.erase(h); weapon = m.weapon; kind = m.kind; _prop = m.prop; _pass = 0.0; armed = h; _left = 0; _partner_at = 0.0; demon.body.lead(h)
+func _rest_guns() -> void:
+	for h: int in more: demon.body.lead(h); demon.body.rest_arms()
+	demon.body.lead(armed); demon.body.rest_arms()
+func lead_with(what: String, among := [0, 1, 2, 3]) -> bool:
+	if weapon == what and armed in among: return true
+	for h: int in among: if more.has(h) and more[h].weapon == what: return take_over(h)
+	return false
+func loaded() -> bool: return demon.body.status().time >= _full.get(armed, 0.0)
+## That hand has nothing any more.
+func lose_hand(h: int) -> void:
+	if not holds(h): return
+	var was := armed; var mine := h == armed
+	if not mine: _put_by(); _bring(h)
+	let_go()
+	if not mine and more.has(was): _put_by(); _bring(was)
+## Going down: each of the others stays in its hand half the time.
+func fell() -> void: for h: int in more.keys(): if randf() < 0.5: lose_hand(h)
+func _others(t: float) -> void:      # the weapons that are not in front: seen in their hands, and the other gun of the pair fires too
+	for h: int in more.keys():
+		if can_do().get("grip" + HANDS[h], 1.0) < 0.18: lose_hand(h); continue
+		more[h].prop.transform = demon.body.hand_pose(h)
+	if more.is_empty() or demon.body.is_limp(): return
+	if doing == "" and demon.mind:
+		var near := distance(demon.mind.target) < CLOSE + (0.3 if weapon == "club" else 0.0); lead_with("club" if near else "gun")
+	var p := armed ^ 1
+	if weapon != "gun" or not more.has(p) or more[p].weapon != "gun": return
+	var aiming: bool = demon.body.arm_state().aiming; demon.body.lead(p)
+	if aiming: demon.body.aim_at(demon.to_local(_mark), false)
+	elif demon.body.arm_state().aiming: demon.body.rest_arms()
+	if _partner_at > 0.0 and t >= _partner_at:
+		_partner_at = 0.0; var s := demon.body.arm_state()
+		if s.aiming and s.aim_error < GUNS[more[p].kind].care + 3.0 and not demon.dead: _shots[p] = _shots.get(p, 0) + 1; demon.body.fire(GUNS[more[p].kind].kick); fired.emit(demon.to_global(s.muzzle), (demon.global_basis * s.aim).normalized(), s.aim_error)
+	demon.body.lead(armed)
+func _reload(t: float) -> void:      # this pair has shot itself empty: the other one goes on
+	if more.is_empty() or _shots.get(armed, 0) < ROUNDS or _left > 0: return
+	_partner_at = 0.0
+	for h in [armed, armed ^ 1]: _shots[h] = 0; _full[h] = t + RELOAD
+	for h in [armed ^ 2, armed ^ 3]: if more.has(h) and more[h].weapon == "gun" and t >= _full.get(h, 0.0): take_over(h); return
 func forget() -> void: release(); Mind.renew(self, _new)
 
-## Blows the coach has taught (tune/blows.cpp): used once three in four of them land hard. Of the file on this PC and the one that came with the game, the better one.
-static func _learned() -> void:
-	for q in [["swipe", "rake"], ["overhead", "overhead"], ["backhand", "backhand"], ["jab", "jab"]]:
-		var best := taught(["res://data/gaits/" + q[1] + ".txt", ProjectSettings.globalize_path("res://") + "../gaits/" + q[1] + ".txt"])
-		if best.size(): attacks[q[0]].merge(best, true); print("learned blow: ", q[0])
+## The blows of one kind of body. Those the coach has taught it (tune/blows.cpp) are used once three in four land hard: of the file on this PC and the one that came with the game, the better one. What a body has not learned itself it does as the human does, and its lower arms as the arms above them.
+static func book(body: String) -> Dictionary:
+	if books.has(body): return books[body]
+	var root := ProjectSettings.globalize_path("res://"); var human := body == "res://data"
+	var mine := root + "../gaits" if human else root + "../coach/bodies/" + body.get_file() + "/gaits"
+	var b: Dictionary = {upper = JSON.parse_string(FileAccess.get_file_as_string("res://data/attacks.json")), lower = {}} if human else {upper = book("res://data").upper.duplicate(true), lower = {}}
+	for a: String in LESSONS:
+		var best := taught([body + "/gaits/" + LESSONS[a] + ".txt", mine + "/" + LESSONS[a] + ".txt"])
+		if best.size(): b.upper[a].merge(best, true)
+		if human: continue
+		var low := taught([body + "/gaits/low_" + LESSONS[a] + ".txt", mine + "/low_" + LESSONS[a] + ".txt"])
+		if low.size() or a in LOW: b.lower[a] = b.upper[a].duplicate(true); b.lower[a].merge(low, true)
+	books[body] = b; return b
+const LESSONS := {swipe = "rake", overhead = "overhead", backhand = "backhand", jab = "jab", club = "club"}      # blow: the lesson that teaches it
 static func taught(files: Array) -> Dictionary:
 	var best := {}; var most := 0.75
 	for f: String in files:
@@ -51,19 +126,21 @@ static func taught(files: Array) -> Dictionary:
 	return best
 func can_do() -> Dictionary: return demon.mind.can if demon.mind and demon.mind.can.size() else demon.can()
 
-## Is this attack possible now, with what the body has left? side 0 = right, 1 = left.
-func able(attack: String, side: int) -> bool:
-	var a: Dictionary = attacks[attack]; var c := can_do(); var z := "_r" if side == 0 else "_l"
+## Is this attack possible now, with what the body has left? side 0 = right, 1 = left; empty-handed the lower arm of that side will do as well. With a weapon: the hand that holds it.
+func able(attack: String, side: int) -> bool: return _fit(attack, side) or side < 2 and weapon == "bare" and low_attacks.has(attack) and _fit(attack, side + 2)
+func _fit(attack: String, side: int) -> bool:
+	var a: Dictionary = attacks[attack]; var c := can_do(); var z: String = HANDS[side]
 	if a.get("weapon", "bare") != "bare" and (weapon != a.weapon or demon.body.arm_state().weapon_side != side): return false
-	for k in a.needs: if c[k + z] < a.needs[k]: return false
+	for k in a.needs: if c.get(k + z, 0.0) < a.needs[k]: return false
 	return true
 
 func reach(attack: String) -> float: return attacks[attack].range
 
 func start(attack: String, which: int, at: Vector3, pace := 1.0) -> bool:
 	if demon.body.is_limp() or doing != "": return false
-	side = which; doing = attack; _told = false; demon.eyes.attack(); demon.face.strain(1.0, 1.1); demon.body.strike(attacks[attack], which + 2 if demon.four_arms() and attack in LOW and randf() < 0.5 else which, demon.to_local(at), pace); return true
-const LOW := ["swipe", "backhand", "jab"]      # the blows a lower pair of arms lands as well as the upper one: at least 38 of 40
+	side = which; doing = attack; _told = false; demon.eyes.attack(); demon.face.strain(1.0, 1.1); var low := which < 2 and weapon == "bare" and low_attacks.has(attack) and _fit(attack, which + 2) and (randf() < 0.5 or not _fit(attack, which))
+	blow = low_attacks[attack] if low or which > 1 and low_attacks.has(attack) else attacks[attack]; demon.body.strike(blow, which + 2 if low else which, demon.to_local(at), pace); return true
+const LOW := ["swipe", "backhand", "jab"]      # the blows a lower pair of arms lands as the upper one does them: at least 38 of 40. Others only once it has learned them
 
 ## Reach for a place with a free hand and hang on to it. The arm is posed by the walk (Menace.Gait); once the hand is there, it pulls.
 ## With a body to hold (Mind.you.body) it takes the nearest part of it and goes where that goes.
@@ -155,8 +232,13 @@ func pick_up(side: int) -> void:
 	lost = null; hold(k, side)
 
 func hold(what: String, side := 0) -> void:
-	release(); _from = Transform3D(); _pass = 0.0; if _prop: _from = _prop.transform; _pass = 1.0 if what in [weapon, kind] else 0.0; _prop.queue_free(); _prop = null
+	release()
+	for h: int in more: demon.body.lead(h); demon.body.drop_weapon(); more[h].prop.queue_free()
+	more.clear(); _shots.clear(); _full.clear(); demon.body.lead(armed if demon.four_arms() else 0)
+	for x in _litter: if is_instance_valid(x): x.queue_free()
+	_litter.clear(); _from = Transform3D(); _pass = 0.0; if _prop: _from = _prop.transform; _pass = 1.0 if what in [weapon, kind] else 0.0; _prop.queue_free(); _prop = null
 	demon.body.drop_weapon(); _left = 0; kind = what if GUNS.has(what) else "gun"; weapon = "gun" if GUNS.has(what) else what
+	demon.body.lead(side)
 	if weapon == "gun": demon.body.gun_shape(GUNS[kind].kg, GUNS[kind].fore, GUNS[kind].mouth)
 	if what != "bare": armed = side; demon.body.hold_weapon(WEAPONS.find(weapon), side); _prop = _make(what); demon.add_child(_prop)
 
@@ -164,37 +246,49 @@ func hold(what: String, side := 0) -> void:
 func let_go() -> void:
 	if weapon == "bare" or _prop == null: return
 	var b := RigidBody3D.new(); b.mass = 1.5; var s := CollisionShape3D.new(); var q := BoxShape3D.new(); q.size = Vector3(0.5, 0.06, 0.3) if weapon == "club" else Vector3(0.14, 0.05, 0.6) if kind != "gun" else Vector3(0.14, 0.04, 0.2); s.shape = q; b.add_child(s); demon.get_parent().add_child(b); b.global_transform = _prop.global_transform.orthonormalized(); _prop.reparent(b); _prop.transform = Transform3D.IDENTITY; _prop = null
-	if is_instance_valid(lost): lost.queue_free()
-	lost = b; lost_kind = kind if weapon == "gun" else weapon; demon.body.drop_weapon(); weapon = "bare"; doing = ""
+	if is_instance_valid(lost):
+		if more.is_empty() and _litter.is_empty(): lost.queue_free()
+		else: _litter.append(lost)      # it drops several
+	lost = b; lost_kind = kind if weapon == "gun" else weapon; demon.body.lead(armed); demon.body.drop_weapon(); weapon = "bare"; doing = ""
+	if more.size(): _bring(more.keys()[0])      # and goes on with the next
 
 ## Shot out of its hand. Which bones count as the hand, and how the weapon flies off.
 const HAND := ["lunate", "scaphoid", "pisiform", "triquetrum", "capitate", "trapezium", "trapezoid", "hamate", "firstmc", "secondmc", "thirdmc", "fourthmc", "fifthmc", "proximal", "distal", "2proxph", "3proxph", "4proxph", "5proxph", "midph2", "midph3", "midph4", "midph5", "distph2", "distph3", "distph4", "distph5"]
 func disarmed_by(bone: int, dir: Vector3, much: float) -> bool:
 	if weapon == "bare": return false
-	var n: String = demon.body.bones()[bone].n; if not n.ends_with("_r" if demon.body.arm_state().weapon_side == 0 else "_l") or not HAND.has(n.split("_")[0]): return false
+	var n: String = demon.body.bones()[bone].n; if not (n.ends_with("_r") or n.ends_with("_l")): return false
+	var h := (2 if n.begins_with("low_") else 0) + (0 if n.ends_with("_r") else 1); if not holds(h) or not HAND.has(n.trim_prefix("low_").split("_")[0]): return false
+	_hit_hand = h
 	knocked(dir, much); return true
 func knocked(dir: Vector3, much: float) -> void:
-	let_go(); if is_instance_valid(lost): lost.linear_velocity = dir * clampf(much * 0.35, 1.5, 5.0) + Vector3(randf_range(-0.8, 0.8), 2.2, 0); lost.angular_velocity = Vector3(randf_range(-9, 9), randf_range(-9, 9), randf_range(-9, 9))
+	lose_hand(_hit_hand if holds(_hit_hand) else armed); if is_instance_valid(lost): lost.linear_velocity = dir * clampf(much * 0.35, 1.5, 5.0) + Vector3(randf_range(-0.8, 0.8), 2.2, 0); lost.angular_velocity = Vector3(randf_range(-9, 9), randf_range(-9, 9), randf_range(-9, 9))
 
 ## How far along this line the weapon itself is, or -1: you can shoot that out of its hand too.
 func weapon_on(from: Vector3, dir: Vector3) -> float:
 	if weapon == "bare" or _prop == null: return -1.0
-	var x := _prop.global_transform; var ax := Vector3(0.85, 0, 0.5).normalized(); var long: bool = GUNS[kind].fore > 0.0; var a := x * (ax * -0.08 if weapon == "club" else Vector3(0.09, 0, -0.05) if long else Vector3(0.02, 0, 0.0)); var b := x * (ax * 0.55 if weapon == "club" else Vector3(-0.14, 0, 0.42) if long else Vector3(0.073, 0, 0.18))
+	var best := _on(_prop, weapon, kind, from, dir); _hit_hand = armed
+	for h: int in more: var at := _on(more[h].prop, more[h].weapon, more[h].kind, from, dir); if at > 0.0 and (best < 0.0 or at < best): best = at; _hit_hand = h
+	return best
+static func _on(prop: Node3D, weapon: String, kind: String, from: Vector3, dir: Vector3) -> float:
+	var x := prop.global_transform; var ax := Vector3(0.85, 0, 0.5).normalized(); var long: bool = GUNS[kind].fore > 0.0; var a := x * (ax * -0.08 if weapon == "club" else Vector3(0.09, 0, -0.05) if long else Vector3(0.02, 0, 0.0)); var b := x * (ax * 0.55 if weapon == "club" else Vector3(-0.14, 0, 0.42) if long else Vector3(0.073, 0, 0.18))
 	var p := Geometry3D.get_closest_points_between_segments(from, from + dir * 30.0, a, b); return from.distance_to(p[0]) if p[0].distance_to(p[1]) < (0.028 if weapon == "club" else 0.035) else -1.0
 
 ## Point the gun. Returns how far off it is, in degrees. Call every frame while aiming.
-func aim(at: Vector3, both := true) -> float: demon.body.aim_at(demon.to_local(at), both); return demon.body.arm_state().aim_error
+func aim(at: Vector3, both := true) -> float: _mark = at; demon.body.lead(armed if weapon != "bare" else 0); demon.body.aim_at(demon.to_local(at), both and not more.has(armed ^ 1)); return demon.body.arm_state().aim_error
 func shoot() -> void:
-	_left = GUNS[kind].burst; _next_shot = 0.0; _fire()
+	_left = GUNS[kind].burst; _next_shot = 0.0; _shots[armed] = _shots.get(armed, 0) + 1; _fire(); if _partner_at <= 0.0 and more.has(armed ^ 1): _partner_at = demon.body.status().time + 0.07
 func _fire() -> void:   # one shot of a burst
 	var g: Dictionary = GUNS[kind]; var s := demon.body.arm_state(); _left -= 1; _next_shot = demon.body.status().time + g.gap; demon.body.fire(g.kick); fired.emit(demon.to_global(s.muzzle), (demon.global_basis * s.aim).normalized(), s.aim_error)
-func lower() -> void: demon.body.rest_arms()
+func lower() -> void:
+	if more.is_empty(): demon.body.rest_arms()
+	else: _rest_guns()
 
 ## Once a frame, after the physics has been collected.
 func watch() -> void:
 	if _prop:
 		var w: int = demon.body.arm_state().weapon_side; _pass = maxf(0.0, _pass - 0.1); _prop.transform = demon.body.hand_pose(w).interpolate_with(_from, smoothstep(0.0, 1.0, _pass))
-		if can_do()["grip" + ("_r" if w == 0 else "_l")] < 0.18: let_go()   # the hand simply can't hold it
+		if can_do().get("grip" + HANDS[w], 1.0) < 0.18: let_go()   # the hand simply can't hold it
+	if more.size(): _others(demon.body.status().time); _reload(demon.body.status().time)
 	if _left > 0 and demon.body.status().time >= _next_shot: if weapon == "gun" and not demon.dead: _fire()
 	passed = Mind.since(_watched, demon.body.status().time); _watched = demon.body.status().time
 	if passed > 0.0: _hang_on(); _bump()
@@ -203,7 +297,13 @@ func watch() -> void:
 	if doing in ["", "bite"]: return
 	var s := demon.body.arm_state()
 	if s.hit and not _told: _told = true; struck.emit(doing, s.hit_speed, demon.to_global(s.hit_at))
-	if not s.busy or demon.body.is_limp(): var d := doing; doing = ""; if not _told: missed.emit(d, s.nearest)
+	if not s.busy or demon.body.is_limp(): var d := doing; doing = ""; _next_pipe(); if not _told: missed.emit(d, s.nearest)
+
+func _next_pipe() -> void:      # the next hand round that has one
+	if weapon == "club": for n: int in [1, 2, 3]: var h: int = (armed + n) % 4; if more.has(h) and more[h].weapon == "club" and _can_swing(h): take_over(h); return
+func _can_swing(h: int) -> bool:
+	var c := can_do()
+	return attacks.club.needs.keys().all(func(k: String): return c.get(k + HANDS[h], 0.0) >= attacks.club.needs[k])
 
 static func _make(what: String) -> Node3D:   # the hand frame has +X to the thumb, +Z along the fingers
 	return DockPipe.make() if what == "club" else _gun(what)

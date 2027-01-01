@@ -24,7 +24,10 @@ V3 Arms::muzzle() const { return grip(armed) + barrel() * gunMouth; }
 M3 Arms::barrel() const { M3 T; double c = cos(tilt), n = sin(tilt); T << c, -n, 0, n, c, 0, 0, 0, 1; return hand(armed, b.d) * T; }      // a rifle's barrel does not lie along the fingers: the grip leans
 V3 Arms::aim() const { return barrel() * V3(0, -1, 0); }
 static V3 lower(const V3 &d, double t) { V3 up = V3(0, 0, 1) - d * d[2]; double l = up.norm(); if (l < 1e-6) return d; return (d * cos(t) - up / l * sin(t)).normalized(); }
-void Arms::rest() { act = REST; b.tipped = 0; twist = lean = 0; b.hold.setOnes(); b.wish.setZero(); b.tremor = 0; b.guard = 1; }
+void Arms::rest() {
+	const bool was = act != REST, two = act == FETCH || brace; act = REST; twist = lean = 0; if (!alone) { if (was) for (int s : {side, side ^ 1}) if (s == side || two) for (int j : armJ[s]) if (j >= 0) { b.hold[j] = 1; b.wish[j] = 0; } return; }      // the other hands go on with what they do
+	b.tipped = 0; b.hold.setOnes(); b.wish.setZero(); b.tremor = 0; b.guard = 1;
+}
 void Arms::recoil(double Ns) { b.pushes.push_back({bHand[armed], -aim() * (Ns / .02), V3(0, -.03, 0), .02}); }
 void Arms::pose(const VectorXd &body, int s, const VectorXd &arm, double tw, double ln) { VectorXd q = body; for (int i = 0; i < 7; i++) if (armJ[s][i] >= 0) q[armJ[s][i]] = arm[i]; q[jTwist] += tw * D; q[jLean] += ln * D; VectorXd keep = b.gv; b.full(q, k->qpos); mj_kinematics(own, k); mj_comPos(own, k); b.gv.swap(keep); gvk = keep; }
 // bend the arm until the tip (what 0) or the grip (what 1) is at a point, and the hand points along dir if given. Returns how far short it stayed.

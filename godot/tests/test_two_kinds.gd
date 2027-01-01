@@ -25,11 +25,13 @@ func setup() -> void:
 	for d in both:
 		check(not d.body.is_limp(), "%s is on his feet after eight seconds" % d.kind.get_file())
 		check(d.body.position().z > 1.0, "%s walked: %.2f m" % [d.kind.get_file(), d.body.position().z])
+	check(man.fighter.low_attacks.is_empty() and four.fighter.low_attacks.has("swipe"), "only his lower arms have blows of their own")
+	check(not is_same(man.fighter.attacks["swipe"], four.fighter.attacks["swipe"]), "what one kind of body learns does not change the other's blows")
 	for side: int in [2, 3]:
 		four.restore()
 		for i in 40:
 			_step(four, i)
-		four.body.strike(Fighter.attacks["swipe"], side, Vector3(0, 1.45, 0.5), 1.0)
+		four.body.strike(four.fighter.attacks["swipe"], side, Vector3(0, 1.45, 0.5), 1.0)
 		var s := {}
 		for i in 130:
 			_step(four, 40 + i)

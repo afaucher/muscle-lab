@@ -149,13 +149,13 @@ func stand_off() -> float: return 0.42 if no_arms() and demon.fighter.weapon == 
 func choose_attack(far: float) -> Dictionary:
 	var t: float = demon.body.status().time; if t < _until and _pick.size(): return _pick
 	var best := {}; var top := 0.0
-	for a in Fighter.attacks:
+	for a in demon.fighter.attacks:
 		if (a == "grab") != (far < 0.5) or a == "brace" or far > demon.fighter.reach(a) + (-0.18 if a == "club" and demon.settled < 1.2 else 0.02): continue
 		if demon.fighter.weapon == "club" and a != "club": continue
 		if OS.has_environment("ATT") and a != OS.get_environment("ATT"): continue
-		for side in 2:
+		for side: int in [demon.fighter.armed] if demon.fighter.weapon == "club" else [0, 1]:
 			if not demon.fighter.able(a, side): continue
-			var z := "_r" if side == 0 else "_l"; var s: float = nature.likes.get(a, 1.0) * (1.0 if a in ["club", "grab"] or Fighter.attacks[a].has("learned") else 0.3) * (0.3 + 0.7 * minf(can["swing" + z], can["reach" + z])) * randf_range(0.5, 1.0) * (0.35 if a == last_blow else 1.0); if s > top: top = s; best = {name = a, side = side}
+			var z: String = Fighter.HANDS[side]; var s: float = nature.likes.get(a, 1.0) * (1.0 if a in ["club", "grab"] or demon.fighter.attacks[a].has("learned") else 0.3) * (0.3 + 0.7 * minf(can["swing" + z], can["reach" + z])) * randf_range(0.5, 1.0) * (0.35 if a == last_blow else 1.0); if s > top: top = s; best = {name = a, side = side}
 	if far < 0.66 and demon.fighter.weapon == "bare" and demon.face.alive and (best.is_empty() or demon.fighter.holding and randf() < 0.35): best = {name = "bite", side = 0}     # teeth: when the arms are gone, or once it has hold of you
 	_pick = best; _until = t + 0.6; if best.size(): last_blow = best.name
 	return best
@@ -178,7 +178,7 @@ func run_in(far: float) -> void:
 		if _blow == "": var r := randf(); _blow = "jab" if r < 0.65 else "backhand" if r < 0.88 else "overhead"
 		for n in [_blow, "jab"]: if a.is_empty() and f.able(n, other): a = {name = n, side = other}
 	if a.is_empty() or a.name in ["bite", "grab"]: return
-	var blow: Dictionary = Fighter.attacks[a.name]; var when: float = blow.keys[int(blow.strike)][0] / nature.pace
+	var blow: Dictionary = demon.fighter.attacks[a.name]; var when: float = blow.keys[int(blow.strike)][0] / nature.pace
 	if far - _pace * when * 0.9 < float(blow.range) - 0.05: f.start(a.name, a.side if f.grip_side < 0 else 1 - f.grip_side, aim_point(), nature.pace); demon.body.run_in(); _blow = ""
 const LET_GO := 0.6      # this close it stops running and starts stopping (m)
 var _hand := -1; var _blow := ""
@@ -188,7 +188,7 @@ func can_reach() -> int:
 	for k in [_hand, 1 - _hand]: var z := "_r" if k == 0 else "_l"; if can.get("reach" + z, 0.0) >= 0.35 and can.get("grip" + z, 0.0) >= 0.3: return k
 	return -1
 
-func brace() -> void: if demon.fighter.doing == "" and demon.fighter.weapon == "bare": var side := 0 if demon.can().reach_r >= demon.can().reach_l else 1; demon.body.strike(Fighter.attacks.brace, side, Vector3.ZERO, 1.0)
+func brace() -> void: if demon.fighter.doing == "" and demon.fighter.weapon == "bare": var side := 0 if demon.can().reach_r >= demon.can().reach_l else 1; demon.body.strike(demon.fighter.attacks.brace, side, Vector3.ZERO, 1.0)
 ## Everything it remembers goes back to how it was made: its moments are on the body's clock, which starts again at nought.
 var _new := {}
 func forget() -> void: renew(self, _new); tree.blackboard.erase_value("can"); tree.interrupt()

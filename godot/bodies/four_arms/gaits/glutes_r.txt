@@ -1,9 +1,9 @@
 generation 3
 sigma 0.5
-bestscore 21.88989494
-arrived 54 of 60
-speed 0.6143607078
-falls 100% walking hurt sideways
+bestscore 22.1392655
+arrived 110 of 120
+speed 0.6119005305
+falls 67% walking hurt sideways, 12% as it was hit sideways, 11% walking hurt backwards, 10% stopping forwards
 stale 0
 tries 0
 aim 0

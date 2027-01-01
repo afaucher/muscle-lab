@@ -153,6 +153,10 @@ void Crawler::tick() {
 	for (int s = 0; s < 2; s++) {
 		double p = phase + (s ? apart : 0); p -= floor(p); static const double at[5] = {0, .2, .62, .82, 1}; int i = 0; while (i < 3 && p >= at[i + 1]) i++; double x = (p - at[i]) / (at[i + 1] - at[i]); x = x * x * (3 - 2 * x);
 		{ double in = max(0., s ? tu : -tu) * (only == s ? oneHold : 1.), out = max(0., s ? -tu : tu); for (int c = 0; c < 4; c++) set(q, A[s][c], (1 - in) * ((1 - x) * g.arm[i][c] + x * g.arm[(i + 1) % 4][c] + (c ? 0 : out * g.wide)) + in * g.hold[c]); } set(q, A[s][4], g.palm); set(q, A[s][5], 0); set(q, A[s][6], 0);
+		if (lowOwn && way_ == 0 && A2[s][0] >= 0) {
+			double o = phase - lowCrawl.lag + (s ? apart : 0); o -= floor(o); int k = 0; while (k < 3 && o >= at[k + 1]) k++; double y = (o - at[k]) / (at[k + 1] - at[k]), in = max(0., s ? tu : -tu), out = max(0., s ? -tu : tu); y = y * y * (3 - 2 * y);
+			for (int c = 0; c < 4; c++) { auto P = [&](int n) { return g.arm[n][c] + lowCrawl.by[n][c]; }; set(q, A2[s][c], (1 - in) * ((1 - y) * P(k) + y * P((k + 1) % 4) + (c ? 0 : out * g.wide)) + in * g.hold[c]); } set(q, A2[s][4], g.palm);
+		}
 		double w = wave(g.legAt + (s ? .5 : 0)); set(q, L[s][0], g.hip + g.hipSwing * max(0., w)); set(q, L[s][1], -g.spread - .5 * g.hipSwing * max(0., w)); set(q, L[s][3], g.knee + g.kneeSwing * w); set(q, L[s][4], -30);
 	}
 	set(q, S[0], g.arch); set(q, S[1], g.sway * wave(g.swayAt) + tu * g.turnBend * (only >= 0 ? oneBend : 1.) + (only >= 0 ? (only ? 1. : -1.) * oneLean : 0.)); set(q, S[2], g.twist * wave(g.twistAt) + tu * g.turnTwist);
@@ -161,7 +165,7 @@ void Crawler::tick() {
 }
 // Where a second pair of arms goes on the floor, for every movement that says nothing of its own about them. Left alone they would be held firmly where a standing body has them, which is under it.
 void Crawler::lowToo(VectorXd &q) const {
-	if (A2[0][0] < 0 || A2[1][0] < 0 || (useLow && what != CRAWL && what != ROLL && what != SHOOT && what != GRAB)) return;
+	if (A2[0][0] < 0 || A2[1][0] < 0 || (lowOwn && what == CRAWL && usingWay == 0) || (useLow && what != CRAWL && what != ROLL && what != SHOOT && what != GRAB)) return;
 	const int prop = what == SHOOT ? 1 - gunSide : what == GRAB ? 1 - arm : -1;
 	for (int s = 0; s < 2; s++) for (int c = 0; c < 5; c++) if (A2[s][c] >= 0) { int as = prop >= 0 ? prop : s; if (A[as][c] >= 0) const_cast<Crawler *>(this)->set(q, A2[s][c], q[A[as][c]] / D); }   // as the arm above it does: crawling, 20 of 24 falls reach you, 13 with these arms limp and 1 with them held as if standing
 }
