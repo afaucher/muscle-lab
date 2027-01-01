@@ -1,0 +1,9 @@
+{
+"name": "human",
+"heads": 1,
+"legs": ["_r", "_l"],
+"hands": [
+	{"end": "_r", "joints": "", "side": "_r", "cut": 1, "rises": true, "blows": ["swipe", "overhead", "backhand", "jab", "club", "grab", "brace"]},
+	{"end": "_l", "joints": "", "side": "_l", "cut": 2, "rises": true, "blows": ["swipe", "overhead", "backhand", "jab", "club", "grab", "brace"]}],
+"half": ["stay down", "crawl", "grab at ankle", "lie and glare", "shoot from there", "pick it up"]
+}
