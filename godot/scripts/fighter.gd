@@ -27,10 +27,12 @@ var armed := 0          # the hand with the weapon
 var doing := ""          # the attack in progress
 var lost: RigidBody3D; var lost_kind := ""   # what it dropped, and where
 var grip_side := -1; var grip_at := Vector3.ZERO; var holding := false; var _grip_until := 0.0   # the hand that holds on to you while the other one hits
+var landed_at := -9.0      # when it last hit you, on the body's clock
 var _told := false; var _prop: Node3D; var _from: Transform3D; var _pass := 0.0
 
 func _init(d: DemonView) -> void:
 	demon = d; attacks = book(d.kind).upper; low_attacks = book(d.kind).lower
+	struck.connect(func(_a: String, _v: float, _at: Vector3) -> void: landed_at = demon.body.status().time)
 	_new = Mind.as_new(self, ["demon", "weapon", "kind", "_prop", "_from", "_pass", "lost", "lost_kind", "attacks", "low_attacks", "more", "armed", "_litter"])
 var _new := {}
 

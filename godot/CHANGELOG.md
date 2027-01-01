@@ -72,6 +72,8 @@ the new version and the section becomes the GitHub release notes.
 - The usual walk is practised as the game plays it: a lurch at every step, and knocks, other ways of carrying the arms and stops all at once. Its files are marked by the new rules (`marks 5`), so a walk that copes better can replace the one in the game.
 
 ### Changed
+- Demons hit sooner: one that walks up draws its arm back during the last steps instead of stopping first, so a blow comes about a second after it reaches you with a pipe and two with claws. One that runs at you brakes earlier and more often stays on its feet.
+- Demons waiting their turn close to you no longer scream, unless they have just hit you.
 - Enemies with guns aim at the middle of what they can see of you over your cover, and no longer shoot a few degrees low once they have turned to face you. They hit more often: in test waves, pistols and machine guns took clearly more of your life.
 - The trainer's newer run, shamble and hurried walk ship with the game. Over 9 m in the game the run goes 2.3 m/s (was 1.7), the shamble 0.66 (was 0.53) and the hurried walk 0.78 (was 0.69). The run fell in 6 of 72 tries and the hurried walk in 4 of 48, the walk a little more often than before.
 - The trainers are rebuilt for the new running grip and step planning. Every walk, run and limp keeps its settings but is marked again, and the ones in the game were marked on 100 tries each.

@@ -81,3 +81,9 @@ Paused. A version on real turtle bones is kept in `creatures/turtle.py`; the rev
 - **They aim at the middle of what shows** of you over your cover, not always at the middle of your body. When nothing shows they shoot at the cover.
 - **They correct their own aim.** After turning to face you the gun settled 2 to 4 degrees low, which put most shots from across a room into the cover.
 - **The halls may get harder from it** ("Let them be harder"). Nine waves of three each, before and after: pistols took 0.44 of a life, now 1.23; machine guns 0.62, now 4.95 (two very bad waves; the middle one went from 0.45 to 1.80); shotguns 1.75, now 1.32, which is within chance.
+
+## 2027-01-01: Demons hit sooner once they reach you
+
+- **The arm goes back during the last steps**, not after a full stop. From 1.2 m to the first hit: pipe 2.9 s, now 1.4 s; claws 3.4 s, now 2.4 s (you standing still, one at a time).
+- **Runners brake from 1.4 m** (was 0.6 m). It was the stop that felled them, not the blow. About a third still fall.
+- **No screaming within reach**, unless it has just hit you.
