@@ -7,6 +7,7 @@ Skeletons, joints and muscles of many species, in one format, every number with 
 | [`FORMAT.md`](FORMAT.md) | How a species file is written |
 | [`joints.md`](joints.md) | The joint families and where each species sits |
 | [`sources.json`](sources.json) | Every source: link, licence, what it holds, whether it was read |
+| [`movement.md`](movement.md) | What papers say about balance, stepping, running, getting up and moving one body's motion to another; their list is [`movement_sources.json`](movement_sources.json) |
 | [`downloads.md`](downloads.md) | Files worth fetching, waiting for approval |
 | `species/` | human; horse (single muscles, as dissected); horse_model (a whole horse that moves, muscles in groups); [ostrich](species/ostrich/pictures/standing.jpg) (whole bird with bones; muscles of legs and neck); shore crab (last leg only) |
 

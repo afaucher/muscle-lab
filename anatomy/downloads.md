@@ -84,4 +84,4 @@ Behind paywalls; a library copy would do. Only their numbers would be cited.
 - Buchner 1997: three-axis inertia for 26 horse segments.
 - Adair 2016: passive limits of horse limb joints.
 - Dawson 2014: muscles of the kangaroo tail.
-- Vidal-Gadea 2008 and 2009: ranges and muscles of all crab legs. A free dissertation by the same author (doi 10.31390/gradschool_dissertations.3617) probably covers them.
+- Vidal-Gadea 2009: muscles of all crab legs. The 2008 paper on ranges has been read (`vidalgadea2008`). A free dissertation by the same author (doi 10.31390/gradschool_dissertations.3617) probably covers the muscles.

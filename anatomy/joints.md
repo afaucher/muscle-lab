@@ -32,9 +32,13 @@ Any joint may also be **coupled**: one motion drags another through a cord, a li
 | Horse hock, walking | 127 to 167 | nicodemus2006 |
 | Horse hind fetlock, walking | 156 to 216 | nicodemus2006 |
 | Crab last leg, body outwards | 91, 120, 25, 117, 77, 113 in total | schmidt2020 |
+| Shore crab, mean of all walking legs, body outwards | 123, 138, 26, 123, 79, 151 in total | vidalgadea2008 |
+| Spider crab (walks forwards), the same | 128, 130, 30, 144, 97, 147 in total | vidalgadea2008 |
 | Human elbow, finger, ankle, toe | see `species/human` | myosim |
 
 The horse numbers are what a walk uses, not where the joint stops. The crab numbers are the opposite: how far the bare shell parts can go.
+
+**Two crab papers, two methods, much the same leg.** The middle four joints agree within 18 degrees (120 and 138, 25 and 26, 117 and 123, 77 and 79). The first and last differ more: 91 against 123, and 113 against 151. One is the last leg of one Mediterranean shore crab, the other a mean over every walking leg of a close relative. At rest the shore crab's first joint holds each leg nearly square to the body (159 to 175 degrees); the forward-walking spider crab fans its legs out.
 
 **A crab joint is the purest hinge there is.** Two pegs, one on each side of the tube, and no other freedom. One hinge alone is a poor leg, so the crab puts six in a row with each axis turned nearly at right angles to the last (79 to 89 degrees over most of the leg). Two neighbours crossed like that act as a saddle, three as a ball. A crab "hip" is therefore a ball built from hinges a few millimetres apart.
 
@@ -105,5 +109,5 @@ Saddle: human wrist, thumb base, knuckles, collarbone. Pivot: human forearm twis
 ## Still open
 - True limits for every horse limb joint. The one list of passive limits found (goniometry2016) is behind a paywall.
 - Kangaroo tail: dawson2014.
-- Leg-by-leg crab ranges: vidalgadea2008.
+- Leg-by-leg crab ranges: vidalgadea2008 prints the means as numbers (above) but each leg only as a graph.
 - Whether `sling` needs the full surface it slides on, or whether a turn and a slide are enough, as the horse model assumes.

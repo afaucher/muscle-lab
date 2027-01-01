@@ -2,7 +2,7 @@
 Errors: broken structure, a number without a source or without saying how it was got, impossible values.
 Warnings: numbers that disagree with each other and carry no note. Then a table of how much of the yardstick is filled.
 Needs only Python itself."""
-import sys,os,math; H=os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0,H)
+import sys,os,math,json,re; H=os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0,H)
 from fmt import ROOT,load,sources,val
 HOW={"measured","derived","model","estimated","scaled","unverified"}
 FAMILY={"free","fused","hinge","pivot","saddle","ball","rolling_hinge","sesamoid","spinal","sling","shell_pivot","helper"}
@@ -142,6 +142,15 @@ if __name__=="__main__":
     for k,s in src.items():
         for f in("cite","url","licence","access","redistribute"):
             if f not in s: print(f"ERROR sources/{k}: no {f}"); bad+=1
+    mv=json.load(open(os.path.join(ROOT,"movement_sources.json"),encoding="utf8"))["sources"]; seen={s["url"]:k for k,s in src.items() if s.get("url")}
+    for k,s in mv.items():
+        for f in("topic","cite","url","licence","access","redistribute"):
+            if f not in s: print(f"ERROR movement_sources/{k}: no {f}"); bad+=1
+        for u in {s.get("url"),"https://doi.org/"+s["doi"] if s.get("doi") else s.get("url")}:
+            if u in seen: print(f"ERROR movement_sources/{k}: same link as {seen[u]}"); bad+=1
+            seen[u]=k
+    for k in re.findall(r"\(`(\w+)`\)",open(os.path.join(ROOT,"movement.md"),encoding="utf8").read()):
+        if k not in mv: print(f"ERROR movement.md: source {k} is not in movement_sources.json"); bad+=1
     for n in names:
         S,E,W,t=check(n,src); bad+=len(E); print(f"\n{n}: {len(S.get('segments',[]))} segments, {len(S.get('joints',[]))} joints, {len(S.get('muscles',[]))} muscles; numbers by origin: "+", ".join(f"{k} {v}" for k,v in sorted(t.items(),key=lambda x:-x[1])))
         for x in E[:40]: print("  ERROR",x)

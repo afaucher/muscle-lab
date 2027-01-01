@@ -89,7 +89,7 @@
    "licence": "Publisher's copyright, free to read",
    "access": "read in full",
    "redistribute": "facts only",
-   "holds": "Muscles that hang the trunk between the forelimbs"
+   "holds": "Muscles that hang the trunk between the forelimbs. First printed 2004, J Anat 205:479 (free at PMC1571391), corrected 2005"
   },
   "watson2007": {
    "species": "horse",
@@ -284,10 +284,10 @@
    "species": "crabs",
    "cite": "Vidal-Gadea, Rinehart, Belanger 2008, Arthropod Struct Dev 37:95",
    "url": "https://doi.org/10.1016/j.asd.2007.06.002",
-   "licence": "Publisher's copyright",
-   "access": "not read",
+   "licence": "Publisher's copyright, free copy on the author's page",
+   "access": "read 2027-01-01: joint range table and stance section; per-leg ranges are only in its graphs",
    "redistribute": "facts only",
-   "holds": "Ranges for all legs, spider crab, shore crab, crayfish"
+   "holds": "Mean range of each leg joint over all walking legs, and resting angles, for spider crab, shore crab and crayfish"
   },
   "vidalgadea_muscle": {
    "species": "crabs",
@@ -765,6 +765,132 @@
    "access": "downloaded and opened 2026-12-30",
    "redistribute": "yes",
    "holds": "CT of ten alligators. Best is \"Stumpy\", 816 slices, 0.6 mm: skull, neck, shoulders, upper arms and most of the ribcage. Numbers 11 and 64 add trunk spine and ribs; 81 and 54 show airways only. No hips or tail seen. Bones have to be cut out by us (done for Stumpy: `bones/alligator`)"
+  },
+  "klompmaker2019": {
+   "species": "crustaceans",
+   "cite": "Klompmaker et al. 2019, muscles and muscle scars of fossil malacostracans",
+   "url": "https://finneganlab.org/wp-content/uploads/2019/07/klompmaker-et-al-2019-muscles-and-muscle-scars-fossil-malacostracans.pdf",
+   "licence": "not checked",
+   "access": "PDF would not open in the other session",
+   "redistribute": "facts only",
+   "holds": "Title only: where muscles fix to the shell. Could fill the crab's missing muscles"
+  },
+  "bowstring_robot": {
+   "species": "any",
+   "cite": "Development of Deep Biomimetic Quadruped Robot with Bow-string Structure in Cursorial Mammals, TU Darmstadt",
+   "url": "https://tuprints.ulb.tu-darmstadt.de/entities/publication/15a00e53-e29e-4725-92ca-1903e29b84a5",
+   "licence": "not checked",
+   "access": "not read; found in a search by the Body Design session",
+   "redistribute": "facts only",
+   "holds": "Title only: a trunk built as bow and string"
+  },
+  "kienapfel2018": {
+   "species": "horse",
+   "cite": "Kienapfel, Preuschoft, Wulf and others 2018, J Anim Physiol Anim Nutr",
+   "url": "https://doi.org/10.1111/jpn.12840",
+   "licence": "not stated in the index looked up",
+   "access": "not read; found in a search by the Body Design session",
+   "redistribute": "facts only",
+   "holds": "Title only: build of the horse's trunk; when three trunk muscles work in walk, trot and canter"
+  },
+  "webster2014": {
+   "species": "dog",
+   "cite": "Webster, Hudson, Channon 2014, J Anat 225:317",
+   "url": "https://doi.org/10.1111/joa.12208",
+   "licence": "not checked",
+   "access": "not read; found in a search by the Body Design session",
+   "redistribute": "facts only",
+   "holds": "Title only: back muscles of dogs bred to sprint or to fight. The dog's spine is a gap"
+  },
+  "huq2015": {
+   "species": "bushbaby",
+   "cite": "Huq, Wall, Taylor 2015, J Anat 227:524",
+   "url": "https://doi.org/10.1111/joa.12351",
+   "licence": "not checked",
+   "access": "not read; found in a search by the Body Design session",
+   "redistribute": "facts only",
+   "holds": "Title only: back muscle fibres of a leaping primate"
+  },
+  "umn_thoracic_limb": {
+   "species": "horse and cattle",
+   "cite": "Large Animal Anatomy, chapter on the forelimb, University of Minnesota",
+   "url": "https://open.lib.umn.edu/largeanimalanatomy/chapter/thoracic-limb-forelimb/",
+   "licence": "not checked",
+   "access": "not read; found in a search by the Body Design session",
+   "redistribute": "facts only",
+   "holds": "Open textbook: attachments of forelimb muscles, now from general knowledge in the horse file"
+  },
+  "biewener_design": {
+   "species": "any",
+   "cite": "Biewener, Musculoskeletal design in relation to body size",
+   "url": "https://biewenerlab.oeb.harvard.edu/publications/musculoskeletal-design-relation-body-size",
+   "licence": "not checked",
+   "access": "not read; found in a search by the Body Design session",
+   "redistribute": "facts only",
+   "holds": "Title only: how bones and muscles change with size"
+  },
+  "biewener_scaling": {
+   "species": "any",
+   "cite": "Biewener, Biomechanical consequences of scaling",
+   "url": "https://biewenerlab.oeb.harvard.edu/publications/biomechanical-consequences-scaling",
+   "licence": "not checked",
+   "access": "not read; found in a search by the Body Design session",
+   "redistribute": "facts only",
+   "holds": "Title only: how loads change with size"
+  },
+  "biewener_allometry": {
+   "species": "any",
+   "cite": "Biewener, Allometry of quadrupedal locomotion: duty factor, bone curvature and limb orientation",
+   "url": "https://biewenerlab.oeb.harvard.edu/publications/allometry-quadrupedal-locomotion-scaling-duty-factor-bone-curvature-and-limb",
+   "licence": "not checked",
+   "access": "not read; found in a search by the Body Design session",
+   "redistribute": "facts only",
+   "holds": "Title only: big animals stand straighter"
+  },
+  "biewener_advantage": {
+   "species": "human",
+   "cite": "Biewener and others, Muscle mechanical advantage of human walking and running: implications for energy cost",
+   "url": "https://biewenerlab.oeb.harvard.edu/publications/muscle-mechanical-advantage-human-walking-and-running-implications-energy-cost",
+   "licence": "not checked",
+   "access": "not read; found in a search by the Body Design session",
+   "redistribute": "facts only",
+   "holds": "Title only: leverage of leg muscles in walking and running"
+  },
+  "biewener_mammals": {
+   "species": "any",
+   "cite": "Biewener, Biomechanics of mammalian terrestrial locomotion",
+   "url": "https://biewenerlab.oeb.harvard.edu/publications/biomechanics-mammalian-terrestrial-locomotion",
+   "licence": "not checked",
+   "access": "not read; found in a search by the Body Design session",
+   "redistribute": "facts only",
+   "holds": "Title only"
+  },
+  "size_shape": {
+   "species": "any",
+   "cite": "Size and shape of terrestrial animals, arXiv 2602.00832",
+   "url": "https://arxiv.org/pdf/2602.00832",
+   "licence": "authors' copyright (arXiv only may distribute)",
+   "access": "not read; found in a search by the Body Design session",
+   "redistribute": "facts only",
+   "holds": "Title only"
+  },
+  "hazerli2022": {
+   "species": "crabs",
+   "cite": "Hazerli, Höpel, Richter 2022, Front Zool, portunoid crabs and the brachyuran axial skeleton",
+   "url": "https://doi.org/10.1186/s12983-022-00467-8",
+   "licence": "CC BY",
+   "access": "not read; found in a search by the Body Design session",
+   "redistribute": "facts only",
+   "holds": "Title only: the walls inside the shell, where leg muscles start. Could fill the crab's missing muscles"
+  },
+  "taniguchi2026": {
+   "species": "crabs",
+   "cite": "Taniguchi and others 2026, Evolution of sideways locomotion in crabs, eLife",
+   "url": "https://elifesciences.org/articles/110015",
+   "licence": "CC BY 4.0",
+   "access": "not read; found in a search by the Body Design session",
+   "redistribute": "facts only",
+   "holds": "Title only: which crabs walk sideways"
   }
  }
 }
