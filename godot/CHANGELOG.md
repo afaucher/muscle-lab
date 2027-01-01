@@ -7,6 +7,7 @@ the new version and the section becomes the GitHub release notes.
 ## [Unreleased]
 
 ### Added
+- Each kind of body says what it is made of in one file, `body.json` in its own folder: legs, hands, heads, what each arm can land, what it has left when cut in two, and how often it comes (`tests/test_bodies.gd` checks them all). The game's scripts do not read all of it yet.
 - Four-armed man can turn up in a wave from the second hall on, one at a time. He strikes with all four arms. His body is in `bodies/four_arms` and in the packaged game.
 - Different kinds of body can be in one game, each on its own muscles and movements (`tests/test_two_kinds.gd`).
 - The trainer (`coach.ps1`) practises several lessons side by side, and bodies listed in `coach/bodies.txt` as well as the human.

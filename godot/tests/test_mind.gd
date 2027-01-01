@@ -20,7 +20,9 @@ func setup() -> void:
 			check(n.move() != null, "'%s' has a move to ask" % n.name)
 	var there := Array(ResourceLoader.list_directory("res://mind/moves")).filter(func(f: String) -> bool: return f.ends_with(".gd"))
 	eq(str(_sorted(used)), str(_sorted(there)), "every move in mind/moves is in the tree, once")
-	for p: BodyPlan in [BodyPlan.human, BodyPlan.half, BodyPlan.two, BodyPlan.half_two]:
+	var plans := BodyPlan.all()
+	plans.append_array(plans.map(func(p: BodyPlan) -> BodyPlan: return BodyPlan.of(p.folder, true)))
+	for p: BodyPlan in plans:
 		for m: String in p.moves:
 			check(names.has(m), "the %s body's '%s' is a move" % [p.name, m])
 	tree.free()
