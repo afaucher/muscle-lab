@@ -17,12 +17,15 @@ void MuscleBody::prepare(mjModel *m, double mu) {
 	for (int g = 0; g < m->ngeom; g++) {
 		string gb = nameOf(m, mjOBJ_BODY, m->geom_bodyid[g]); bool grips = false; for (const char *t : {"ulna", "radius", "mc_", "thumb", "ph"}) grips |= gb.find(t) != string::npos; bool foot = isFoot(nameOf(m, mjOBJ_GEOM, g)), floor = m->geom_type[g] == mjGEOM_PLANE || (m->geom_bodyid[g] == 0 && m->geom_group[g] == 0), body = m->geom_group[g] == 4 && !foot;
 		m->geom_contype[g] = foot || body; m->geom_conaffinity[g] = floor;
-		if (foot || floor || body) { m->geom_condim[g] = foot ? 4 : 3; m->geom_friction[3 * g] = floor ? .35 : body && !grips ? .35 : mu; }   // MuJoCo takes the larger of the two: feet, forearms and hands grip, the wet rest of it slides. Feet also resist being twisted on the spot (4), as a sole does: on his toes alone a runner spun on them and turned off his line
+		if (foot || floor || body) { m->geom_condim[g] = 3; m->geom_friction[3 * g] = floor ? .35 : body && !grips ? .35 : mu; }   // MuJoCo takes the larger of the two: feet, forearms and hands grip, the wet rest of it slides.
 	}
 }
 MuscleBody::~MuscleBody() { if (d) mj_deleteData(d); if (x) mj_deleteData(x); }
+// A runner's feet also resist being twisted on the spot, as a sole does: on his toes alone he spun on them and turned off his line.
+// Only while he runs: with it always on, getting up off the floor fell from 29 tries in 60 to 2.
+void MuscleBody::grip(bool twist) { if (twist == gripping) return; gripping = twist; for (int g : foot) condims[g] = twist ? 4 : 3; }
 bool MuscleBody::init(const mjModel *model) {
-	m = model; d = mj_makeData(m); x = mj_makeData(m); if (!d || !x) return false;
+	given = model; own = *model; condims.assign(model->geom_condim, model->geom_condim + model->ngeom); own.geom_condim = condims.data(); m = &own; d = mj_makeData(m); x = mj_makeData(m); if (!d || !x) return false;
 	nv = m->nv; nu = m->nu; sub = (int)lround(dt / m->opt.timestep);
 	dep.assign(m->njnt, -1); for (int e = 0; e < m->neq; e++) dep[m->eq_obj1id[e]] = e;
 	for (int j = 0; j < m->njnt; j++) if (dep[j] < 0) ind.push_back(j);
@@ -118,7 +121,7 @@ void MuscleBody::addTask(const MatrixXd &K, const VectorXd &acc, double w) { H.n
 static V3 swinging(const mjModel *m, mjData *d, int b, const double *at, bool turning = false) { vector<double> J(3 * m->nv); mj_jacDot(m, d, turning ? nullptr : J.data(), turning ? J.data() : nullptr, at, b); V3 r = V3::Zero(); for (int i = 0; i < 3; i++) for (int j = 0; j < m->nv; j++) r[i] += J[i * m->nv + j] * d->qvel[j]; return r; }
 static V3 swingingWeight(const mjModel *m, mjData *d) { V3 r = V3::Zero(); double M = 0; for (int b = 1; b < m->nbody; b++) if (m->body_mass[b] > 0) { r += m->body_mass[b] * swinging(m, d, b, d->xipos + 3 * b); M += m->body_mass[b]; } return r / M; }
 void MuscleBody::tick(const VectorXd &qt, double drop) {
-	mj_forward(m, d); begun = true;      // in full: the plans read how hard the feet press. drive() then carries on from here instead of working the same step out again
+	grip(run); mj_forward(m, d); begun = true;      // in full: the plans read how hard the feet press. drive() then carries on from here instead of working the same step out again
 	if (!active) { for (int i = 0; i < nu; i++) d->ctrl[i] = seized[i]; a = seized; }
 	else {
 		VectorXd qi(n), vi(n), tmp(nv); for (int k = 0; k < n; k++) { qi[k] = d->qpos[ind[k]]; vi[k] = d->qvel[ind[k]]; } full(qi, tmp.data());
@@ -194,6 +197,7 @@ void MuscleBody::tick(const VectorXd &qt, double drop) {
 			for (int p = 0; p < c.k; p++) { need[c.idx[p]] -= c.v[p] * f0[i]; if (seized[i] > 0) need[c.idx[p]] -= c.v[p] * g; c.v[p] *= seized[i] > 0 ? 0 : g; }
 		}
 		{ VectorXd has = VectorXd::Zero(n), had = VectorXd::Constant(n, 1e-6); for (int i = 0; i < nu; i++) { double h_ = seized[i] > 0 ? 0 : health[i]; for (int p = 0; p < C[i].k; p++) { double t_ = fabs(C[i].v[p]); had[C[i].idx[p]] += t_; has[C[i].idx[p]] += t_ * h_; } } if (vigour.size() != n) vigour = VectorXd::Ones(n); for (int k = 0; k < n; k++) vigour[k] += .1 * (min(1., has[k] / had[k] / .2) - vigour[k]); }
+		for (int z = 0; z < 2; z++) { /* how much is left of what straightens each knee, or of what bends it, whichever is less */ double whole[2] = {1e-6, 1e-6}, left[2] = {0, 0}; for (int i = 0; i < nu; i++) for (int p = 0; p < C[i].k; p++) if (C[i].idx[p] == knee[z]) { const int w_ = C[i].v[p] > 0; whole[w_] += fabs(C[i].v[p]); left[w_] += fabs(C[i].v[p]) * (seized[i] > 0 ? 0 : health[i]); } kneeHas[z] = min(left[0] / whole[0], left[1] / whole[1]); }
 		if (!one) for (int k = 0; k < n; k++) if (!isRoot[k]) need[k] += .05 * Dr[k] * 60 * (qt[k] - qi[k]);
 		for (Col &f : Fl) C.push_back(f);
 		if (mode != STAND || track.on) for (int k = 0; k < n; k++) if (m->jnt_limited[ind[k]] && !isRoot[k]) { double lo_ = m->jnt_range[2 * ind[k]], hi_ = m->jnt_range[2 * ind[k] + 1]; int s = qi[k] < lo_ + .035 ? 1 : qi[k] > hi_ - .035 ? -1 : 0; if (s) { Col c; c.k = 1; c.idx[0] = k; c.v[0] = s * 10; C.push_back(c); } } // a joint against its stop is held by bone and ligament for free: how a locked knee carries weight
@@ -214,7 +218,7 @@ void MuscleBody::step() {
 	for (size_t p = 0; p < pushes.size();) { Push &q = pushes[p]; double t[3] = {0, 0, 0}, at[3]; mju_mulMatVec3(at, d->xmat + 9 * q.body, q.at.data()); mju_addTo3(at, d->xpos + 3 * q.body); mj_applyFT(m, d, q.f.data(), t, at, q.body, d->qfrc_applied); if ((q.left -= m->opt.timestep) <= 1e-9) pushes.erase(pushes.begin() + p); else p++; }
 	touch.push(m, d); if (begun) mj_step2(m, d); else mj_step(m, d); begun = false;
 }
-void MuscleBody::drive() { stun *= exp(-dt / .22); for (int k = 0; k < sub; k++) step(); }
+void MuscleBody::drive() { if (!begun) grip(false); stun *= exp(-dt / .22); for (int k = 0; k < sub; k++) step(); }
 // least effort: min |Aa-b|^2 + e|a|^2 + s|a-prev|^2, 0<=a<=ub, by Newton's method on the small (joint-sized) dual problem
 // Only the muscles that come on or go off between rounds change the matrix, so it is carried along instead of being built again each time.
 void MuscleBody::solve(const VectorXd &b, const VectorXd &prev, const VectorXd &ub, int nm, VectorXd &out) {
@@ -368,9 +372,11 @@ MuscleBody::Choice MuscleBody::ifStep(int k, const V2 &xi, double w, double gone
 MuscleBody::Choice MuscleBody::choose(const V2 &xi, double w) const { Choice s = ifStay(xi, w), a = ifStep(0, xi, w), b = ifStep(1, xi, w); if (b.off < a.off) a = b; return a.off < s.off - WORTH ? a : s; }
 // Where it is falling to, for the steps of a walk: a chest and arms thrown over to one side stop again, and then that swing carries on as movement of the whole body. Looking at the speed of its weight alone misses it.
 // Only what is out of the ordinary counts: a limp that throws it over at every step has wider steps of its own for that
+// Not once a knee has lost most of what straightens or bends it: those limps are learned without it, and with it one on a dead thigh arrived 64 times in 200, not 120. A dead shin does better with it, 193 and not 165
+bool MuscleBody::sound() const { return min(kneeHas[0], kneeHas[1]) > .5; }
 V2 MuscleBody::falling(const V3 &com, const V3 &vc, double w) { mj_subtreeVel(m, d); const double *L = d->subtree_angmom, s = ROLL / (m->body_subtreemass[0] * max(.4, com[2])); V2 now_ = spin(-heading, s * V2(L[1], -L[0])), &used = usedTo[mode == SWING][sw]; const V2 odd = now_ - used; used += odd * min(1., dt / USED); return com.head<2>() + (vc.head<2>() + spin(heading, odd)) / w; }
 void MuscleBody::plan(const V3 &com, const V3 &vc, double w) {
-	V2 xi = catching ? V2(com.head<2>() + vc.head<2>() / w) : falling(com, vc, w); const Gait &g = now(); double drops = g.crouch - (mode == SWING ? g.tall[1 - sw] : mode == DOUBLE ? g.tall[sw] : 0); com0[2] += (comZ - drops - com0[2]) * .06;
+	V2 xi = catching || !sound() ? V2(com.head<2>() + vc.head<2>() / w) : falling(com, vc, w); const Gait &g = now(); double drops = g.crouch - (mode == SWING ? g.tall[1 - sw] : mode == DOUBLE ? g.tall[sw] : 0); com0[2] += (comZ - drops - com0[2]) * .06;
 	double want = heading; len = 0;
 	if (going) { V2 to = goal - com.head<2>(); double D = to.norm(); if (onSpot ? fabs(wrap(atan2(to[0], -to[1]) - heading)) < .12 : D < arrive) going = false; else { want = atan2(to[0], -to[1]); double e = wrap(want - heading); len = min(g.maxStep, speed * (.5 * (g.swing[0] + g.swing[1]) + g.both)) * max(turnLen, cos(e)); if (fabs(e) < .25) pivot = false; if (onSpot || pivot) len = 0; len *= max(0., 1 - 5 * reel.norm()); if (gather > 0) { len = 0; want = heading; } len = min(len, max(.05, D - arrive + .1)); } }
 	if (!going && gathering) { V2 to = goal - com.head<2>(); double e = wrap(atan2(to[0], -to[1]) - heading); if (to.norm() > .25 && fabs(e) > .1) want = heading + e; }      // it squares up to you while it gets its feet under it, but not for a few degrees: this close a small step aside changes the direction a lot

@@ -36,7 +36,7 @@ void Learned::tick(MuscleBody &b) {
 		goal = stand; for (int i = 0; i < n; i++) goal[led[i]] = std::min(hi[i], std::max(lo[i], base[i] + reach[i] * wish[i]));
 		for (int e = 0; e < m->neq; e++) { int j = m->eq_obj1id[e], j2 = m->eq_obj2id[e]; const mjtNum *c = m->eq_data + mjNEQDATA * e; double u = j2 >= 0 ? goal[j2] - m->qpos0[j2] : 0; goal[j] = m->qpos0[j] + c[0] + u * (c[1] + u * (c[2] + u * (c[3] + u * c[4]))); }
 	}
-	b.stun *= exp(-b.dt / .22); for (int k = 0; k < b.sub; k++) {
+	b.grip(false); b.stun *= exp(-b.dt / .22); for (int k = 0; k < b.sub; k++) {
 		for (int i = 0; i < b.nu; i++) { double e = 0, v = 0, size = 1e-4; int a = d->moment_rowadr[i]; for (int r = 0; r < d->moment_rownnz[i]; r++) { int j = d->moment_colind[a + r]; if (!joint[j]) continue; double g = d->actuator_moment[a + r]; e += g * (d->qpos[j] - goal[j]); v += g * d->qvel[j]; if (m->jnt_type[j] == mjJNT_HINGE) size += fabs(g); }
 			b.a[i] = b.seized[i] > 0 ? 1 : b.health[i] * (1 - b.stun[i]) * std::min(1., std::max(0., rest + (kp * e + kd * v) / size)); d->ctrl[i] = b.a[i]; }
 		b.step();

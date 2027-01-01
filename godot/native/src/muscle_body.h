@@ -83,6 +83,7 @@ struct MuscleBody {
 
 	double offLine(double to) const;                                    // how far the hips must turn to face `to`, + to the left
 	static void prepare(mjModel *m, double mu = .9);                    // collision set-up, once per model
+	const mjModel *given = nullptr; mjModel own; std::vector<int> condims; bool gripping = false; void grip(bool twist); void reweighed() { own.stat = given->stat; }      // the model it was given, all shared but how its feet touch the floor
 	bool begun = false; bool init(const mjModel *model); ~MuscleBody();
 	void full(const Vec &qi, double *q);                                // independent joints -> all joints; refreshes gv
 	Vec start(Vec q);                                                   // feet flat on the floor, weight just ahead of the ankles
@@ -103,7 +104,7 @@ struct MuscleBody {
 	void drive();                                                        // run the physics for one tick on the activations already chosen
 public:   // (for the tests)
 	using V2 = Eigen::Vector2d; V2 offC[2], boxLo[2], boxHi[2]; M3 flatR[2]; V3 thrown{0, 0, 0}; double swayed = 0, bent = 0; int knee[2] = {-1, -1}; int bare = 0, caught = 0; double tilt = 0, flatZ = 0, comZ = 0, len = 0, swT = 0, copT = 0; V3 sr, sv, sa; V2 cop0{0, 0}, cop1{0, 0}; double aimYaw = 0;
-	V2 centre(int k) const; void corners(int k, std::vector<V2> &p, double margin) const; V2 capture(const V3 &com, const V3 &vc, double w) const; V2 falling(const V3 &com, const V3 &vc, double w); V2 usedTo[2][2] = {{V2(0, 0), V2(0, 0)}, {V2(0, 0), V2(0, 0)}};      // its usual turning over, for each foot in the air and on landing
+	V2 centre(int k) const; void corners(int k, std::vector<V2> &p, double margin) const; V2 capture(const V3 &com, const V3 &vc, double w) const; bool sound() const; double kneeHas[2] = {1, 1}; V2 falling(const V3 &com, const V3 &vc, double w); V2 usedTo[2][2] = {{V2(0, 0), V2(0, 0)}, {V2(0, 0), V2(0, 0)}};      // its usual turning over, for each foot in the air and on landing
 	void plan(const V3 &com, const V3 &vc, double w); void lift(int k); void land(); bool shouldStep(const V3 &com, const V3 &vc, double w);
 	// Pushed, it weighs up what each choice leads to: foot -1 stays as it is, 0 or 1 steps with that foot, down again after secs. off: how far outside its feet it will be falling by then (m)
 	struct Choice { int foot = -1; double secs = 0, off = 0; }; Choice ifStay(const V2 &xi, double w) const, ifStep(int k, const V2 &xi, double w, double gone = 0) const, choose(const V2 &xi, double w) const; bool swapped = false, hurried = false; void settle(const V3 &com);
