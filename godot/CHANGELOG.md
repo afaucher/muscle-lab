@@ -58,6 +58,7 @@ the new version and the section becomes the GitHub release notes.
 - The usual walk is practised as the game plays it: a lurch at every step, and knocks, other ways of carrying the arms and stops all at once. Its files are marked by the new rules (`marks 5`), so a walk that copes better can replace the one in the game.
 
 ### Changed
+- The trainers are rebuilt for the new running grip and step planning. Every walk, run and limp keeps its settings but is marked again, and the ones in the game were marked on 100 tries each.
 - Everything about each of your guns (damage, magazine, sound, kick, looks) is in one table, `player/guns.gd`, instead of about thirty lists in ten files. Nothing plays differently.
 - A temperament is one line in a table and a move is one small script, so either can be added without touching the rest. Demons behave exactly as before.
 - Pushed while standing, a demon weighs up staying as he is against stepping with either foot, by where he will be falling when that choice is finished, and moves only if that is better. He may change feet early in the push, steps up to 60 cm back and 70 cm sideways, quicker and with the foot higher, and goes on until he is safe. Before, he took one quick step of at most 32 cm back, chosen by the nearest spot, and then walked on as usual.

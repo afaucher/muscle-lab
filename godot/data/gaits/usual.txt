@@ -1,13 +1,13 @@
 generation 0
 sigma 0.5
-bestscore 17.91632802
-arrived 147 of 200
-speed 0.3173820491
-falls 58% walking straight sideways, 28% too slow, 9% walking straight forwards
+bestscore 17.20080643
+arrived 67 of 100
+speed 0.2890040175
+falls 67% too slow, 24% walking straight sideways, 6% in the bend forwards
 stale 0
 tries 0
 aim 0
-marks 5
+marks 6
 n 53
 names width swing_r swing_l both maxStep crouch lean lift_r lift_l turn legHold speed swingPull swingStiff balance upright aimRate aimLock unload landing ahead_r ahead_l outward_r outward_l copEdge heightHold hipDrop footPush pelvisHold pelvisStiff loadFirst stepEdge backStep backLean economy straight_r straight_l tall_r tall_l sway_r sway_l bend_r bend_l toePress_r toePress_l whole strict reach_r reach_l noHeel_r noHeel_l level arc
 best 0.1629376053 0.4370912705 0.4071217753 0.04 0.3086457024 0.08047340142 0.06885549498 0.04361412121 0.04015522006 0.262390608 0.149862108 0.6087713273 71.68913976 390.5498024 76.8458685 14.79994286 0.4434032714 0.08870731923 0.04484754456 0.5923021106 1.007482748 0.5330298022 1.613745784 1.459273481 0.004467243451 41.3957641 0.001854652213 99.0231931 17.00342713 84.22935938 0.5273800782 0.008503895795 0.3757862913 0.9766286836 0.01762470909 0 0 -0.0109316068 0.003407909925 0.009555131376 -0.0560981634 0.02417749375 0.02103852356 0.001062409036 0.004982854567 0.09653505193 1.225957519 0.9185308386 0.761417175 0.01782688306 0.008352762276 2.755715567 0.246480472
