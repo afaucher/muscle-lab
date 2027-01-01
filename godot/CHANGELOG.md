@@ -7,6 +7,10 @@ the new version and the section becomes the GitHub release notes.
 ## [Unreleased]
 
 ### Added
+- Four-armed man can turn up in a wave from the second hall on, one at a time. He strikes with all four arms. His body is in `bodies/four_arms` and in the packaged game.
+- Different kinds of body can be in one game, each on its own muscles and movements (`tests/test_two_kinds.gd`).
+- The trainer (`coach.ps1`) practises several lessons side by side, and bodies listed in `coach/bodies.txt` as well as the human.
+- `trial.tscn` can measure Four-armed man as an enemy (`four arms`), and `native/tune/blows.cpp` can practise blows with the lower arms (`low_rake` and so on).
 - `tools/trailer.py` films the trailer's shots in the game's own scenes, out of sight, and `tools/trailer_cut.py` edits them together with sound.
 - `lab/push_map.py`: which pushes a body recovers from. It is pushed on the chest from eight sides, harder and harder, standing, walking and running, twelve times each, and the result is drawn as a map. It can also push one shoulder, which twists him, or trip him.
 - `lab/learn/`: a trainer on the graphics card. A body practises getting up thousands of times at once, on its own muscles, and it stops by itself while a game is open. First tried on Four-armed man; not in the game.

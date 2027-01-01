@@ -11,7 +11,7 @@ struct Arms : MuscleBody::Extra {
 	using V3 = Eigen::Vector3d; using M3 = Eigen::Matrix3d; using Vec = Eigen::VectorXd;
 	enum Act { REST, STRIKE, AIM, FETCH }; enum Weapon { BARE, CLUB, GUN };
 	MuscleBody &b; mjModel *own; mjData *k;                               // this body's private model, so a weapon can weigh its hand down; k: scratch, for working out poses
-	Act act = REST; int side = 0, armed = 0; Weapon weapon = BARE; double t = 0, pace = 1; bool brace = false; V3 target{0, 0, 0};   // side 0 = right; armed = the hand with the weapon; brace = other hand steadies the gun
+	Act act = REST; int side = 0, armed = 0; Weapon weapon = BARE; double t = 0, pace = 1; bool brace = false; V3 target{0, 0, 0};   // side 0 = right, 1 = left, 2 and 3 the lower pair; armed = the hand with the weapon; brace = other hand steadies the gun
 	double nearT = 0, topSpeed = 0, nearest = 9, hitSpeed = 0, aimError = 90, behind = 0, short_ = 0; bool hit = false; double touch = -1; double hitRadius = .22, gunKg = 1.15, fore = 0; V3 gunMouth{.05, -.17, 0}; double tilt = 0; M3 barrel() const;   // fore: how far ahead the other hand holds a long gun, 0 for a pistol
 	double hitRadius_ = 0; V3 hitAt{0, 0, 0};   // short_: how far out of reach the target was (m)
 	Arms(MuscleBody &body, mjModel *model); ~Arms();
@@ -24,9 +24,10 @@ struct Arms : MuscleBody::Extra {
 	void tasks(MuscleBody &b) override; void after();                      // after(): call once per tick, to see what the blow did
 	V3 grip(int side, const mjData *d) const; V3 tip(int side, const mjData *d) const; V3 along(int side, const mjData *d) const; V3 grip(int s) const { return grip(s, b.d); } V3 tip(int s) const { return tip(s, b.d); } V3 along(int s) const { return along(s, b.d); }
 	V3 muzzle() const, aim() const; M3 hand(int side, const mjData *d) const; void recoil(double newtonSeconds); static Move swipe(), overhead(), backhand(), jab(), clubSwing();
-	int bHand[2], bShoulder[2]; std::vector<int> armJ[2]; int jTwist = -1, jLean = -1; double twist = 0, lean = 0;  // add twist and lean to the target pose
+	int many = 2, bHand[4], bShoulder[4]; std::vector<int> armJ[4];      // how many arms it has: the third and fourth are a lower pair, right and left
+	 int jTwist = -1, jLean = -1; double twist = 0, lean = 0;  // add twist and lean to the target pose
 private:
 	void seek(const V3 &lead, double most); bool coming = false; double raw[7] = {0}; V3 shWas{0, 0, 0}, shV{0, 0, 0}; int seekIn = 0;
-	Move mv; Vec gvk, calm; Vec from[2], goalQ[2], q0; V3 lastTip{0, 0, 0}, nudge{0, 0, 0}; bool haveTip = false; double m0[2], ip0[2][3], iq0[2][4], in0[2][3];
+	Move mv; Vec gvk, calm; Vec from[4], goalQ[4], q0; V3 lastTip{0, 0, 0}, nudge{0, 0, 0}; bool haveTip = false; double m0[4], ip0[4][3], iq0[4][4], in0[4][3];
 	void track(int s, const Vec &q, const Vec &v, const Vec &a, double kp, double w); double reach(int s, Vec &q, const V3 &at, int what, const V3 *dir, int rounds, double tw, double ln); void pose(const Vec &body, int s, const Vec &arm, double tw, double ln);
 };

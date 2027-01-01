@@ -12,7 +12,8 @@ var KINDS := {
 	"shotgun": func(): _enter("shotgun"),
 	"half": func(): _enter_torn("bare"),
 	"half, pistol": func(): _enter_torn("gun"),
-	"two-headed": func(): _enter_two("bare")}
+	"two-headed": func(): _enter_two("bare"),
+	"four arms": func(): _enter("bare", null, DemonView.FOUR)}
 const LIMIT := 90.0      # seconds, and it is called off
 var man: Gunner; var bill := 0.0; var how := {}; var born_at := {}; var gone := []; var to_come := 0; var kind := ""; var up_to := 3; var died_at := -1.0; var began_at := 0.0; var heads := {}; var guess := []
 

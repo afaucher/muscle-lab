@@ -19,6 +19,6 @@ func _ready() -> void:
 			if t[1] == 0.0 and k > 60: break
 		var at: Vector3 = b.bone_middle(0) - from; print("  %-22s %s%s  moved %.2f m  tick %.2f ms (real time is under 10)" % [t[0], "fell after %.1f s" % fell if fell >= 0.0 else "stayed up", ", arrived in %.1f s" % arrived if arrived >= 0.0 else "", at.length(), b.status().ms_per_tick])
 	print(b.status()); get_tree().quit()
-func _pose(b: Demon, t: float) -> void: b.set_pose(Menace.pose(t, 0.0, true), 0.05)
+func _pose(b: Demon, t: float) -> void: b.set_pose(Menace.pose(t, 0.0, true, 0.0, DemonView.home.ends_with("four_arms")), 0.05)
 var sk := Skeleton3D.new()
 func _go(b: Demon, n: int, _l: Dictionary) -> void: b.advance(n); b.sync(); b.show_on(sk, 1.0)

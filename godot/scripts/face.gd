@@ -66,8 +66,8 @@ static func fit(a: Array, ids: PackedInt32Array, parts: Array) -> Array:
 	a[Mesh.ARRAY_COLOR] = C; a[Mesh.ARRAY_VERTEX] = P; return a
 
 ## The same for the bones: only the jawbone moves, as a whole.
-static func fit_bones(a: Array) -> Array:
-	_load(); var c: PackedFloat32Array = a[Mesh.ARRAY_CUSTOM0]; var j: int = _shared.jaw[0]
+static func fit_bones(a: Array, head := -1) -> Array:      # head: where the points of the skull begin, on a body of another make
+	_load(); var c: PackedFloat32Array = a[Mesh.ARRAY_CUSTOM0]; var j: int = _shared.jaw[0] if head < 0 else head      # the jawbone comes first
 	for k in range(j, j + int(_shared.jaw[1])): c[4 * k + 3] = 1.0
 	a[Mesh.ARRAY_CUSTOM0] = c; return a
 
@@ -90,7 +90,7 @@ func dead() -> void: alive = false; _scream = 0.0; _bite = -1.0; _gasp = -1.0
 func restore() -> void:
 	alive = true; _snarl = 0.0; _scream = 0.0; _bite = -1.0; _gasp = -1.0; _pain = 0.0; _slack = 0.0; gone_share = 0.0; _over = false; _stem = 0; _gone.clear(); holes.clear(); _in.clear(); _craters.clear(); _paths.clear(); _scalp.clear(); _mouth.set_instance_shader_parameter("life", 1.0)
 	if _brain: _brain.queue_free(); _brain = null
-	if _broken: _broken.shader = DemonView.shared.bone; _broken = null
+	if _broken: _broken.shader = view.shared.bone; _broken = null
 	for g in _bits: if is_instance_valid(g): g.queue_free()
 	_bits.clear(); step(0.0)
 
@@ -180,7 +180,7 @@ static func _brain_look() -> Shader:      # kept, or it goes with the last brain
 	return _shared.look
 func _crackable() -> void:
 	if _broken == null:   # only a broken skull pays for the version of the bone shader that can have holes
-		if not _shared.has("broken"): var s := Shader.new(); s.code = DemonView.shared.bone.code.replace("shader_type spatial;", "shader_type spatial;\n#define CRACK\nrender_mode cull_disabled;"); _shared.broken = s
+		if not _shared.has("broken"): var s := Shader.new(); s.code = view.shared.bone.code.replace("shader_type spatial;", "shader_type spatial;\n#define CRACK\nrender_mode cull_disabled;"); _shared.broken = s
 		_broken = view.bone.material_override
 		if view.cuts.is_empty(): _broken.shader = _shared.broken
 

@@ -1,4 +1,7 @@
 #include "abilities.h"
+#include <cstdint>
+#include <mutex>
+#include <map>
 #include <algorithm>
 #include <cmath>
 using namespace Eigen; using namespace std; typedef map<string, double> Pose;
@@ -56,12 +59,17 @@ void stage(int at, MuscleBody &b, const VectorXd &health, const VectorXd &seized
 }
 Abilities raw(MuscleBody &b, const VectorXd &health, const VectorXd &seized) { Abilities r{}; for (int i = 0; i < STAGES; i++) stage(i, b, health, seized, r); return r; }
 }
-static Abilities whole; static bool known = false;
-void measureWhole(const mjModel *m, const vector<double> &stand) { if (known) return; MuscleBody b; b.init(m); VectorXd q = Map<const VectorXd>(stand.data(), stand.size()); b.start(q); whole = raw(b, VectorXd::Ones(b.nu), VectorXd::Zero(b.nu)); known = true; }
+static std::map<uint64_t, Abilities> wholes; static std::mutex wholesLock;      // what each kind of body can do unhurt
+static uint64_t kindOf(const mjModel *m) { uint64_t h = 1469598103934665603ull; for (int i = 0; i < m->nnames; i++) h = (h ^ (unsigned char)m->names[i]) * 1099511628211ull; return h; }      // told apart by the names of its parts: every copy of a model has the same
+void measureWhole(const mjModel *m, const vector<double> &stand) { const uint64_t kind = kindOf(m); { std::lock_guard<std::mutex> l(wholesLock); if (wholes.count(kind)) return; } MuscleBody b; b.init(m); VectorXd q = Map<const VectorXd>(stand.data(), stand.size()); b.start(q); const Abilities w = raw(b, VectorXd::Ones(b.nu), VectorXd::Zero(b.nu)); std::lock_guard<std::mutex> l(wholesLock); wholes[kind] = w; }
+static Abilities wholeOf(MuscleBody &b) {
+	const uint64_t kind = kindOf(b.m); { std::lock_guard<std::mutex> l(wholesLock); auto f = wholes.find(kind); if (f != wholes.end()) return f->second; }
+	const Abilities w = raw(b, VectorXd::Ones(b.nu), VectorXd::Zero(b.nu)); std::lock_guard<std::mutex> l(wholesLock); return wholes[kind] = w;
+}
 static Abilities compare(MuscleBody &b, Abilities r) {
-	if (!known) { whole = raw(b, VectorXd::Ones(b.nu), VectorXd::Zero(b.nu)); known = true; } const Abilities &w = whole; auto f = [](double x, double y) { return y > 1e-9 ? min(1., x / y) : 0; };
+	const Abilities w = wholeOf(b); auto f = [](double x, double y) { return y > 1e-9 ? min(1., x / y) : 0; };
 	for (int z = 0; z < 2; z++) { r.leg[z] = f(r.support[z], w.support[z]); r.step[z] = f(r.step[z], w.step[z]); r.reach[z] = f(r.lift[z], w.lift[z]); r.swing[z] = f(r.side[z], w.side[z]); r.grip[z] = f(r.squeeze[z], w.squeeze[z]); } r.upright = f(r.trunk, w.trunk); return r;
 }
 Abilities measure(MuscleBody &b) { return compare(b, raw(b, b.health, b.seized)); }
-Abilities unhurt(MuscleBody &b) { compare(b, Abilities{}); return compare(b, whole); }
+Abilities unhurt(MuscleBody &b) { return compare(b, wholeOf(b)); }
 bool measureSome(MuscleBody &b, int &at, Abilities &part, Abilities &out) { stage(at, b, b.health, b.seized, part); if (++at < STAGES) return false; out = compare(b, part); at = -1; return true; }

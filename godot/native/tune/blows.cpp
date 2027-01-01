@@ -15,7 +15,7 @@
 #include <thread>
 #include <vector>
 using V3 = Eigen::Vector3d; using Eigen::VectorXd; using Eigen::MatrixXd; using namespace std; typedef Move::Key K; typedef chrono::steady_clock Clock;
-static mjModel *BASE; static VectorXd STAND; static vector<K> K0; static const int N = 46; static const double GOOD = 4;
+static mjModel *BASE; static VectorXd STAND; static vector<K> K0; static const int N = 46; static const double GOOD = 4; static bool LOW = false;      // LOW: "low_rake" and so on, the same blow with the lower pair of arms of a body that has one
 static map<string, vector<K>> START = {{"rake", {{.45,{0,125,-30,118,15,0,-28},-26,8},{.75,{-8,132,-35,118,15,0,-30},-30,9},{.93,{70,98,10,34,25,0,0},8,-14},{1.15,{115,42,38,34,45,0,25},28,-22},{1.5,{112,36,35,45,50,0,15},20,-15},{2.2,{64,50,15,75,45,0,-8},0,0}}},
 	{"overhead", {{.45,{50,150,5,100,0,0,-20},-10,12},{.75,{50,158,5,105,0,0,-25},-12,13},{.92,{80,95,10,28,10,0,0},4,-14},{1.12,{85,40,15,25,20,0,15},10,-24},{1.4,{85,35,15,35,25,0,10},8,-18},{2.1,{64,50,15,75,45,0,-8},0,0}}},
 	{"backhand", {{.4,{128,90,55,115,60,0,15},24,2},{.68,{130,94,58,118,60,0,18},28,2},{.86,{55,88,10,35,30,0,-5},0,-8},{1.05,{-12,86,-20,25,10,0,-15},-24,-6},{1.4,{-8,75,-15,40,20,0,-10},-16,-4},{2.0,{64,50,15,75,45,0,-8},0,0}}},
@@ -27,7 +27,7 @@ static Move unpack(const VectorXd &p) {
 }
 struct Out { double score = 0, speed = 0; bool good = false; const char *why = ""; };
 static Out blow(const VectorXd &p, int seed) {
-	mt19937 r(seed * 7919 + 13); uniform_real_distribution<double> u; Out o; mjModel *m = mj_copyModel(nullptr, BASE); { MuscleBody b; b.init(m); b.touch.init(m); b.start(STAND); b.autostep = false; Arms a(b, m); Move mv = unpack(p); VectorXd hold = b.qr; int side = seed & 1; const char *z = side ? "_l" : "_r", *y = side ? "_r" : "_l";
+	mt19937 r(seed * 7919 + 13); uniform_real_distribution<double> u; Out o; mjModel *m = mj_copyModel(nullptr, BASE); { MuscleBody b; b.init(m); b.touch.init(m); b.start(STAND); b.autostep = false; Arms a(b, m); Move mv = unpack(p); VectorXd hold = b.qr; int side = (seed & 1) + (LOW ? 2 : 0); const char *z = side ? "_l" : "_r", *y = side ? "_r" : "_l";
 		for (const char *w : {z, y}) { struct { const char *n; double v; } J[] = {{"shoulder_elv", w == y ? 60 + 30 * u(r) : 40 + 30 * u(r)}, {"elbow_flexion", 45 + 50 * u(r)}, {"elv_angle", 50 + 30 * u(r)}}; for (auto &e : J) { int j = b.jointIndex(string(e.n) + w); if (j >= 0) hold[j] = e.v / 57.3; } }
 		VectorXd q = hold; for (int i = 0; i < 50; i++) b.tick(hold, 0); double D = .40 + .16 * u(r), X = .12 * (u(r) - .5) * 2, Z = 1.28 + .16 * u(r); a.strike(mv, side, V3(X, -D, Z)); bool up = true; double sway = 0; int T = int(mv.keys.back().t * 100) + 40;
 		for (int i = 0; i < T && up; i++) { q = hold; q[a.jTwist] += a.twist; q[a.jLean] += a.lean; b.tick(q, 0); a.after(); sway = max(sway, b.comerr.head<2>().norm()); if (!(b.d->subtree_com[2] > .78)) up = false; }
@@ -36,7 +36,7 @@ static Out blow(const VectorXd &p, int seed) {
 }
 int main(int c, char **v) {
 	if (c < 6) return 1; BASE = mj_loadModel(v[1], nullptr); if (!BASE) { printf("cannot open %s\n", v[1]); return 1; } MuscleBody::prepare(BASE); mju_user_warning = [](const char *) {}; { ifstream f(v[2]); vector<double> q; double x; while (f >> x) q.push_back(x); STAND = Eigen::Map<VectorXd>(q.data(), q.size()); }
-	string kind = v[3], file = string(v[5]) + "/" + kind + ".txt"; if (!START.count(kind)) return 1; K0 = START[kind]; double mins = atof(v[4]); int TH = getenv("THREADS") ? atoi(getenv("THREADS")) : 0; if (TH < 1) TH = max(1u, thread::hardware_concurrency()); int seed0 = getenv("SEED") ? atoi(getenv("SEED")) : 1;
+	string kind = v[3], file = string(v[5]) + "/" + kind + ".txt"; LOW = kind.rfind("low_", 0) == 0; const string like = LOW ? kind.substr(4) : kind; if (!START.count(like)) return 1; K0 = START[like]; double mins = atof(v[4]); int TH = getenv("THREADS") ? atoi(getenv("THREADS")) : 0; if (TH < 1) TH = max(1u, thread::hardware_concurrency()); int seed0 = getenv("SEED") ? atoi(getenv("SEED")) : 1;
 	auto all = [&](const vector<VectorXd> &X, int s0, int n) { vector<vector<Out>> R(X.size(), vector<Out>(n)); atomic<int> next{0}; int tot = X.size() * n; vector<thread> th; for (int t = 0; t < TH; t++) th.emplace_back([&] { for (int j; (j = next++) < tot;) R[j / n][j % n] = blow(X[j / n], s0 + j % n); }); for (auto &t : th) t.join(); return R; };
 	VectorXd best = VectorXd::Zero(N), mean; double sg = .5; int gen = 0; { ifstream f(file); string l; while (getline(f, l)) { istringstream s(l); string k; s >> k; if (k == "best") for (int i = 0; i < N; i++) s >> best[i]; if (k == "generation") s >> gen; } } if (gen) sg = .3; mean = best;
 	auto judge = [&](const VectorXd &x, int s0, int n, double &speed, int &good, map<string, int> &why) { auto R = all({x}, s0, n); double s = 0; speed = 0; good = 0; for (auto &o : R[0]) { s += o.score / n; speed += o.speed / n; good += o.good; if (!o.good) why[o.why]++; } return s; };

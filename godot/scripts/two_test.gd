@@ -19,7 +19,7 @@ func _ready() -> void:
 			for i in 60: d.body.advance(2); d.body.sync(); d.refresh(1.0); th.show_now(0.02)
 		_ok("Both out: dead", done[0] == 1 and d.heads_left() == 0)
 		var L := d.limb_on(d.to_global(Vector3(0, 1.5, 0)) + out * 2.0, -out, 5.0); _ok("No neck in the middle", L.is_empty() or L.name != "neck")
-	d.restore(); _ok("One head again after a new start", d.twin == null and d.outer.mesh == DemonView.shared.outer and d.plan == BodyPlan.human)
+	d.restore(); _ok("One head again after a new start", d.twin == null and d.outer.mesh == d.shared.outer and d.plan == BodyPlan.human)
 	d.grow_head(); d.halve(); _ok("Cut in two, it keeps both heads", d.heads_left() == 2 and d.plan.legs.is_empty()); d.body.sync()
 	var n2 = d.twin.necks[1]; var t := Time.get_ticks_usec(); for i in 200: d.twin.show_now(0.01)
 	print("showing both costs %.2f ms a frame" % ((Time.get_ticks_usec() - t) / 200000.0)); print("%d wrong" % bad); get_tree().quit(1 if bad else 0)

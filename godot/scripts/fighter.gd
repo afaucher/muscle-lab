@@ -62,7 +62,8 @@ func reach(attack: String) -> float: return attacks[attack].range
 
 func start(attack: String, which: int, at: Vector3, pace := 1.0) -> bool:
 	if demon.body.is_limp() or doing != "": return false
-	side = which; doing = attack; _told = false; demon.eyes.attack(); demon.face.strain(1.0, 1.1); demon.body.strike(attacks[attack], which, demon.to_local(at), pace); return true
+	side = which; doing = attack; _told = false; demon.eyes.attack(); demon.face.strain(1.0, 1.1); demon.body.strike(attacks[attack], which + 2 if demon.four_arms() and attack in LOW and randf() < 0.5 else which, demon.to_local(at), pace); return true
+const LOW := ["swipe", "backhand", "jab"]      # the blows a lower pair of arms lands as well as the upper one: at least 38 of 40
 
 ## Reach for a place with a free hand and hang on to it. The arm is posed by the walk (Menace.Gait); once the hand is there, it pulls.
 ## With a body to hold (Mind.you.body) it takes the nearest part of it and goes where that goes.

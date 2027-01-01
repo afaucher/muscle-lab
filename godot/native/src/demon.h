@@ -20,7 +20,7 @@ struct Anatomy {                                                        // share
 };
 class Demon : public godot::RefCounted {
 	GDCLASS(Demon, godot::RefCounted)
-	mjModel *own = nullptr; MuscleBody b; Arms *arms = nullptr; Crawler *crawler = nullptr; Eigen::Vector3d proneAt{0, 0, 0}; bool ok = false; Eigen::VectorXd target, home; double drop = 0; int ticks = 0; double ms = 0;
+	const Anatomy *A = nullptr; mjModel *own = nullptr; MuscleBody b; Arms *arms = nullptr; Crawler *crawler = nullptr; Eigen::Vector3d proneAt{0, 0, 0}; bool ok = false; Eigen::VectorXd target, home; double drop = 0; int ticks = 0; double ms = 0;
 	std::vector<godot::Transform3D> prev, cur, shown;                    // per drawn bone, in Godot axes
 	struct State { double health = 1, seized = 0, act = 0, shownAct = -1; float bulge = 0; double cutAge = 9; godot::Vector3 x, v, at, vel; bool first = true; godot::Vector4 sent, drive; };
 	struct Lost { int limb; godot::Vector3 at, dir; }; std::vector<Lost> lost; std::vector<int> limbOf; bool off(int limb, const godot::Vector3 &rest, bool bone = false) const; void halve(double y); void whole_again(); std::vector<double> carry; int bNeck = -1, bSkull = -1; std::vector<int> neckParts; double necks = 1, eager = 0; Eigen::Vector3d lookAt{0, -3, 1.6}, ang{0, 0, 0}, angV{0, 0, 0}; void turnHead(std::vector<godot::Transform3D> &t); void aimHead(); // the head's own turn against the chest: yaw, pitch, roll

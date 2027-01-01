@@ -14,7 +14,7 @@ func _ready() -> void:
 	await _run(0.5); await _shot("shot", cam.global_position, 1.0)
 	d.body.limp(true); await _run(1.5); await _shot("down", Vector3(-1.4, 1.3, 1.6), 0.3); get_tree().quit()
 func _run(s: float) -> void:
-	for k in int(s / 0.02): d.gather(0.02); d.launch(func(v, t): v.body.set_pose(Menace.pose(t, 0.0, true, 1.0 if v.body.walking().going else 0.0), 0.05)); if k % 5 == 0: await get_tree().process_frame
+	for k in int(s / 0.02): d.gather(0.02); d.launch(func(v, t): v.body.set_pose(Menace.pose(t, 0.0, true, 1.0 if v.body.walking().going else 0.0, true), 0.05)); if k % 5 == 0: await get_tree().process_frame
 	d.body.sync(); d.refresh(1.0)
 func _shot(name_: String, from: Vector3, up: float) -> void:
 	var at := d.to_global(d.body.bone_middle(0)); at.y = up; cam.position = from; cam.look_at(at); d.eyes.look = from

@@ -57,7 +57,7 @@ func setup(v: DemonView) -> void:
 	web = Web.new(); add_child(web); web.setup(self); show_now(0.0)
 ## Give the body back its one head.
 func leave() -> void:
-	view.outer.mesh = DemonView.shared.outer; view.inner.mesh = DemonView.shared.inner; view.bone.mesh = DemonView.shared.bones; view.eyes.visible = true; view.face.visible = true; view.twin = null; queue_free()
+	view.outer.mesh = view.shared.outer; view.inner.mesh = view.shared.inner; view.bone.mesh = view.shared.bones; view.eyes.visible = true; view.face.visible = true; view.twin = null; queue_free()
 
 ## Once a frame, after the body has moved. dt: game time.
 func show_now(dt: float) -> void:
@@ -88,24 +88,26 @@ func near(at: Vector3, r: float) -> Array:
 
 ## One neck and its head. Looks enough like a DemonView for DemonFace to work with it.
 class Neck extends Node3D:
+	var shared: Dictionary:
+		get: return up.view.shared
 	var up: TwoHeads; var k := 0; var carry: Dictionary; var skel := Skeleton3D.new(); var outer := MeshInstance3D.new(); var inner := MeshInstance3D.new(); var bone := MeshInstance3D.new(); var head := Node3D.new(); var eyes := DemonEyes.new(); var face := DemonFace.new()
 	var own := {}; var wounded := {}; var cuts := []; var parts: Array; var body: Demon; var head_bone := 0; var state: ImageTexture; var S: Transform3D
 	var alive := true; var turn := Vector3.ZERO; var bow := Vector3.ZERO      # head on neck and neck on shoulders: nod, turn, tilt
 	var look := Vector3(0, 1.5, 3); var rage := 0.0; var gone := 0.0; var clock := 0.0; var flesh: ShaderMaterial; var bare := {}; var T := Transform3D(); var N := Transform3D(); var _swing := Vector3.ZERO; var _speed := Vector3.ZERO; var H := Transform3D(); var hurt := {}; var chips := []; var blind := []; var was := Vector3.ZERO; var went := Vector3.ZERO; var nape := Vector3.ZERO; var base := Vector3.ZERO; var few := PackedInt32Array()
 	func setup(u: TwoHeads, i: int) -> void:
 		face.brain_gone.connect(func(): up.lose(k)); up = u; k = i; carry = TwoHeads.CARRY[i]; S = TwoHeads.stiff(carry); var v := u.view; parts = v.parts; body = v.body; head_bone = v.head_bone; add_child(skel); add_child(head); var bl := body.bones(); for b in bl: skel.add_bone(b.n)
-		state = ImageTexture.create_from_image(Image.create_from_data(parts.size(), 2, false, Image.FORMAT_RGBAF, body.state_bytes(false))); var mm := ShaderMaterial.new(); mm.shader = DemonView.shared.merged; mm.set_shader_parameter("state", state); flesh = mm; var bm := ShaderMaterial.new(); bm.shader = DemonView.shared.bone
+		state = ImageTexture.create_from_image(Image.create_from_data(parts.size(), 2, false, Image.FORMAT_RGBAF, body.state_bytes(false))); var mm := ShaderMaterial.new(); mm.shader = up.view.shared.merged; mm.set_shader_parameter("state", state); flesh = mm; var bm := ShaderMaterial.new(); bm.shader = up.view.shared.bone
 		var m: Dictionary = TwoHeads.made.necks[i]
 		for q in [[outer, m.outer, mm], [inner, m.inner, mm], [bone, m.bone, bm]]: q[0].mesh = q[1]; q[0].material_override = q[2]; _hang(q[0])
 		head.add_child(eyes); eyes.style = "frantic"; head.add_child(face); face.setup(self, 11 + 7 * i + 31 * (up.view.get_index() % 50)); inner.visible = false; inner.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; base = TwoHeads.bend(Vector3(0, 1.40, -0.02), carry); nape = S * Vector3(0, 1.545, -0.005)
 		for q in bl.size(): if not (bl[q].n.get_slice("_", 0) in ["femur", "tibia", "patella", "talus", "calcn", "toes", "ulna", "radius", "lunate", "thirdmc"]): few.append(q)
 		for j in parts.size(): if parts[j].n.begins_with("Palpebral part") or carry.bare.any(func(w): return parts[j].n.begins_with(w[0]) and (w[1] == "" or parts[j].side == w[1])): bare[j] = true
 		blind = [TwoHeads.made.skip.heads.duplicate(), TwoHeads.made.skip.necks.duplicate()]; for j in bare: blind[0][j] = 1; blind[1][j] = 1
-	func _hang(o: MeshInstance3D) -> void: o.skin = DemonView.shared.skin; skel.add_child(o); o.skeleton = o.get_path_to(skel); o.custom_aabb = AABB(Vector3(-12, -0.3, -12), Vector3(24, 2.8, 24))
+	func _hang(o: MeshInstance3D) -> void: o.skin = up.view.shared.skin; skel.add_child(o); o.skeleton = o.get_path_to(skel); o.custom_aabb = AABB(Vector3(-12, -0.3, -12), Vector3(24, 2.8, 24))
 	func _open(i: int) -> MeshInstance3D:
 		if not own.has(i):
 			var pm: Dictionary = TwoHeads.made.necks[k].part; if not pm.has(i): var fl := Mesh.ARRAY_CUSTOM_RGBA_FLOAT; var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, Demon.bend_mesh(DemonFace.fit(body.part_mesh(i), [i], parts), TwoHeads._q(carry), 0, 0, -1), [], {}, fl << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT | fl << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT | fl << Mesh.ARRAY_FORMAT_CUSTOM2_SHIFT); pm[i] = m
-			var o := MeshInstance3D.new(); o.mesh = pm[i]; o.material_override = DemonView.shared.hurt; _hang(o); own[i] = o
+			var o := MeshInstance3D.new(); o.mesh = pm[i]; o.material_override = up.view.shared.hurt; _hang(o); own[i] = o
 		inner.visible = true; return own[i]
 	# ---- being shot. The physics has one head, in the middle; a shot at one of these is looked up there, as if this head were in its place
 	func _to(b: int, S_: Transform3D, H_: Transform3D) -> Transform3D: return body.bone_pose(b) * body.bind(b) * (H_ * S_).affine_inverse()

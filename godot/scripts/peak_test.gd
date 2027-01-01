@@ -40,9 +40,9 @@ func _say(what: String) -> void: _timed("say", func(): super._say(what))
 func _pieces_of_enter() -> void:
 	var d: DemonView = demons[0]; for q in demons: if q.dead: d = q
 	print("sending in one that has %d opened parts, %d cuts:" % [d.own.size(), d.cuts.size()]); d.body.sync(); _did = []
-	for q in [["restore", d.restore], ["restore again", d.restore], ["body.reset", d.body.reset], ["face.restore", d.face.restore], ["spots", _spots], ["path", func(): Crowd.path(d.position, eye)], ["bump", _bump.bind(d)], ["set eyes", d.set_eyes.bind("smoky")], ["hold club", d.fighter.hold.bind("club")], ["hold gun", d.fighter.hold.bind("gun")], ["hold rifle", d.fighter.hold.bind("rifle")], ["hold shotgun", d.fighter.hold.bind("shotgun")], ["forget", d.mind.forget], ["one new part", func(): d._open(range(d.parts.size()).filter(func(i): return not DemonView.shared.part.has(i))[0])], ["another", func(): d._open(range(d.parts.size()).filter(func(i): return not DemonView.shared.part.has(i))[0])]]:
+	for q in [["restore", d.restore], ["restore again", d.restore], ["body.reset", d.body.reset], ["face.restore", d.face.restore], ["spots", _spots], ["path", func(): Crowd.path(d.position, eye)], ["bump", _bump.bind(d)], ["set eyes", d.set_eyes.bind("smoky")], ["hold club", d.fighter.hold.bind("club")], ["hold gun", d.fighter.hold.bind("gun")], ["hold rifle", d.fighter.hold.bind("rifle")], ["hold shotgun", d.fighter.hold.bind("shotgun")], ["forget", d.mind.forget], ["one new part", func(): d._open(range(d.parts.size()).filter(func(i): return not d.shared.part.has(i))[0])], ["another", func(): d._open(range(d.parts.size()).filter(func(i): return not d.shared.part.has(i))[0])]]:
 		var t0 := Time.get_ticks_usec(); q[1].call(); print("   %-14s %.1f ms" % [q[0], (Time.get_ticks_usec() - t0) / 1000.0])
-func _enter(weapon: String, at = null) -> void: _timed("enter " + weapon, func(): super._enter(weapon, at))
+func _enter(weapon: String, at = null, kind := DemonView.home) -> void: _timed("enter " + weapon, func(): super._enter(weapon, at, kind))
 func _enter_torn(what := "gun", at_ = null) -> void: _timed("torn " + what, func(): super._enter_torn(what, at_))
 func _enter_two(what := "bare", at_ = null) -> void: _timed("two " + what, func(): super._enter_two(what, at_))
 func _pull(at = null) -> void: _timed("shot %d" % tool, func(): super._pull(at))

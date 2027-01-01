@@ -21,7 +21,7 @@ func _ready() -> void:
 				d.body.walk_to(to, 0.0, 0.15); d.body.look_at_point(c2 + Vector3(0, 1.4, 0), 1.0)
 				if d.body.is_limp(): q.end = "fell"
 				elif t > 60.0: q.end = "slow"
-			d.gait_mix = 1.0 if t > 1.0 else 0.0; var w: Dictionary = Menace.pose(t, d.beat, true, d.gait_mix)
+			d.gait_mix = 1.0 if t > 1.0 else 0.0; var w: Dictionary = Menace.pose(t, d.beat, true, d.gait_mix, d.four_arms())
 			if style != "none":
 				var walk: Dictionary = d.manner.add(w, t, 0.02, d, 5.0, 1.0); if walk.size(): d.body.set_walk(walk)
 				elif style != "any" and not q.sent: q.sent = true; var wk: Dictionary = Menace.styles[style].walk.duplicate(); if over: wk.merge(over, true); wk["_"] = 0; d.body.set_walk(wk)

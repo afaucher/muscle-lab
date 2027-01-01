@@ -135,7 +135,7 @@ func _live(q: Dictionary, t: Array, c: float) -> void:
 	if q.kind == "shove" and c > 1.5 and not q.pushed: q.pushed = true; q.from = c; push(d, TAU * q.n / 8.0, SHOVE)
 	if c > 0.5 and not q.kind in ["stand", "shove"] and not (q.kind == "up" and not q.pushed):
 		d.face.step(0.02); d.mind.think(); if q.kind in ["hurry", "run"]: d.manner.fast = true; d.manner.dash = 1.0 if q.kind == "run" else 0.0
-	var w := d.body.walking(); d.gait_mix = move_toward(d.gait_mix, 1.0 if w.going or w.phase != "stand" or d.body.arm_state().aiming or d.pulling_up() or q.kind in ["hit", "haul"] else 0.0, 0.03); var pose := Menace.pose(c, d.beat, true, smoothstep(0.0, 1.0, d.gait_mix))
+	var w := d.body.walking(); d.gait_mix = move_toward(d.gait_mix, 1.0 if w.going or w.phase != "stand" or d.body.arm_state().aiming or d.pulling_up() or q.kind in ["hit", "haul"] else 0.0, 0.03); var pose := Menace.pose(c, d.beat, true, smoothstep(0.0, 1.0, d.gait_mix), d.four_arms())
 	if d.gait_mix > 0.0: var walk := d.manner.add(pose, c, 0.02, d, d.fighter.distance(feet), smoothstep(0.0, 1.0, d.gait_mix)); if walk.size(): d.body.set_walk(walk)
 	var low: float = pose.lower; pose.erase("lower"); d.body.set_pose(pose, low); d.due = 0
 

@@ -57,14 +57,19 @@ var gait_mix := 0.0   # 0 standing about, 1 walking
 var posed_at := 0.0   # when it was last told how to hold itself, on its body's clock
 var beat := 0.0   # so a row of them doesn't move in step
 var ready_ok := false
-static var home := _home()      # which body: a folder with demon.mjb and the rest. One kind for the whole program, set before the first setup()
+static var home := _home()      # the usual body: a folder with demon.mjb and the rest
+var kind := home      # and this one's, to be changed before setup()
+const FOUR := "res://bodies/four_arms"
+func four_arms() -> bool: return kind == FOUR
 static func _home() -> String:      # body=four_arms on the command line, for trying one out in the range
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("body=") and FileAccess.file_exists("res://bodies/%s/demon.mjb" % a.substr(5)): return "res://bodies/" + a.substr(5)
 	return "res://data"
 const TICK := 0.01
 
-static var shared := {}   # meshes and shaders, built once however many demons there are
+static var kinds := {}   # for each kind of body its meshes, and the shaders, built once however many demons there are
+var shared := {}         # its own kind's
+const LOOKS := ["hurt", "merged", "bone", "merged_cut", "hurt_cut", "bone_cut"]      # the shaders, the same for all kinds
 
 static func _mesh(a: Array, customs: int) -> ArrayMesh:   # with simpler versions for when it is small on screen
 	var fl := Mesh.ARRAY_CUSTOM_RGBA_FLOAT; var fmt := 0
@@ -72,31 +77,33 @@ static func _mesh(a: Array, customs: int) -> ArrayMesh:   # with simpler version
 	var im := ImporterMesh.new(); im.add_surface(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, null, "", fmt); im.generate_lods(25.0, 60.0, []); return im.get_mesh()
 
 ## The trained movements, as real files: the physics cannot read inside a packaged game, so there they are written out once to the player's own folder.
-static func _unpack() -> void:
-	if shared.has("unpacked") or not OS.has_feature("template"): return
-	shared.unpacked = true
+static func _unpack(dir: String) -> void:
+	if kinds.has(dir) or not OS.has_feature("template"): return
+	var to := "user://movements/" + ("" if dir == "res://data" else dir.get_file() + "/")
 	for sub: String in ["", "gaits/"]:
-		DirAccess.make_dir_recursive_absolute("user://movements/" + sub)
-		for n in DirAccess.get_files_at("res://data/" + sub):
-			if not n.ends_with(".txt"): continue
-			var b := FileAccess.get_file_as_bytes("res://data/" + sub + n); var at := "user://movements/" + sub + n
+		DirAccess.make_dir_recursive_absolute(to + sub)
+		for n in DirAccess.get_files_at(dir + "/" + sub):
+			if not n.ends_with(".txt") and n != "getup.bin": continue
+			var b := FileAccess.get_file_as_bytes(dir + "/" + sub + n); var at := to + sub + n
 			if FileAccess.file_exists(at) and FileAccess.get_file_as_bytes(at) == b: continue
 			var f := FileAccess.open(at, FileAccess.WRITE)
 			if f: f.store_buffer(b); f.close()
 			else: push_error("could not write %s" % at)
 
 func setup() -> bool:
-	_unpack(); body = Demon.new()
-	if not body.setup(home): return false
+	_unpack(kind); body = Demon.new()
+	if not body.setup(kind): return false
 	parts = body.parts(); add_child(skel); add_child(head); var bl := body.bones()
-	if not shared.has("made"):
-		shared.made = true
+	if kinds.has(kind): shared = kinds[kind]
+	else:
 		var skin := Skin.new()
 		for i in bl.size(): skin.add_bind(i, body.bind(i))
 		var src: Shader = load("res://shaders/muscle.gdshader"); var h := ShaderMaterial.new(); h.shader = src; var ms := Shader.new(); ms.code = src.code.replace("#define WOUNDS", "#define MERGED").replace("cull_disabled", "cull_back");
 		var o := PackedInt32Array(); var n := PackedInt32Array()
 		for i in parts.size(): (o if parts[i].x >= 0.03 else n).append(i)
-		shared = {made = true, unpacked = true, skin = skin, hurt = h, merged = ms, bone = load("res://shaders/bone.gdshader"), outer = _mesh(DemonFace.fit(body.merged_mesh(o), o, parts), 3), inner = _mesh(DemonFace.fit(body.merged_mesh(n), n, parts), 3), bones = _mesh(DemonFace.fit_bones(body.merged_bones()), 3), part = {}}
+		shared = {low = {}, names = {}, skin = skin, hurt = h, merged = ms, bone = load("res://shaders/bone.gdshader"), outer = _mesh(DemonFace.fit(body.merged_mesh(o), o, parts), 3), inner = _mesh(DemonFace.fit(body.merged_mesh(n), n, parts), 3), bones = _mesh(DemonFace.fit_bones(body.merged_bones(), bl.filter(func(b): return b.n == "head")[0].v[0]), 3), part = {}}
+		for other in kinds.values(): for k in LOOKS: if other.has(k): shared[k] = other[k]
+		kinds[kind] = shared
 	hurt_mat = shared.hurt
 	for i in bl.size(): skel.add_bone(bl[i].n); if bl[i].n == "head": head_bone = i
 	state = ImageTexture.create_from_image(Image.create_from_data(parts.size(), 2, false, Image.FORMAT_RGBAF, body.state_bytes(false))); var mm := ShaderMaterial.new(); mm.shader = shared.merged; mm.set_shader_parameter("state", state); var bm := ShaderMaterial.new(); bm.shader = shared.bone
@@ -181,10 +188,9 @@ func enrage() -> void:
 	if fighter.weapon == "gun": fighter.let_go(); fighter.lost_kind = ""      # it wants its hands on you
 
 ## Share of its muscle, by volume, that is torn through.
-static var _low := {}      # which parts lie below the waist
 func _below(i: int) -> bool:
-	if not _low.has(i): var c := centre(i); _low[i] = c.y < WAIST and absf(c.x) < 0.2
-	return _low[i]
+	var low: Dictionary = shared.low; if not low.has(i): var c := centre(i); low[i] = c.y < WAIST and absf(c.x) < 0.2      # which parts lie below the waist
+	return low[i]
 func lost_flesh() -> float:
 	var hp := body.health(); var all := 0.0; var gone := 0.0
 	var half := halved()
@@ -271,9 +277,10 @@ func come_apart(dir: Vector3, force: float) -> RigidBody3D:
 
 ## The shaders for bodies with something missing. Made once, before the first shot: making them takes a while.
 static func ready_cuts() -> void:
-	if shared.has("merged_cut"): return
-	for q in [["merged_cut", shared.merged.code, "#define MERGED"], ["hurt_cut", shared.hurt.shader.code, "#define WOUNDS"]]: var sh := Shader.new(); sh.code = q[1].replace("cull_back", "cull_disabled").replace(q[2], q[2] + "\n#define SEVER"); shared[q[0]] = sh
-	var bs := Shader.new(); bs.code = shared.bone.code.replace("shader_type spatial;", "shader_type spatial;\n#define CRACK\n#define SEVER\nrender_mode cull_disabled;"); shared.bone_cut = bs
+	if kinds.is_empty() or kinds.values()[0].has("merged_cut"): return
+	var one: Dictionary = kinds.values()[0]
+	for q in [["merged_cut", one.merged.code, "#define MERGED"], ["hurt_cut", one.hurt.shader.code, "#define WOUNDS"]]: var sh := Shader.new(); sh.code = q[1].replace("cull_back", "cull_disabled").replace(q[2], q[2] + "\n#define SEVER"); for s in kinds.values(): s[q[0]] = sh
+	var bs := Shader.new(); bs.code = one.bone.code.replace("shader_type spatial;", "shader_type spatial;\n#define CRACK\n#define SEVER\nrender_mode cull_disabled;"); for s in kinds.values(): s.bone_cut = bs
 
 ## Cut in two at the waist. Everything below is gone; what is left has a stump of spine and its guts hanging out.
 const WAIST := 1.075
@@ -329,10 +336,9 @@ func _show_cuts() -> void:
 	ready_cuts(); if hurt_mat == shared.hurt: hurt_mat = ShaderMaterial.new(); hurt_mat.shader = shared.hurt_cut; for i in own: own[i].material_override = hurt_mat
 	outer.material_override.shader = shared.merged_cut; bone.material_override.shader = shared.bone_cut; _tell_cuts([outer.material_override, hurt_mat, bone.material_override], -1)
 var pieces := []; var hurt_mat: ShaderMaterial
-static var _names := {}
 func _bone(n: String) -> int:
-	if _names.is_empty(): for i in body.bones().size(): _names[body.bones()[i].n] = i
-	return _names.get(n, 0)
+	var names: Dictionary = shared.names; if names.is_empty(): var bl := body.bones(); for i in bl.size(): names[bl[i].n] = i
+	return names.get(n, 0)
 func _copy(src: MeshInstance3D, m: Material, sk: Skeleton3D) -> void:
 	var o := MeshInstance3D.new(); o.mesh = src.mesh; o.skin = shared.skin; o.material_override = m; sk.add_child(o); o.skeleton = o.get_path_to(sk); o.custom_aabb = src.custom_aabb; o.layers = src.layers
 	for k in FOLLOW: var v = src.get_instance_shader_parameter(k); if v != null: o.set_instance_shader_parameter(k, v)

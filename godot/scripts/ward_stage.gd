@@ -102,7 +102,7 @@ func _come_out(d: DemonView, bay: String) -> void:
 func _doors_fly() -> void: ward.burst(); fx.sound("door_open", Vector3(0, 1.2, Ward.ROOM.position.z), 8.0); shake = maxf(shake, 0.8)
 ## Half of one, along the floor under the row on the left. It is slow (about 0.3 m a second), so it starts near.
 func _beneath(weapon: String) -> DemonView:
-	if demons.size() >= pool.size(): _make_room(); return null
+	if _all_out(): _make_room(); return null
 	var had := demons.size(); _enter_torn(weapon, Vector3(-4.36, 0, Ward.bed_z(5) - 0.9)); if demons.size() == had: return null
 	var d: DemonView = demons[-1]; crawls[d] = BENEATH.duplicate(); d.rotation.y = 0.0; _bump(d); return d
 

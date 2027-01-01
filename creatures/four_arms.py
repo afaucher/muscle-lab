@@ -134,7 +134,8 @@ def drawn(m):
         for _,p in bs: p["v"]=[nv,n]
         nv+=n
     print("shading worked out again for",tot,"parts")
-    os.makedirs(OUT,exist_ok=True); st=[]
+    os.makedirs(OUT,exist_ok=True); st=[]; vb=np.vstack(Vb); old_t=D["bones"][T]["v"][0]; Vb=[]; nb=0      # the points of the old chest go: nothing uses them, and the game took ten seconds over them while loading
+    for b in sorted(B,key=lambda b: old_t if b["n"]=="torso" else b["v"][0]): Vb.append(vb[b["v"][0]:sum(b["v"])]); b["v"]=[nb,len(Vb[-1])]; nb+=len(Vb[-1])
     for n,x,t in (("muscle_verts",np.vstack(Vs),"<f4"),("muscle_faces",F,"<u4"),("muscle_skin",np.vstack(Ss),"u1"),("muscle_out",np.concatenate(Os),"i1"),("bone_verts",np.vstack(Vb),"<f4"),("bone_faces",np.vstack(Fb),"<u4")): x.astype(t).tofile(f"{OUT}/{n}.bin"); st.append(f"{n} {x.nbytes/1e6:.1f} MB")
     dep={int(m.eq_obj1id[e]) for e in range(m.neq)}; ind=[j for j in range(m.njnt) if j not in dep]; jn=[Nm(3,j) for j in ind]; old=dict(zip(D["joints"],D["stand"])); stand=[old.get(n,HANG.get(n[4:-2],0) if n.startswith("low_") else 0) for n in jn]
     json.dump(dict(bodies=[Nm(1,i) for i in range(m.nbody)],joints=jn,muscles=list(act),stand=stand,range=m.jnt_range[ind].tolist(),parts=parts,bones=B),open(OUT+"/demon.json","w"),separators=(",",":")); print(len(parts),"drawn parts,",len(twin),"of the second arms,",new_,"reshaped on the longer cage;",len(B),"drawn bones, cage",len(cv),"points |",", ".join(st))

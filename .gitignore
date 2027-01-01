@@ -7,4 +7,8 @@ MUJOCO_LOG.TXT
 coach/
 lab/skeletons/b*.js
 lab/skeletons/m*.js
-godot/bodies/
+godot/bodies/*
+!godot/bodies/four_arms/
+godot/bodies/*/gaits/search/
+godot/bodies/*/gaits/*.state
+godot/bodies/*/gaits/*.try

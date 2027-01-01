@@ -246,7 +246,7 @@ func _spray(at: Vector3, normal: Vector3, d: Vector3, col: Color, size: float, m
 
 func _pose(d: DemonView, t: float) -> void:
 	var dt := Mind.since(d.posed_at, t); d.posed_at = t; var w := d.body.walking(); d.gait_mix = move_toward(d.gait_mix, 1.0 if w.going or w.phase != "stand" or d.body.arm_state().aiming or d.pulling_up() or coming else 0.0, dt * 1.5)
-	var q := Menace.pose(t, d.beat, coming or carry != "bare", smoothstep(0.0, 1.0, d.gait_mix)); 
+	var q := Menace.pose(t, d.beat, coming or carry != "bare", smoothstep(0.0, 1.0, d.gait_mix), d.four_arms()); 
 	if d.gait_mix > 0.0:
 		var walk := d.manner.add(q, t, dt, d, d.fighter.distance(_eye()), smoothstep(0.0, 1.0, d.gait_mix)); if walk.size(): d.body.set_walk(walk)
 	var low: float = q.lower; q.erase("lower"); d.body.set_pose(q, low)

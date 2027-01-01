@@ -57,8 +57,8 @@ func _gone() -> void: leg += 1; fade = 1.0; if leg > 150 and not hosted: trip = 
 
 ## Somebody new, standing still until it is let go. Null when every body is in use: ask again a little later.
 func _put(weapon: String, at: Vector3, why: String) -> DemonView:
-	if demons.size() >= pool.size(): _make_room()
-	if demons.size() >= pool.size() or demons.filter(func(d): return not d.dead).size() >= most + 1: return null
+	if _all_out(): _make_room()
+	if _all_out() or demons.filter(func(d): return not d.dead).size() >= most + 1: return null
 	var had := demons.size(); _enter(weapon, at); if demons.size() == had: return null
 	var d: DemonView = demons[-1]; asleep[d] = why; _face(d, eye); return d
 func _face(d: DemonView, at: Vector3) -> void: d.rotation.y = atan2(at.x - d.position.x, at.z - d.position.z); _bump(d)

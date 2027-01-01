@@ -8,11 +8,12 @@
 #   next shin_r          practise this in the next slice
 #   now shin_r           the same, but break off the slice that is running
 #   slice 8              minutes per slice
-#   threads 20           processor threads to use
+#   threads 20           processor threads to use, all lessons together
+#   lessons 3            how many to practise side by side (left out: one for every 7 threads)
 #   use coach_walk_2.exe a newer trainer from godot\bin (only files named coach_walk_N.exe, coach_crawl_N.exe or coach_arms_N.exe)
 #   pause                do nothing until this line is gone
 #   stop                 finish
-# coach\bodies.txt (optional, read when the coach starts) adds other bodies to the same queue, one per line:
+# coach\bodies.txt (optional, may change at any time) adds other bodies to the same queue, one per line:
 #   four_arms C:\path\to\godot\bodies\four_arms 1.0     a name, its folder (demon.mjb, demon.json, stand.txt, gaits\), how much it matters
 # Its lessons are then called four_arms/up, four_arms/run and so on, everywhere: in the plan, the status and the log.
 # coach\status.txt shows how things stand, coach\log.txt what was done.
@@ -48,16 +49,21 @@ $skills = [ordered]@{
     leg_dead_r = @{ file = "gaits/leg_dead_r.txt"; weight = 0.4; what = "walking on one dead leg" }
 }
 foreach ($k in @($skills.Keys)) { $skills[$k].skill = $k; $skills[$k].model = "godot/data/demon.mjb"; $skills[$k].pose = "godot/data/demon.json"; $skills[$k].stand = "godot/native/stand.txt"; $skills[$k].out = "gaits"; $skills[$k].given = "godot/data/gaits" }
-$bodiesFile = Join-Path $dir "bodies.txt"
-if (Test-Path -LiteralPath $bodiesFile) {   # the same lessons again for every other body, each with its own files
-    $human = @($skills.Keys)
-    foreach ($l in @(Get-Content -LiteralPath $bodiesFile)) {
+$bodiesFile = Join-Path $dir "bodies.txt"; $human = @($skills.Keys); $bodiesRead = "-"; $memory = @{}
+function Bodies {   # the same lessons again for every other body, each with its own files. Looked at before every lesson, so a body can join or leave while the coach runs
+    $text = ""; if (Test-Path -LiteralPath $bodiesFile) { try { $text = @(Get-Content -LiteralPath $bodiesFile) -join "`n" } catch { return } }
+    if ($text -eq $script:bodiesRead) { return }; $script:bodiesRead = $text
+    foreach ($k in @($skills.Keys)) { if ($k -notin $human) { $skills.Remove($k) } }
+    foreach ($l in ($text -split "`n")) {
         if ($l.Trim() -notmatch '^([a-z][a-z0-9_]*)\s+(\S+?)[\\/]?(?:\s+([\d.]+))?$') { continue }
         $name = $Matches[1]; $at = $Matches[2] -replace '\\', '/'; $much = $(if ($Matches[3]) { [double]::Parse($Matches[3], $inv) } else { 1.0 })
         $missing = @("demon.mjb", "demon.json", "stand.txt", "gaits" | Where-Object { -not (Test-Path -LiteralPath "$at/$_") }); if ($missing.Count) { Write-Host "Leaving out ${name}: no $($missing -join ', ') in $at" -ForegroundColor Red; continue }
         foreach ($k in $human) { $skills["$name/$k"] = @{ file = "$at/gaits/$k.txt"; weight = $much * $skills[$k].weight; what = "${name}: $($skills[$k].what)"; skill = $k; model = "$at/demon.mjb"; pose = "$at/demon.json"; stand = "$at/stand.txt"; out = "$at/gaits"; given = "" } }
     }
+    $m = $null; if (Test-Path -LiteralPath $memoryFile) { try { $m = Get-Content -Raw -LiteralPath $memoryFile | ConvertFrom-Json } catch { } }
+    foreach ($k in @($skills.Keys)) { if (-not $memory.ContainsKey($k)) { $memory[$k] = @{ gain = 0.12; slices = 0; last = 0 }; if ($m -and $m.$k) { $memory[$k] = @{ gain = [double]$m.$k.gain; slices = [int]$m.$k.slices; last = [int]$m.$k.last } } } }
 }
+Bodies
 function At($path) { if ([IO.Path]::IsPathRooted($path)) { return $path }; return (Join-Path $here $path) }
 function Rate($name) {   # share of tries that succeed, from the result file; 0 if there is none yet
     $f = At $skills[$name].file; $name = $skills[$name].skill; if (-not (Test-Path -LiteralPath $f)) { return 0.0 }
@@ -68,7 +74,7 @@ function Rate($name) {   # share of tries that succeed, from the result file; 0 
     return [double]$hit.Matches[0].Groups[1].Value / $of
 }
 function ReadPlan {
-    $p = @{ weight = @{}; next = ""; now = ""; slice = 8.0; threads = 0; walk = ""; crawl = ""; arms = ""; pause = $false; stop = $false; text = "" }
+    $p = @{ weight = @{}; next = ""; now = ""; slice = 8.0; threads = 0; lessons = 0; walk = ""; crawl = ""; arms = ""; pause = $false; stop = $false; text = "" }
     if (-not (Test-Path -LiteralPath $planFile)) { return $p }
     try { $lines = @(Get-Content -LiteralPath $planFile) } catch { return $p }
     $p.text = $lines -join "`n"
@@ -78,6 +84,7 @@ function ReadPlan {
         elseif (($w[0] -eq "next" -or $w[0] -eq "now") -and $w.Count -ge 2 -and $skills.Contains($w[1])) { $p[$w[0]] = $w[1] }
         elseif ($w[0] -eq "slice" -and $w.Count -ge 2 -and [double]::TryParse($w[1], 'Float', $inv, [ref]$v)) { $p.slice = [Math]::Min(60, [Math]::Max(1, $v)) }
         elseif ($w[0] -eq "threads" -and $w.Count -ge 2 -and [double]::TryParse($w[1], 'Float', $inv, [ref]$v)) { $p.threads = [int]$v }
+        elseif ($w[0] -eq "lessons" -and $w.Count -ge 2 -and [double]::TryParse($w[1], 'Float', $inv, [ref]$v)) { $p.lessons = [int]$v }
         elseif ($w[0] -eq "use" -and $w.Count -ge 2 -and $w[1] -match '^coach_(walk|crawl|arms)_\d+\.exe$') { $p[$Matches[1]] = $w[1] }
         elseif ($w[0] -eq "pause") { $p.pause = $true } elseif ($w[0] -eq "stop") { $p.stop = $true }
     }
@@ -89,8 +96,6 @@ function Newest($kind, $asked) {   # the trainer to run: the one asked for, or t
     if ($all.Count -eq 0) { throw "There is no coach_${kind} trainer in $Bin" }
     return $all[-1].FullName
 }
-$memory = @{}; foreach ($k in $skills.Keys) { $memory[$k] = @{ gain = 0.12; slices = 0; last = 0 } }
-if (Test-Path -LiteralPath $memoryFile) { try { $m = Get-Content -Raw -LiteralPath $memoryFile | ConvertFrom-Json; foreach ($k in @($skills.Keys)) { if ($m.$k) { $memory[$k] = @{ gain = [double]$m.$k.gain; slices = [int]$m.$k.slices; last = [int]$m.$k.last } } } } catch { } }
 $turn = 0; foreach ($k in $skills.Keys) { $turn = [Math]::Max($turn, $memory[$k].last) }
 $playFile = Join-Path $dir "play.jsonl"; $historyFile = Join-Path $dir "history.csv"
 function Seen {   # what went wrong in the games you played, from the game's own log: how often each skill let a demon down. A fall right after a bullet counts for less: that one was yours
@@ -124,24 +129,18 @@ function Show($plan, $doing) {
 }
 if (Test-Path -LiteralPath $lockFile) { $old = 0; [void][int]::TryParse((Get-Content -LiteralPath $lockFile -TotalCount 1), [ref]$old); if ($old -and $old -ne $PID -and (Get-Process -Id $old -ErrorAction SilentlyContinue)) { Write-Host "The coach is already running."; return } }
 Set-Content -LiteralPath $lockFile -Value $PID
-$cores = [Environment]::ProcessorCount; $usedNext = ""; $done = 0
+$cores = [Environment]::ProcessorCount; $usedNext = ""; $done = 0; $begun = 0; $running = @(); $shownAt = Get-Date
 Write-Host "Coach started. Leave this window open; close it to stop. How it is going: coach\status.txt" -ForegroundColor Cyan
 $born = (Get-Item -LiteralPath $PSCommandPath).LastWriteTime
-while ($true) {
-    if ((Get-Item -LiteralPath $PSCommandPath).LastWriteTime -ne $born) {   # a newer coach has arrived: hand over to it
-        Write-Host "The coach was updated; carrying on with the new one." -ForegroundColor Cyan
-        Remove-Item -LiteralPath $lockFile -ErrorAction SilentlyContinue; & $PSCommandPath @PSBoundParameters; return
-    }
-    $plan = ReadPlan; $seen = Seen
-    if ($plan.stop) { Show $plan "stopped, as the plan says"; Write-Host "Stopped: the plan says so."; break }
-    if ($plan.pause) { Show $plan "paused, as the plan says"; Start-Sleep -Seconds 15; continue }
-    $order = "$($plan.now)|$($plan.next)|$($plan.text)"; $pick = ""
-    if (($plan.now -or $plan.next) -and $order -ne $usedNext) { $pick = if ($plan.now) { $plan.now } else { $plan.next }; $usedNext = $order }
-    if (-not $pick) { $top = -1.0; foreach ($k in $skills.Keys) { $v = Worth $k $plan; if ($v -gt $top) { $top = $v; $pick = $k } } }
+function Threads($plan) {   # for all lessons together
+    if ($plan.threads -gt 0) { return [Math]::Min($plan.threads, $cores) }
+    if (@(Get-Process -Name "Godot*" -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 }).Count -gt 0) { return [Math]::Max(1, [int]($cores / 2) - 2) }   # the game is open: leave it room. Tests without a window don't count
+    return [Math]::Max(1, $cores - 6)
+}
+function Doing { if ($running.Count) { return "practising " + (@($running | ForEach-Object { "$($_.pick) ($($_.threads) threads)" }) -join ", ") }; return "nothing yet" }
+function Teach($pick, $plan, $threads) {   # starts one lesson and returns what there is to remember about it
     $minutes = if ($Slice -gt 0) { $Slice } else { $plan.slice }
-    $threads = if ($plan.threads -gt 0) { [Math]::Min($plan.threads, $cores) } else { [Math]::Max(1, $cores - 6) }
-    if (@(Get-Process -Name "Godot*" -ErrorAction SilentlyContinue).Count -gt 0 -and $plan.threads -le 0) { $threads = [Math]::Max(1, [int]($cores / 2) - 2) }   # the game is open: leave it room
-    $before = Rate $pick; $turn++; $m = $minutes.ToString("0.##", $inv); $seed = ($turn * 97) % 4000
+    $before = Rate $pick; $script:turn++; $m = $minutes.ToString("0.##", $inv); $seed = ($script:turn * 97) % 4000
     foreach ($v in "FALLS", "GOOD", "SEEDS", "SEED", "JUDGES", "EACH", "SIGMA", "PER", "THREADS", "ONE") { [Environment]::SetEnvironmentVariable($v, $null) }
     $s = $skills[$pick]; $do = $s.skill   # the lesson, whoever's it is
     if ($do -eq "half") {
@@ -157,23 +156,48 @@ while ($true) {
         if ($memory[$pick].slices -eq 0 -and $given -and (Test-Path -LiteralPath $given)) { Copy-Item -LiteralPath $given -Destination $have -Force }   # begin from the best limp known so far
         $a = "--model", $s.model, "--pose", $s.pose, "--cases", $do, "--minutes", $m, "--threads", "$threads", "--out", $s.out
     }
-    $before = [Math]::Max($before, (Rate $pick)); Show $plan "practising $pick with $threads threads"
-    Write-Host ("`n{0:HH:mm}  {1}  ({2}, succeeds {3:0}%)" -f (Get-Date), $pick, $skills[$pick].what, (100 * $before)) -ForegroundColor Yellow
+    $before = [Math]::Max($before, (Rate $pick)); $memory[$pick].last = $script:turn
+    Write-Host ("`n{0:HH:mm}  {1}  ({2}, succeeds {3:0}%, {4} threads)" -f (Get-Date), $pick, $skills[$pick].what, (100 * $before), $threads) -ForegroundColor Yellow
     $p = Start-Process -FilePath $exe -ArgumentList $a -WorkingDirectory $here -NoNewWindow -PassThru; $null = $p.Handle
     try { $p.PriorityClass = "BelowNormal" } catch { }
-    $t0 = Get-Date; $cut = $false
-    while (-not $p.HasExited) {
-        Start-Sleep -Seconds 3; $q = ReadPlan
-        if ($q.stop -or $q.pause -or ($q.now -and $q.now -ne $pick -and "$($q.now)|$($q.next)|$($q.text)" -ne $usedNext) -or ((Get-Date) - $t0).TotalMinutes -gt 3 * $minutes + 15) { $cut = $true; try { $p.Kill() } catch { }; $p.WaitForExit(); break }
-    }
-    $after = Rate $pick; $memory[$pick].slices++; $memory[$pick].last = $turn
-    if (-not $cut) { $memory[$pick].gain = 0.65 * $memory[$pick].gain + 0.35 * [Math]::Max(0, $after - $before) }
+    return @{ p = $p; pick = $pick; before = $before; t0 = (Get-Date); minutes = $minutes; exe = $exe; threads = $threads; cut = $false }
+}
+function Finish($r) {   # marks a lesson that has ended
+    $k = $r.pick; $mins = ((Get-Date) - $r.t0).TotalMinutes; if (-not $skills.Contains($k)) { return }   # its body has left
+    $after = Rate $k; $memory[$k].slices++
+    if (-not $r.cut) { $memory[$k].gain = 0.65 * $memory[$k].gain + 0.35 * [Math]::Max(0, $after - $r.before) }
     $memory | ConvertTo-Json | Set-Content -LiteralPath $memoryFile
-    $line = "{0:yyyy-MM-dd HH:mm}  {1,-20} {2,3:0}% -> {3,3:0}%  {4:0.0} min  {5}{6}" -f (Get-Date), $pick, (100 * $before), (100 * $after), ((Get-Date) - $t0).TotalMinutes, [IO.Path]::GetFileName($exe), $(if ($cut) { "  (broken off)" } elseif ($p.ExitCode) { "  (error $($p.ExitCode))" } else { "" })
+    $line = "{0:yyyy-MM-dd HH:mm}  {1,-20} {2,3:0}% -> {3,3:0}%  {4:0.0} min  {5}{6}" -f (Get-Date), $k, (100 * $r.before), (100 * $after), $mins, [IO.Path]::GetFileName($r.exe), $(if ($r.cut) { "  (broken off)" } elseif ($r.p.ExitCode) { "  (error $($r.p.ExitCode))" } else { "" })
     if (-not (Test-Path -LiteralPath $historyFile)) { Set-Content -LiteralPath $historyFile -Value "when,skill,before,after,failed_in_play" }
-    Add-Content -LiteralPath $historyFile -Value ([string]::Format($inv, "{0:yyyy-MM-dd HH:mm},{1},{2:0.000},{3:0.000},{4:0.0}", (Get-Date), $pick, $before, $after, $seen[$pick]))
+    Add-Content -LiteralPath $historyFile -Value ([string]::Format($inv, "{0:yyyy-MM-dd HH:mm},{1},{2:0.000},{3:0.000},{4:0.0}", (Get-Date), $k, $r.before, $after, $seen[$k]))
     Add-Content -LiteralPath $logFile -Value $line; Write-Host $line -ForegroundColor Green
-    if (-not $cut -and ((Get-Date) - $t0).TotalSeconds -lt 20) { Start-Sleep -Seconds 20 }   # something is wrong: don't spin
-    $done++; if ($MaxSlices -gt 0 -and $done -ge $MaxSlices) { break }
+    if (-not $r.cut -and $mins -lt 0.33) { Start-Sleep -Seconds 20 }   # something is wrong: don't spin
+}
+function Cut($r) { $r.cut = $true; try { $r.p.Kill() } catch { }; $r.p.WaitForExit() }
+while ($true) {
+    foreach ($r in @($running)) { if (-not $r.p.HasExited -and ((Get-Date) - $r.t0).TotalMinutes -gt 3 * $r.minutes + 15) { Cut $r } }
+    $ended = @($running | Where-Object { $_.p.HasExited }); $running = @($running | Where-Object { -not $_.p.HasExited }); foreach ($r in $ended) { Finish $r; $done++ }
+    if ($MaxSlices -gt 0 -and $done -ge $MaxSlices -and $running.Count -eq 0) { Show $plan "finished"; break }
+    $updated = (Get-Item -LiteralPath $PSCommandPath).LastWriteTime -ne $born
+    if ($updated -and $running.Count -eq 0) {   # a newer coach has arrived: hand over to it once every lesson has ended
+        Write-Host "The coach was updated; carrying on with the new one." -ForegroundColor Cyan
+        Remove-Item -LiteralPath $lockFile -ErrorAction SilentlyContinue; & $PSCommandPath @PSBoundParameters; return
+    }
+    Bodies; $plan = ReadPlan
+    if ($plan.stop -or $plan.pause) { foreach ($r in $running) { Cut $r; Finish $r }; $running = @() }
+    if ($plan.stop) { Show $plan "stopped, as the plan says"; Write-Host "Stopped: the plan says so."; break }
+    if ($plan.pause) { Show $plan "paused, as the plan says"; Start-Sleep -Seconds 15; continue }
+    $total = Threads $plan; $many = if ($plan.lessons -gt 0) { $plan.lessons } else { [int][Math]::Floor($total / 7) }; $many = [Math]::Max(1, [Math]::Min($many, $total))
+    $order = "$($plan.now)|$($plan.next)|$($plan.text)"; $busy = @($running | ForEach-Object { $_.pick }); $asked = ""
+    if (($plan.now -or $plan.next) -and $order -ne $usedNext) { $asked = if ($plan.now) { $plan.now } else { $plan.next }; if ($asked -in $busy) { $usedNext = $order; $asked = "" } }
+    if ($asked -and $plan.now -and $running.Count -ge $many) { $least = @($running | Sort-Object { Worth $_.pick $plan })[0]; Cut $least; Finish $least; $running = @($running | Where-Object { $_ -ne $least }) }   # "now": make room for it
+    $free = $total - ($running | ForEach-Object { $_.threads } | Measure-Object -Sum).Sum
+    if (-not $updated -and $running.Count -lt $many -and $free -ge 1 -and ($MaxSlices -le 0 -or $begun -lt $MaxSlices)) {
+        $seen = Seen; $pick = $asked; if ($asked) { $usedNext = $order }
+        if (-not $pick) { $top = 0.0; $busy = @($running | ForEach-Object { $_.pick }); foreach ($k in $skills.Keys) { if ($k -in $busy) { continue }; $v = Worth $k $plan; if ($v -gt $top) { $top = $v; $pick = $k } } }
+        if ($pick) { $share = [Math]::Max(1, [int][Math]::Floor($free / ($many - $running.Count))); $running += Teach $pick $plan $share; $begun++; $shownAt = Get-Date; Show $plan (Doing); continue }
+    }
+    if (((Get-Date) - $shownAt).TotalMinutes -gt 5) { $shownAt = Get-Date; Show $plan (Doing) }
+    Start-Sleep -Seconds 3
 }
 Remove-Item -LiteralPath $lockFile -ErrorAction SilentlyContinue
