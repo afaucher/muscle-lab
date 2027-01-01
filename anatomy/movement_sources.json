@@ -1,0 +1,869 @@
+{
+ "note": "Papers on how bodies move, found by the Body Design session. Findings from the read ones are in movement.md. Titles and licences looked up by paper id. unidentified: links whose title nobody has seen yet.",
+ "sources": {
+  "mujoco_warp_source_code": {
+   "topic": "simulation and planning",
+   "cite": "MuJoCo Warp, source code",
+   "url": "https://github.com/google-deepmind/mujoco_warp",
+   "licence": "Apache-2.0",
+   "access": "read by the Body Design session, 2026-12-31 to 2027-01-01",
+   "redistribute": "facts only"
+  },
+  "mujoco_warp_documentation": {
+   "topic": "simulation and planning",
+   "cite": "MuJoCo Warp, documentation",
+   "url": "https://mujoco.readthedocs.io/en/stable/mjwarp/index.html",
+   "licence": "Apache-2.0",
+   "access": "read by the Body Design session, 2026-12-31 to 2027-01-01",
+   "redistribute": "facts only"
+  },
+  "schramm2026": {
+   "topic": "simulation and planning",
+   "cite": "Schramm and others 2026, Reference-Free Sampling-Based Model Predictive Control",
+   "url": "https://arxiv.org/html/2511.19204v3",
+   "licence": "CC BY-NC-SA 4.0",
+   "access": "read by the Body Design session, 2026-12-31 to 2027-01-01",
+   "redistribute": "facts only"
+  },
+  "xue2024": {
+   "topic": "simulation and planning",
+   "cite": "Xue and others 2024, Full-Order Sampling-Based MPC for Torque-Level Locomotion Control via Diffusion-Style Annealing",
+   "url": "https://arxiv.org/html/2409.15610",
+   "licence": "CC BY-NC-SA 4.0",
+   "access": "read by the Body Design session, 2026-12-31 to 2027-01-01",
+   "redistribute": "facts only"
+  },
+  "drama2020": {
+   "topic": "running: where the push points",
+   "cite": "Drama and others 2020, Postural stability in human running with step-down perturbations: an experimental and numerical study, Royal Society open science",
+   "url": "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC7735328/",
+   "licence": "CC BY",
+   "access": "read by the Body Design session, 2026-12-31 to 2027-01-01",
+   "redistribute": "facts only",
+   "doi": "10.1098/rsos.200570"
+  },
+  "firouzi2022": {
+   "topic": "running: where the push points",
+   "cite": "Firouzi, Bahrami, Sharbafi 2022, Human balance control in 3D running based on virtual pivot point concept, J Exp Biol 225(4)",
+   "url": "https://cob.silverchair.com/jeb/article/225/4/jeb243080/274476/Human-balance-control-in-3D-running-based-on",
+   "licence": "not checked",
+   "access": "read by the Body Design session, 2026-12-31 to 2027-01-01",
+   "redistribute": "facts only"
+  },
+  "huang2025": {
+   "topic": "getting up",
+   "cite": "Huang and others 2025, Learning Humanoid Standing-up Control across Diverse Postures",
+   "url": "https://arxiv.org/html/2502.08378v2",
+   "licence": "authors' copyright (arXiv only may distribute)",
+   "access": "read by the Body Design session, 2026-12-31 to 2027-01-01",
+   "redistribute": "facts only"
+  },
+  "he2025": {
+   "topic": "getting up",
+   "cite": "He and others 2025, Learning Getting-Up Policies for Real-World Humanoid Robots",
+   "url": "https://arxiv.org/html/2502.12152v2",
+   "licence": "authors' copyright (arXiv only may distribute)",
+   "access": "read by the Body Design session, 2026-12-31 to 2027-01-01",
+   "redistribute": "facts only"
+  },
+  "li2026": {
+   "topic": "moving one body's motion to another",
+   "cite": "Li and others 2026, Towards Embodied AI with MuscleMimic: Unlocking full-body musculoskeletal motor learning at scale",
+   "url": "https://arxiv.org/html/2603.25544",
+   "licence": "authors' copyright (arXiv only may distribute)",
+   "access": "read by the Body Design session, 2026-12-31 to 2027-01-01",
+   "redistribute": "no",
+   "holds": "Link only. Nothing from MuscleMimic goes in this repository"
+  },
+  "muller2026": {
+   "topic": "moving one body's motion to another",
+   "cite": "Müller and others 2026, ReActor: Reinforcement Learning for Physics-Aware Motion Retargeting",
+   "url": "https://arxiv.org/html/2605.06593",
+   "licence": "authors' copyright (arXiv only may distribute)",
+   "access": "read by the Body Design session, 2026-12-31 to 2027-01-01",
+   "redistribute": "facts only",
+   "doi": "10.1145/3811378"
+  },
+  "bohlinger2025": {
+   "topic": "moving one body's motion to another",
+   "cite": "Bohlinger and others 2025, One Policy to Run Them All: an End-to-end Learning Approach to Multi-Embodiment Locomotion",
+   "url": "https://arxiv.org/html/2409.06366v4",
+   "licence": "CC BY 4.0",
+   "access": "read by the Body Design session, 2026-12-31 to 2027-01-01",
+   "redistribute": "facts only"
+  },
+  "khadiv2020": {
+   "topic": "balance and stepping",
+   "cite": "Khadiv and others 2020, Walking Control Based on Step Timing Adaptation",
+   "url": "https://arxiv.org/pdf/1704.01271",
+   "licence": "authors' copyright (arXiv only may distribute)",
+   "access": "read by the Body Design session, 2026-12-31 to 2027-01-01",
+   "redistribute": "facts only"
+  },
+  "borrelli2019": {
+   "topic": "balance and stepping",
+   "cite": "Borrelli and others 2019, Perturbation-evoked lateral steps in older adults: Why take two steps when one will do?, Clinical biomechanics (Bristol, Avon)",
+   "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC6501204/",
+   "licence": "not stated in the index looked up",
+   "access": "read by the Body Design session, 2026-12-31 to 2027-01-01",
+   "redistribute": "facts only",
+   "doi": "10.1016/j.clinbiomech.2019.02.014"
+  },
+  "borrelli2021": {
+   "topic": "balance and stepping",
+   "cite": "Borrelli and others 2021, Untangling biomechanical differences in perturbation-induced stepping strategies for lateral balance stability in older individuals, Journal of biomechanics",
+   "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7778461/",
+   "licence": "not stated in the index looked up",
+   "access": "read by the Body Design session, 2026-12-31 to 2027-01-01",
+   "redistribute": "facts only",
+   "doi": "10.1016/j.jbiomech.2020.110161"
+  },
+  "dekam2018": {
+   "topic": "balance and stepping",
+   "cite": "de Kam and others 2018, Body configuration at first stepping-foot contact predicts backward balance recovery capacity in people with chronic stroke, PloS one",
+   "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC5823379/",
+   "licence": "CC BY",
+   "access": "read by the Body Design session, 2026-12-31 to 2027-01-01",
+   "redistribute": "facts only",
+   "doi": "10.1371/journal.pone.0192961",
+   "holds": "24 people after a stroke and 21 healthy ones, not healthy people only"
+  },
+  "egle2024": {
+   "topic": "balance and stepping",
+   "cite": "Egle and others 2024, Enhancing Model-Based Step Adaptation for Push Recovery through Reinforcement Learning of Step Timing and Region",
+   "url": "https://arxiv.org/pdf/2411.01000",
+   "licence": "authors' copyright (arXiv only may distribute)",
+   "access": "read by the Body Design session, 2026-12-31 to 2027-01-01",
+   "redistribute": "facts only"
+  },
+  "gu2024": {
+   "topic": "balance and stepping",
+   "cite": "Gu and others 2024, Robust-Locomotion-by-Logic: Perturbation-Resilient Bipedal Locomotion via Signal Temporal Logic Guided Model Predictive Control",
+   "url": "https://arxiv.org/pdf/2403.15993",
+   "licence": "CC BY 4.0",
+   "access": "read by the Body Design session, 2026-12-31 to 2027-01-01",
+   "redistribute": "facts only"
+  },
+  "zhang2016": {
+   "topic": "balance and stepping",
+   "cite": "Zhang and others 2016, Capturability-based Analysis of Legged Robot with Consideration of Swing Legs",
+   "url": "https://arxiv.org/pdf/1601.06616",
+   "licence": "authors' copyright (arXiv only may distribute)",
+   "access": "read by the Body Design session, 2026-12-31 to 2027-01-01",
+   "redistribute": "facts only"
+  },
+  "xiang2026": {
+   "topic": "balance and stepping",
+   "cite": "Xiang and others 2026, Perceptive Variable-Timing Footstep Planning for Humanoid Locomotion on Disconnected Footholds",
+   "url": "https://arxiv.org/html/2603.07400",
+   "licence": "authors' copyright (arXiv only may distribute)",
+   "access": "read by the Body Design session, 2026-12-31 to 2027-01-01",
+   "redistribute": "facts only"
+  },
+  "griffin2023": {
+   "topic": "balance and stepping",
+   "cite": "Griffin and others 2023, Reachability Aware Capture Regions with Time Adjustment and Cross-Over for Step Recovery",
+   "url": "https://arxiv.org/pdf/2307.11968",
+   "licence": "CC BY-NC-ND 4.0",
+   "access": "read by the Body Design session, 2026-12-31 to 2027-01-01",
+   "redistribute": "facts only"
+  },
+  "aftab2016": {
+   "topic": "balance and stepping",
+   "cite": "Aftab and others 2016, Balance Recovery Prediction with Multiple Strategies for Standing Humans, PloS one",
+   "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4790971/",
+   "licence": "CC BY",
+   "access": "read by the Body Design session, 2026-12-31 to 2027-01-01",
+   "redistribute": "facts only",
+   "doi": "10.1371/journal.pone.0151166"
+  },
+  "yang2020": {
+   "topic": "balance and stepping",
+   "cite": "Yang and others 2020, Learning Whole-body Motor Skills for Humanoids",
+   "url": "https://arxiv.org/pdf/2002.02991",
+   "licence": "authors' copyright (arXiv only may distribute)",
+   "access": "read by the Body Design session, 2026-12-31 to 2027-01-01",
+   "redistribute": "facts only",
+   "doi": "10.1109/HUMANOIDS.2018.8625045"
+  },
+  "griffin2017": {
+   "topic": "balance and stepping",
+   "cite": "Griffin and others 2017, Walking Stabilization Using Step Timing and Location Adjustment on the Humanoid Robot, Atlas",
+   "url": "https://arxiv.org/pdf/1703.00477",
+   "licence": "authors' copyright (arXiv only may distribute)",
+   "access": "opened, no finding recorded",
+   "redistribute": "facts only",
+   "doi": "10.1109/IROS.2017.8202223"
+  },
+  "fujimoto2017": {
+   "topic": "balance and stepping",
+   "cite": "Fujimoto and others 2017, Single and multiple step balance recovery responses can be different at first step lift-off following lateral waist-pull perturbations in older adults, Journal of biomechanics",
+   "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC5905410/",
+   "licence": "not stated in the index looked up",
+   "access": "opened, no finding recorded",
+   "redistribute": "facts only",
+   "doi": "10.1016/j.jbiomech.2017.02.014"
+  },
+  "yang2018": {
+   "topic": "balance and stepping",
+   "cite": "Yang and others 2018, Emergence of Human-comparable Balancing Behaviors by Deep Reinforcement Learning",
+   "url": "https://arxiv.org/pdf/1809.02074",
+   "licence": "authors' copyright (arXiv only may distribute)",
+   "access": "opened, no finding recorded",
+   "redistribute": "facts only",
+   "doi": "10.1109/HUMANOIDS.2017.8246900"
+  },
+  "yang2026": {
+   "topic": "balance and stepping",
+   "cite": "Yang and others 2026, Bracing for Impact: Robust Humanoid Push Recovery and Locomotion with Reduced Order Models",
+   "url": "https://arxiv.org/pdf/2505.11495",
+   "licence": "authors' copyright (arXiv only may distribute)",
+   "access": "opened, no finding recorded",
+   "redistribute": "facts only",
+   "doi": "10.1109/Humanoids65713.2025.11203086"
+  },
+  "khadiv2016": {
+   "topic": "balance and stepping",
+   "cite": "Khadiv and others 2016, Step Timing Adjustment: A Step toward Generating Robust Gaits",
+   "url": "https://arxiv.org/pdf/1610.02377",
+   "licence": "authors' copyright (arXiv only may distribute)",
+   "access": "opened, no finding recorded",
+   "redistribute": "facts only"
+  },
+  "shafiee2019": {
+   "topic": "balance and stepping",
+   "cite": "Shafiee and others 2019, Online DCM Trajectory Generation for Push Recovery of Torque-Controlled Humanoid Robots",
+   "url": "https://arxiv.org/pdf/1909.10403",
+   "licence": "authors' copyright (arXiv only may distribute)",
+   "access": "opened, no finding recorded",
+   "redistribute": "facts only"
+  },
+  "faraji2018": {
+   "topic": "balance and stepping",
+   "cite": "Faraji and others 2018, Imprecise dynamic walking with time-projection control",
+   "url": "https://arxiv.org/pdf/1811.03984",
+   "licence": "authors' copyright (arXiv only may distribute)",
+   "access": "opened, no finding recorded",
+   "redistribute": "facts only"
+  },
+  "ferigo2021": {
+   "topic": "balance and stepping",
+   "cite": "Ferigo and others 2021, On the Emergence of Whole-body Strategies from Humanoid Robot Push-recovery Learning",
+   "url": "https://arxiv.org/pdf/2104.14534",
+   "licence": "authors' copyright (arXiv only may distribute)",
+   "access": "opened, no finding recorded",
+   "redistribute": "facts only",
+   "doi": "10.1109/LRA.2021.3076955"
+  },
+  "chappell2020": {
+   "topic": "balance and stepping",
+   "cite": "Chappell and others 2020, Asynchronous Real-Time Optimization of Footstep Placement and Timing in Bipedal Walking Robots",
+   "url": "https://arxiv.org/pdf/2007.00385",
+   "licence": "authors' copyright (arXiv only may distribute)",
+   "access": "opened, no finding recorded",
+   "redistribute": "facts only"
+  },
+  "duburcq2022": {
+   "topic": "balance and stepping",
+   "cite": "Duburcq and others 2022, Reactive Stepping for Humanoid Robots using Reinforcement Learning: Application to Standing Push Recovery on the Exoskeleton Atalante",
+   "url": "https://arxiv.org/pdf/2203.01148",
+   "licence": "authors' copyright (arXiv only may distribute)",
+   "access": "opened, no finding recorded",
+   "redistribute": "facts only",
+   "doi": "10.1109/IROS47612.2022.9982234"
+  },
+  "park2020": {
+   "topic": "balance and stepping",
+   "cite": "Park and others 2020, Understanding the Stability of Deep Control Policies for Biped Locomotion",
+   "url": "https://ar5iv.labs.arxiv.org/html/2007.15242",
+   "licence": "authors' copyright (arXiv only may distribute)",
+   "access": "opened, no finding recorded",
+   "redistribute": "facts only"
+  },
+  "fujimoto2015": {
+   "topic": "balance and stepping",
+   "cite": "Fujimoto and others 2015, Center of pressure control for balance maintenance during lateral waist-pull perturbations in older adults, Journal of biomechanics",
+   "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4429877/",
+   "licence": "not stated in the index looked up",
+   "access": "opened, no finding recorded",
+   "redistribute": "facts only",
+   "doi": "10.1016/j.jbiomech.2015.02.012"
+  },
+  "hilliard2008": {
+   "topic": "balance and stepping",
+   "cite": "Hilliard and others 2008, Lateral balance factors predict future falls in community-living older adults, Archives of physical medicine and rehabilitation",
+   "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC2953551/",
+   "licence": "not stated in the index looked up",
+   "access": "opened, no finding recorded",
+   "redistribute": "facts only",
+   "doi": "10.1016/j.apmr.2008.01.023"
+  },
+  "meduri2020": {
+   "topic": "balance and stepping",
+   "cite": "Meduri and others 2020, DeepQ Stepper: A framework for reactive dynamic walking on uneven terrain",
+   "url": "https://arxiv.org/pdf/2010.14834",
+   "licence": "authors' copyright (arXiv only may distribute)",
+   "access": "opened, no finding recorded",
+   "redistribute": "facts only"
+  },
+  "fu2026": {
+   "topic": "getting up",
+   "cite": "Fu and others 2026, ReLoco: Unified Humanoid Locomotion and Fall Recovery via Behavior-Conditioned Motion Priors",
+   "url": "https://arxiv.org/pdf/2611.23916",
+   "licence": "authors' copyright (arXiv only may distribute)",
+   "access": "PDF would not open",
+   "redistribute": "facts only"
+  },
+  "kong2026": {
+   "topic": "moving one body's motion to another",
+   "cite": "Kong and others 2026, Burden, Bounty, or Bliss? Muscle-Aware Retargeting and Null-Space Exploration for Whole-Body Musculoskeletal Control",
+   "url": "https://arxiv.org/pdf/2611.10682",
+   "licence": "authors' copyright (arXiv only may distribute)",
+   "access": "PDF would not open",
+   "redistribute": "facts only"
+  },
+  "zhang2026": {
+   "topic": "moving one body's motion to another",
+   "cite": "Zhang and others 2026, Physical AI: Concepts, Techniques, and Challenges",
+   "url": "https://arxiv.org/pdf/2610.27045",
+   "licence": "CC BY 4.0",
+   "access": "not read; found in a search",
+   "redistribute": "facts only"
+  },
+  "reda2023": {
+   "topic": "moving one body's motion to another",
+   "cite": "Reda and others 2023, Physics-based Motion Retargeting from Sparse Inputs",
+   "url": "https://arxiv.org/html/2307.01938v1",
+   "licence": "CC BY 4.0",
+   "access": "not read; found in a search",
+   "redistribute": "facts only"
+  },
+  "zhang2026b": {
+   "topic": "moving one body's motion to another",
+   "cite": "Zhang and others 2026, Kinodynamic Motion Retargeting for Humanoid Locomotion via Multi-Contact Whole-Body Trajectory Optimization",
+   "url": "https://arxiv.org/html/2603.09956",
+   "licence": "authors' copyright (arXiv only may distribute)",
+   "access": "not read; found in a search",
+   "redistribute": "facts only"
+  },
+  "xu2026": {
+   "topic": "moving one body's motion to another",
+   "cite": "Xu and others 2026, SHARE: Sharing Human Actions across Robot Embodiments through Unified Retargeting and Tracking",
+   "url": "https://www.arxiv.org/pdf/2601.07284",
+   "licence": "CC BY-NC-SA 4.0",
+   "access": "not read; found in a search",
+   "redistribute": "facts only"
+  },
+  "li2025": {
+   "topic": "moving one body's motion to another",
+   "cite": "Li and others 2025, Learning Physical Interaction Skills from Human Demonstrations",
+   "url": "https://arxiv.org/html/2507.20445v1",
+   "licence": "CC BY-NC-SA 4.0",
+   "access": "not read; found in a search",
+   "redistribute": "facts only"
+  },
+  "zhao2026": {
+   "topic": "moving one body's motion to another",
+   "cite": "Zhao and others 2026, Make Tracking Easy: Neural Motion Retargeting for Humanoid Whole-body Control",
+   "url": "https://arxiv.org/pdf/2603.22201v3",
+   "licence": "CC BY 4.0",
+   "access": "not read; found in a search",
+   "redistribute": "facts only"
+  },
+  "cotton2025": {
+   "topic": "muscle-driven bodies",
+   "cite": "Cotton 2025, KinTwin: Imitation Learning with Torque and Muscle Driven Biomechanical Models Enables Precise Replication of Able-Bodied and Impaired Movement from Markerless Motion Capture",
+   "url": "https://arxiv.org/html/2505.13436",
+   "licence": "CC BY-SA 4.0",
+   "access": "not read; found in a search",
+   "redistribute": "facts only"
+  },
+  "musclemimic_source_code": {
+   "topic": "muscle-driven bodies",
+   "cite": "MuscleMimic, source code",
+   "url": "https://github.com/amathislab/musclemimic",
+   "licence": "not checked",
+   "access": "not read; found in a search",
+   "redistribute": "no",
+   "holds": "Link only. Nothing from MuscleMimic goes in this repository"
+  },
+  "xu2026b": {
+   "topic": "muscle-driven bodies",
+   "cite": "Xu and others 2026, MUSIC: Learning Muscle-Driven Dexterous Hand Control",
+   "url": "https://arxiv.org/html/2604.23886",
+   "licence": "CC BY 4.0",
+   "access": "not read; found in a search",
+   "redistribute": "facts only"
+  },
+  "ahmad2026": {
+   "topic": "muscle-driven bodies",
+   "cite": "Ahmad and others 2026, Beyond Kinematics: Benchmarking Simulation Fidelity for Muscle-Driven Imitation Learning",
+   "url": "https://arxiv.org/pdf/2609.21909",
+   "licence": "CC BY 4.0",
+   "access": "not read; found in a search",
+   "redistribute": "facts only"
+  },
+  "leonardis2025": {
+   "topic": "muscle-driven bodies",
+   "cite": "Leonardis and others 2025, Massively Parallel Imitation Learning of Mouse Forelimb Musculoskeletal Reaching Dynamics, ArXiv",
+   "url": "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC12676374/",
+   "licence": "CC BY",
+   "access": "not read; found in a search",
+   "redistribute": "facts only"
+  },
+  "alvarezpadilla2024": {
+   "topic": "simulation and planning",
+   "cite": "Alvarez-Padilla and others 2024, Real-Time Whole-Body Control of Legged Robots with Model-Predictive Path Integral Control",
+   "url": "https://arxiv.org/html/2409.10469v1",
+   "licence": "authors' copyright (arXiv only may distribute)",
+   "access": "not read; found in a search",
+   "redistribute": "facts only"
+  },
+  "patil2025": {
+   "topic": "simulation and planning",
+   "cite": "Patil 2025, Advancing Frontiers of Path Integral Theory for Stochastic Optimal Control",
+   "url": "https://arxiv.org/pdf/2504.17154",
+   "licence": "authors' copyright (arXiv only may distribute)",
+   "access": "not read; found in a search",
+   "redistribute": "facts only"
+  },
+  "park2026": {
+   "topic": "muscle-driven bodies",
+   "cite": "Park and others 2026, Learning Hip Exoskeleton Control Policy via Predictive Neuromusculoskeletal Simulation",
+   "url": "https://arxiv.org/pdf/2603.04166",
+   "licence": "CC BY 4.0",
+   "access": "not read; found in a search",
+   "redistribute": "facts only"
+  },
+  "yuan2026": {
+   "topic": "muscle-driven bodies",
+   "cite": "Yuan and others 2026, UniExo: Unified Multi-Skill Policies for Musculoskeletal Locomotion and Co-Adaptive Exoskeleton Control",
+   "url": "https://arxiv.org/pdf/2609.19690",
+   "licence": "authors' copyright (arXiv only may distribute)",
+   "access": "not read; found in a search",
+   "redistribute": "facts only"
+  },
+  "joshi2026": {
+   "topic": "muscle-driven bodies",
+   "cite": "Joshi and others 2026, Design and Validation of a Robotic Knee Exoskeleton with Musculoskeletal Simulation-Derived Biological Torque Control",
+   "url": "https://arxiv.org/pdf/2610.41981",
+   "licence": "CC BY 4.0",
+   "access": "not read; found in a search",
+   "redistribute": "facts only"
+  },
+  "an2026": {
+   "topic": "muscle-driven bodies",
+   "cite": "An and others 2026, Arnold: A multi-task, multi-embodiment muscle transformer policy",
+   "url": "https://arxiv.org/pdf/2508.18066.pdf",
+   "licence": "authors' copyright (arXiv only may distribute)",
+   "access": "not read; found in a search",
+   "redistribute": "facts only"
+  },
+  "zuo2024": {
+   "topic": "muscle-driven bodies",
+   "cite": "Zuo and others 2024, Self Model for Embodied Intelligence: Modeling Full-Body Human Musculoskeletal System and Locomotion Control with Hierarchical Low-Dimensional Representation",
+   "url": "https://export.arxiv.org/pdf/2312.05473",
+   "licence": "authors' copyright (arXiv only may distribute)",
+   "access": "not read; found in a search",
+   "redistribute": "facts only"
+  },
+  "wei2026": {
+   "topic": "muscle-driven bodies",
+   "cite": "Wei and others 2026, Scaling Whole-Body Human Musculoskeletal Behavior Emulation for Specificity and Diversity",
+   "url": "https://arxiv.org/pdf/2603.29332",
+   "licence": "CC BY 4.0",
+   "access": "not read; found in a search",
+   "redistribute": "facts only"
+  },
+  "zhu2026": {
+   "topic": "balance and stepping",
+   "cite": "Zhu and others 2026, Riding the Wave: Sim-to-Real Humanoid Control on Elastic Terrain",
+   "url": "https://arxiv.org/pdf/2611.34569",
+   "licence": "authors' copyright (arXiv only may distribute)",
+   "access": "not read; found in a search",
+   "redistribute": "facts only"
+  },
+  "young2013": {
+   "topic": "balance and stepping",
+   "cite": "Young and others 2013, Leg preference associated with protective stepping responses in older adults, Clinical biomechanics (Bristol, Avon)",
+   "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4083490",
+   "licence": "not stated in the index looked up",
+   "access": "not read; found in a search",
+   "redistribute": "facts only",
+   "doi": "10.1016/j.clinbiomech.2013.07.015"
+  },
+  "gray2017": {
+   "topic": "balance and stepping",
+   "cite": "Gray and others 2017, Lateral Perturbation-Induced Stepping: Strategies and Predictors in Persons Poststroke, Journal of neurologic physical therapy : JNPT",
+   "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC5813835",
+   "licence": "not stated in the index looked up",
+   "access": "not read; found in a search",
+   "redistribute": "facts only",
+   "doi": "10.1097/npt.0000000000000202"
+  },
+  "dekam2017": {
+   "topic": "balance and stepping",
+   "cite": "de Kam and others 2017, The Next Step in Understanding Impaired Reactive Balance Control in People With Stroke: The Role of Defective Early Automatic Postural Responses, Neurorehabilitation and neural repair",
+   "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC5714159",
+   "licence": "CC BY-NC",
+   "access": "not read; found in a search",
+   "redistribute": "facts only",
+   "doi": "10.1177/1545968317718267"
+  },
+  "inacio2019": {
+   "topic": "balance and stepping",
+   "cite": "Inacio and others 2019, Effects of aging on hip abductor-adductor neuromuscular and mechanical performance during the weight transfer phase of lateral protective stepping, Journal of biomechanics",
+   "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC6310621",
+   "licence": "not stated in the index looked up",
+   "access": "not read; found in a search",
+   "redistribute": "facts only",
+   "doi": "10.1016/j.jbiomech.2018.10.040"
+  },
+  "gray2019": {
+   "topic": "balance and stepping",
+   "cite": "Gray and others 2019, Stepping characteristics during externally induced lateral reactive and voluntary steps in chronic stroke, Gait & posture",
+   "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC6589388",
+   "licence": "not stated in the index looked up",
+   "access": "not read; found in a search",
+   "redistribute": "facts only",
+   "doi": "10.1016/j.gaitpost.2019.05.001"
+  },
+  "mansfield2007": {
+   "topic": "balance and stepping",
+   "cite": "Mansfield and others 2007, A perturbation-based balance training program for older adults: study protocol for a randomised controlled trial, BMC geriatrics",
+   "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC1903355/figure/F3",
+   "licence": "CC BY",
+   "access": "not read; found in a search",
+   "redistribute": "facts only",
+   "doi": "10.1186/1471-2318-7-12"
+  },
+  "nevisipour2019": {
+   "topic": "balance and stepping",
+   "cite": "Nevisipour and others 2019, A single session of trip-specific training modifies trunk control following treadmill induced balance perturbations in stroke survivors, Gait & posture",
+   "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC6508877/table/T2",
+   "licence": "not stated in the index looked up",
+   "access": "not read; found in a search",
+   "redistribute": "facts only",
+   "doi": "10.1016/j.gaitpost.2019.03.002"
+  },
+  "leestma2023": {
+   "topic": "balance and stepping",
+   "cite": "Leestma and others 2023, Linking whole-body angular momentum and step placement during perturbed human walking, The Journal of experimental biology",
+   "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10112983",
+   "licence": "CC BY",
+   "access": "not read; found in a search",
+   "redistribute": "facts only",
+   "doi": "10.1242/jeb.244760"
+  },
+  "shokouhi2024": {
+   "topic": "balance and stepping",
+   "cite": "Shokouhi and others 2024, Recovering whole-body angular momentum and margin of stability after treadmill-induced perturbations during sloped walking in healthy young adults, Scientific reports",
+   "url": "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC10884438/",
+   "licence": "CC BY",
+   "access": "not read; found in a search",
+   "redistribute": "facts only",
+   "doi": "10.1038/s41598-024-54890-4"
+  },
+  "buurke2020": {
+   "topic": "balance and stepping",
+   "cite": "Buurke and others 2020, Maintaining sagittal plane balance compromises frontal plane balance during reactive stepping in people post-stroke, Clinical biomechanics (Bristol, Avon)",
+   "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC8128665",
+   "licence": "not stated in the index looked up",
+   "access": "not read; found in a search",
+   "redistribute": "facts only",
+   "doi": "10.1016/j.clinbiomech.2020.105135"
+  },
+  "the_body_configuration_at_st": {
+   "topic": "balance and stepping",
+   "cite": "The body configuration at step contact critically determines the successfulness of balance recovery in response to large backward perturbations",
+   "url": "https://read.qxmd.com/read/22196309/the-body-configuration-at-step-contact-critically-determines-the-successfulness-of-balance-recovery-in-response-to-large-backward-perturbations",
+   "licence": "not checked",
+   "access": "not read; found in a search",
+   "redistribute": "facts only"
+  },
+  "orhan2023": {
+   "topic": "balance and stepping",
+   "cite": "Orhan and others 2023, ExoRecovery: Push Recovery with a Lower-Limb Exoskeleton based on Stepping Strategy",
+   "url": "https://arxiv.org/pdf/2310.20339",
+   "licence": "CC BY-SA 4.0",
+   "access": "not read; found in a search",
+   "redistribute": "facts only"
+  },
+  "shafieeashtiani2016": {
+   "topic": "balance and stepping",
+   "cite": "Shafiee-Ashtiani and others 2016, Push Recovery of a Humanoid Robot Based on Model Predictive Control and Capture Point",
+   "url": "https://www.arxiv.org/pdf/1612.08034",
+   "licence": "authors' copyright (arXiv only may distribute)",
+   "access": "not read; found in a search",
+   "redistribute": "facts only"
+  },
+  "shafieeashtiani2017": {
+   "topic": "balance and stepping",
+   "cite": "Shafiee-Ashtiani and others 2017, Push Recovery of a Position-Controlled Humanoid Robot Based on Capture Point Feedback Control",
+   "url": "https://arxiv.org/pdf/1710.10598.pdf",
+   "licence": "authors' copyright (arXiv only may distribute)",
+   "access": "not read; found in a search",
+   "redistribute": "facts only"
+  },
+  "capture_point_a_step_toward": {
+   "topic": "balance and stepping",
+   "cite": "Capture Point: A Step toward Humanoid Push Recovery",
+   "url": "https://typeset.io/papers/capture-point-a-step-toward-humanoid-push-recovery-12jssfk8t5",
+   "licence": "not checked",
+   "access": "not read; found in a search",
+   "redistribute": "facts only"
+  },
+  "slade2017": {
+   "topic": "balance and stepping",
+   "cite": "Slade and others 2017, Optimal control of a single leg hopper by Liouvillian system reduction",
+   "url": "https://arxiv.org/pdf/1710.02133",
+   "licence": "authors' copyright (arXiv only may distribute)",
+   "access": "not read; found in a search",
+   "redistribute": "facts only"
+  },
+  "aminiaghdam2024": {
+   "topic": "running: where the push points",
+   "cite": "AminiAghdam and others 2024, Posture-induced modulation of lower-limb joint powers in perturbed running, PloS one",
+   "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC11093285",
+   "licence": "CC BY",
+   "access": "not read; found in a search",
+   "redistribute": "facts only",
+   "doi": "10.1371/journal.pone.0302867"
+  },
+  "lindsay2014": {
+   "topic": "running: where the push points",
+   "cite": "Lindsay and others 2014, Contributions of lower extremity kinematics to trunk accelerations during moderate treadmill running, Journal of neuroengineering and rehabilitation",
+   "url": "https://link.springer.com/10.1186/1743-0003-11-162",
+   "licence": "CC BY",
+   "access": "not read; found in a search",
+   "redistribute": "facts only",
+   "doi": "10.1186/1743-0003-11-162"
+  },
+  "caekenberghe2013": {
+   "topic": "running: where the push points",
+   "cite": "Caekenberghe and others 2013, Joint kinematics and kinetics of overground accelerated running versus running on an accelerated treadmill, Journal of the Royal Society, Interface",
+   "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC3673159",
+   "licence": "not stated in the index looked up",
+   "access": "not read; found in a search",
+   "redistribute": "facts only",
+   "doi": "10.1098/rsif.2013.0222"
+  },
+  "aminiaghdam2020": {
+   "topic": "running: where the push points",
+   "cite": "AminiAghdam, Blickhan, Karamanidis 2020, The influence of sagittal trunk leans on uneven running mechanics, J Exp Biol",
+   "url": "https://openresearch.lsbu.ac.uk/download/da41197668ebd36858bafe4e54dcf0dcfcf368eb5ad48287c3a140186b950b40/903447/Revised_JEXBIO-2020-228288_19.11.20.pdf",
+   "licence": "not checked",
+   "access": "not read; found in a search",
+   "redistribute": "facts only"
+  },
+  "drama2019": {
+   "topic": "running: where the push points",
+   "cite": "Drama and others 2019, Trunk Pitch Oscillations for Joint Load Redistribution in Humans and Humanoid Robots",
+   "url": "https://ar5iv.arxiv.org/html/1909.03687",
+   "licence": "authors' copyright (arXiv only may distribute)",
+   "access": "not read; found in a search",
+   "redistribute": "facts only"
+  },
+  "wagner2024": {
+   "topic": "running: where the push points",
+   "cite": "Wagner and others 2024, The virtual pivot point concept improves predictions of ground reaction forces, Frontiers in bioengineering and biotechnology",
+   "url": "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11002124/",
+   "licence": "CC BY",
+   "access": "not read; found in a search",
+   "redistribute": "facts only",
+   "doi": "10.3389/fbioe.2024.1286644"
+  }
+ },
+ "unidentified": [
+  {
+   "topic": "balance and stepping",
+   "url": "https://repository.tudelft.nl/file/File_4dbf5f98-7569-44a7-ac93-14c79766b89e?preview=1",
+   "access": "read by the Body Design session, 2026-12-31 to 2027-01-01"
+  },
+  {
+   "topic": "balance and stepping",
+   "url": "https://media.isbweb.org/images/conf/2005/abstracts/0430.pdf",
+   "access": "read by the Body Design session, 2026-12-31 to 2027-01-01"
+  },
+  {
+   "topic": "balance and stepping",
+   "url": "https://www.ais.uni-bonn.de/papers/Humanoids_2011_Missura_Behnke_Lateral_Capture_Steps.pdf",
+   "access": "opened, no finding recorded"
+  },
+  {
+   "topic": "balance and stepping",
+   "url": "https://www.ais.uni-bonn.de/papers/IJHR_2020_Missura.pdf",
+   "access": "opened, no finding recorded"
+  },
+  {
+   "topic": "balance and stepping",
+   "url": "https://posa.seas.upenn.edu/assets/pdf/Posa2017.pdf",
+   "access": "opened, no finding recorded"
+  },
+  {
+   "topic": "balance and stepping",
+   "url": "https://media.isbweb.org/images/conf/2005/abstracts/0464.pdf",
+   "access": "opened, no finding recorded"
+  },
+  {
+   "topic": "balance and stepping",
+   "url": "https://mrl.snu.ac.kr/research/ProjectPushRecovery/index.html",
+   "access": "opened, no finding recorded"
+  },
+  {
+   "topic": "anatomy",
+   "url": "https://tuprints.ulb.tu-darmstadt.de/server/api/core/bitstreams/582d1d40-f529-4278-9121-acedec457142/content",
+   "access": "not read; found in a search"
+  },
+  {
+   "topic": "anatomy",
+   "url": "https://www.ruhr-uni-bochum.de/ecoevo/Bilder/pubs/kiena/kienapfel2017emg.pdf",
+   "access": "not read; found in a search"
+  },
+  {
+   "topic": "anatomy",
+   "url": "https://carrier.biology.utah.edu/Dave's%20PDF/Schilling%20epaxial%20muscles.pdf",
+   "access": "not read; found in a search"
+  },
+  {
+   "topic": "anatomy",
+   "url": "https://phaidra.vetmeduni.ac.at/open/o:3230",
+   "access": "not read; found in a search"
+  },
+  {
+   "topic": "anatomy",
+   "url": "https://carrier.biology.utah.edu/Dave's%20PDF/muscular%20sling.pdf",
+   "access": "not read; found in a search"
+  },
+  {
+   "topic": "anatomy",
+   "url": "https://vanat.ahc.umn.edu/ungDissect/Lab01/Lab01.html",
+   "access": "not read; found in a search"
+  },
+  {
+   "topic": "anatomy",
+   "url": "https://core.ac.uk/download/357270984.pdf",
+   "access": "not read; found in a search"
+  },
+  {
+   "topic": "anatomy",
+   "url": "https://www.sccs.swarthmore.edu/users/08/bblonder/phys120/docs/biewener.pdf",
+   "access": "not read; found in a search"
+  },
+  {
+   "topic": "anatomy",
+   "url": "https://par.nsf.gov/servlets/purl/10132988",
+   "access": "not read; found in a search"
+  },
+  {
+   "topic": "anatomy",
+   "url": "https://proquest.com/docview/303225397",
+   "access": "not read; found in a search"
+  },
+  {
+   "topic": "anatomy",
+   "url": "https://journals.ku.edu/treatiseonline/article/download/22462/20286/72002",
+   "access": "not read; found in a search"
+  },
+  {
+   "topic": "anatomy",
+   "url": "https://drum.lib.umd.edu/bitstream/1903/18026/1/DP70095.pdf",
+   "access": "not read; found in a search"
+  },
+  {
+   "topic": "anatomy",
+   "url": "https://journals.ku.edu/treatiseonline/article/download/24702/21942/92821",
+   "access": "not read; found in a search"
+  },
+  {
+   "topic": "balance and stepping",
+   "url": "https://academic.oup.com/ptj/article/98/7/585/4939476",
+   "access": "not read; found in a search"
+  },
+  {
+   "topic": "balance and stepping",
+   "url": "https://core.ac.uk/download/322934504.pdf",
+   "access": "not read; found in a search"
+  },
+  {
+   "topic": "balance and stepping",
+   "url": "https://da.lib.kobe-u.ac.jp/da/kernel/0100481924/0100481924.pdf",
+   "access": "not read; found in a search"
+  },
+  {
+   "topic": "balance and stepping",
+   "url": "https://elib.dlr.de/202392/1/ICHR23_0068_final.pdf",
+   "access": "not read; found in a search"
+  },
+  {
+   "topic": "balance and stepping",
+   "url": "https://edisciplinas.usp.br/mod/resource/view.php?id=3138260",
+   "access": "not read; found in a search"
+  },
+  {
+   "topic": "balance and stepping",
+   "url": "https://escholarship.org/content/qt3840v97w/qt3840v97w.pdf?t=qhtt6u",
+   "access": "not read; found in a search"
+  },
+  {
+   "topic": "balance and stepping",
+   "url": "https://apps.dtic.mil/sti/pdfs/ADA231315.pdf",
+   "access": "not read; found in a search"
+  },
+  {
+   "topic": "balance and stepping",
+   "url": "https://ptolemy.berkeley.edu/projects/robotics/%7Eronf/PAPERS/jyim-iros18.pdf",
+   "access": "not read; found in a search"
+  },
+  {
+   "topic": "balance and stepping",
+   "url": "https://www.ias.informatik.tu-darmstadt.de/uploads/Research/LocomotionSeminar/RaibertC6.pdf",
+   "access": "not read; found in a search"
+  },
+  {
+   "topic": "balance and stepping",
+   "url": "https://edisciplinas.usp.br/mod/resource/view.php?id=3138326",
+   "access": "not read; found in a search"
+  },
+  {
+   "topic": "running: where the push points",
+   "url": "https://eprints.staffs.ac.uk/8042/1/Lawson%20et%20al.%202024.pdf",
+   "access": "not read; found in a search"
+  },
+  {
+   "topic": "running: where the push points",
+   "url": "https://core.ac.uk/download/55827783.pdf",
+   "access": "not read; found in a search"
+  },
+  {
+   "topic": "running: where the push points",
+   "url": "https://www.mdpi.com/2076-3417/14/1/63/html",
+   "access": "not read; found in a search"
+  },
+  {
+   "topic": "running: where the push points",
+   "url": "https://salford-repository.worktribe.com/OutputFile/2660281",
+   "access": "not read; found in a search"
+  },
+  {
+   "topic": "running: where the push points",
+   "url": "https://repository.tudelft.nl/file/File_474ecf7f-61a0-4df7-a949-d3a5220eb49b?preview=1",
+   "access": "not read; found in a search"
+  },
+  {
+   "topic": "running: where the push points",
+   "url": "https://repository.tudelft.nl/file/File_c28447c0-6bf4-452e-b60a-18336dbb413f",
+   "access": "not read; found in a search"
+  },
+  {
+   "topic": "running: where the push points",
+   "url": "https://openresearch.lsbu.ac.uk/download/2fb3468e16db6850158707fa8fbe36806ee7ef3e2f35faaadd1a01c97d35543a/1474342/17461391.2021.pdf",
+   "access": "not read; found in a search"
+  },
+  {
+   "topic": "running: where the push points",
+   "url": "https://openresearch.lsbu.ac.uk/download/9b64859ade04fcd30d6e0c22736a74565b4be10c493beecac20cfc411991ec9f/606700/rspa.2017.0404.pdf",
+   "access": "not read; found in a search"
+  }
+ ]
+}
