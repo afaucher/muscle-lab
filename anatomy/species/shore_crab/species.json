@@ -1,0 +1,31 @@
+{
+ "format": "musclelab-anatomy",
+ "version": 1,
+ "species": "shore_crab",
+ "latin": "Carcinus aestuarii",
+ "group": "crustacean",
+ "skeleton": "external",
+ "licence": "Facts cited from a paper; its text and figures are CC BY-NC-ND and are not copied.",
+ "reference_body": {"note": "Body mass not given."},
+ "frame": {"forward": [1, 0, 0], "left": [0, 1, 0], "up": [0, 0, 1]},
+ "conventions": "Only the last walking leg, right side, mirrored. Ranges are the full swing of the bare shell parts in a CT-based computer model, one animal.",
+ "gaps": ["Legs 1 to 4 (the first is the claw) are not entered.", "No muscles: no open table of crab leg muscle sizes was found. Each joint is worked by muscles pulling on hard plates that grow in from the next segment.", "No meshes, masses, mass centres or joint centres.", "Where each range sits (its two end angles) is not given, only its size."],
+ "segments": [
+  {"name": "shell", "parent": null, "anatomical_name": "carapace and fused thorax", "src": "schmidt2020", "how": "measured", "note": "One hard box. The legs hang on its lower edge and the muscles that move them start on walls inside it."},
+  {"name": "leg5_coxa", "parent": "shell", "side": "r", "mirrored": true, "length_frac": {"v": 0.062, "note": "Share of the leg's total length"}, "src": "schmidt2020", "how": "measured"},
+  {"name": "leg5_basiischium", "parent": "leg5_coxa", "side": "r", "mirrored": true, "length_frac": {"v": 0.09, "note": "Share of the leg's total length"}, "src": "schmidt2020", "how": "measured"},
+  {"name": "leg5_merus", "parent": "leg5_basiischium", "side": "r", "mirrored": true, "length_frac": {"v": 0.275, "note": "Share of the leg's total length"}, "src": "schmidt2020", "how": "measured"},
+  {"name": "leg5_carpus", "parent": "leg5_merus", "side": "r", "mirrored": true, "length_frac": {"v": 0.188, "note": "Share of the leg's total length"}, "src": "schmidt2020", "how": "measured"},
+  {"name": "leg5_propodus", "parent": "leg5_carpus", "side": "r", "mirrored": true, "length_frac": {"v": 0.162, "note": "Share of the leg's total length"}, "src": "schmidt2020", "how": "measured"},
+  {"name": "leg5_dactylus", "parent": "leg5_propodus", "side": "r", "mirrored": true, "length_frac": {"v": 0.223, "note": "Share of the leg's total length"}, "src": "schmidt2020", "how": "measured"}
+ ],
+ "joints": [
+  {"name": "leg5_1_shell_coxa", "child": "leg5_coxa", "parent": "shell", "family": "hinge", "dofs": [{"name": "leg5_coxa_swing", "type": "hinge", "range_total_deg": 91}], "src": "schmidt2020", "how": "measured"},
+  {"name": "leg5_2_coxa_basiischium", "child": "leg5_basiischium", "parent": "leg5_coxa", "family": "hinge", "dofs": [{"name": "leg5_basiischium_swing", "type": "hinge", "range_total_deg": 120}], "axis_to_previous_deg": {"v": [79.6, 23.1], "note": "Turn and tilt of this hinge's axis against the one before it, as the paper defines them"}, "src": "schmidt2020", "how": "measured"},
+  {"name": "leg5_3_basiischium_merus", "child": "leg5_merus", "parent": "leg5_basiischium", "family": "hinge", "dofs": [{"name": "leg5_merus_swing", "type": "hinge", "range_total_deg": 25}], "axis_to_previous_deg": {"v": [89.0, 23.2], "note": "Turn and tilt of this hinge's axis against the one before it, as the paper defines them"}, "src": "schmidt2020", "how": "measured"},
+  {"name": "leg5_4_merus_carpus", "child": "leg5_carpus", "parent": "leg5_merus", "family": "hinge", "dofs": [{"name": "leg5_carpus_swing", "type": "hinge", "range_total_deg": 117}], "axis_to_previous_deg": {"v": [78.7, 0.0], "note": "Turn and tilt of this hinge's axis against the one before it, as the paper defines them"}, "src": "schmidt2020", "how": "measured"},
+  {"name": "leg5_5_carpus_propodus", "child": "leg5_propodus", "parent": "leg5_carpus", "family": "hinge", "dofs": [{"name": "leg5_propodus_swing", "type": "hinge", "range_total_deg": 77}], "axis_to_previous_deg": {"v": [81.5, 15.7], "note": "Turn and tilt of this hinge's axis against the one before it, as the paper defines them"}, "src": "schmidt2020", "how": "measured"},
+  {"name": "leg5_6_propodus_dactylus", "child": "leg5_dactylus", "parent": "leg5_propodus", "family": "hinge", "dofs": [{"name": "leg5_dactylus_swing", "type": "hinge", "range_total_deg": 113}], "axis_to_previous_deg": {"v": [80.9, 3.8], "note": "Turn and tilt of this hinge's axis against the one before it, as the paper defines them"}, "src": "schmidt2020", "how": "measured"}
+ ],
+ "muscles": []
+}

@@ -7,15 +7,25 @@ the new version and the section becomes the GitHub release notes.
 ## [Unreleased]
 
 ### Added
+- `lab/push_map.py`: which pushes a body recovers from. It is pushed on the chest from eight sides, harder and harder, standing, walking and running, twelve times each, and the result is drawn as a map. It can also push one shoulder, which twists him, or trip him.
+- `lab/learn/`: a trainer on the graphics card. A body practises getting up thousands of times at once, on its own muscles, and it stops by itself while a game is open. First tried on Four-armed man; not in the game.
+- Four-armed man gets up from the floor by himself in the test range, with a movement he learned (`creatures/four_arms_getup.bin`). He got up from 96 of 96 falls and still stood 5 seconds later in 93. When the game has him walk at once he often falls again: 14 of 24 in its own test. A body without such a file gets up as before. The game's library is rebuilt, the first with the scratch-list fix of the muscle solver.
+- Human heads on the mixed bodies weigh what a head weighs, 4.6 kg instead of half a kilo, and the walks were tested again with them. Ostrich and Long neck keep light heads, since their necks cannot hold a real one; the Centaur now falls in most of its trials (review sheet only).
+- A body with a joint that the floor movements have no firmness for is refused with an error, where the joint used to hang limp unnoticed. A second pair of arms now crawls along with the first.
+- Four-armed man stands, walks and takes shots in the test range, as a real enemy with the game's own physics, face and wounds. Start the range with `body=four_arms`. Not in the game or in its builds.
 - Bullets carry energy, and muscle, bone and soft organs each soak some of it up; what a muscle soaks up is what tears it. A pistol round mostly stays in the chest, a machine-gun round goes through and on into whoever stands behind, and exploding rounds burst where they land.
 - `peak_test.tscn`: plays the game by itself and lists the worst frames and what each was doing.
 - `gpu.cmd`: what the graphics card spends its time on, one effect at a time. It measures at the window size and edge smoothing you play with, and says so when another program was using the card. While you play, `coach/frames.jsonl` now also gets a line every ten seconds, slow or not.
 - Pictures of the thirteen mixed bodies with muscles in the game's halls, and the physics walks of three of them, on the review sheet. None of them is in the game.
 - The Centaur's and Ostrich's planned walks no longer push their legs so far into their own bodies, and the Centaur's hind legs match (review sheet only).
+- Ostrich, Backbend, Centaur and Long neck walk in the physics too, and play on the review sheet; the Centaur still falls in about half of its 20-second trials. Backbend's right shin no longer faces the wrong way, and its thigh muscles straighten the knee instead of bending it.
+- `native/tune/steer.cpp`: draws a get-up as key poses, plays it on any body from many falls, says how each try ended and tunes the rest in short bursts. A body with a second pair of arms can now push, lean and step with them on the floor (test range only).
 - Three mixed bodies (Four-armed man, Opening rib cage, The divider) walk in the physics on their own muscles, slowly, and their limbs can no longer pass through each other or the body. In the Lab only, not in the game.
 - Four human muscles on the mixed bodies now pull from the right place, among them the big one at the front of the thigh, which started mid-thigh instead of at the pelvis (review sheet only).
 - Leaper, Hanging strider, Ceiling hanger and Crocodile man are now strong enough for their walks: a few muscles are thicker (review sheet only). The folded one still is not: its hips need new muscles.
 - Long neck's head moves like a snake's while it walks: out to one side, a pause, across to the other, a pause, with the face kept forwards (review sheet only).
+- The bird neck of Ostrich and Long neck was built back to front: its bones face forwards now, it turns where its first bone begins, and it weighs about a third less (review sheet only).
+- The coach can train other bodies in the same queue as the human: list them in `coach\bodies.txt`, and their lessons are called `four_arms/up` and so on.
 - The Hanging strider's arms no longer pass through its legs as it walks: the body sways away from each leg and the arms hang clear (review sheet only).
 - The Hanging strider no longer has a loop of chest muscle standing off its ribs (review sheet only).
 - A first walk for each of the thirteen mixed bodies with muscles, playing on the review sheet, with how hard each works its joints. Planned movements, not yet driven by muscles, and not in the game.
@@ -48,13 +58,20 @@ the new version and the section becomes the GitHub release notes.
 - The usual walk is practised as the game plays it: a lurch at every step, and knocks, other ways of carrying the arms and stops all at once. Its files are marked by the new rules (`marks 5`), so a walk that copes better can replace the one in the game.
 
 ### Changed
+- The trainers are rebuilt for the new running grip and step planning. Every walk, run and limp keeps its settings but is marked again, and the ones in the game were marked on 100 tries each.
 - Everything about each of your guns (damage, magazine, sound, kick, looks) is in one table, `player/guns.gd`, instead of about thirty lists in ten files. Nothing plays differently.
 - A temperament is one line in a table and a move is one small script, so either can be added without touching the rest. Demons behave exactly as before.
+- Pushed while standing, a demon weighs up staying as he is against stepping with either foot, by where he will be falling when that choice is finished, and moves only if that is better. He may change feet early in the push, steps up to 60 cm back and 70 cm sideways, quicker and with the foot higher, and goes on until he is safe. Before, he took one quick step of at most 32 cm back, chosen by the nearest spot, and then walked on as usual.
+- While walking, a demon counts how his body is turning over, not only how fast his weight moves, when he chooses where to put a foot, so his arms and swaying chest no longer carry him past it. Only turning that is out of the ordinary for him counts, so a limp keeps its own way of stepping. When the spot is out of reach he takes the step sooner and faster. A limp on a knee that cannot hold is left as it was learned.
 
 ### Fixed
 - Demons with a pistol hold the same pistol as yours, where they had a few plain boxes. Their rifle has its magazine.
 - Demons hold what they carry: fingers and thumb close round the grip or the pipe, the index finger lies at the trigger, and on a long gun the other palm is up under the barrel. Hands used to stay open beside it.
 - Reloading the shotgun puts in only the shells that are missing (or that you have left), and topping up takes less time. From empty it still takes 3.2 seconds.
+- A runner who is twisted more than 15 degrees off his line, by a push on one shoulder or a trip, slows down, runs the way his hips face and curves back. Pushed on one shoulder he stays up in 56% of tries, from 49%; tripped hard (45 N s), in 76%, from 62%.
+- While running, feet grip the floor against twisting, not only against sliding. A runner lands on his toes, and he spun on them a little each stride until he faced well off his line, caught a toe and fell. Runs nobody disturbs now last in 94% of tries, from 68%; pushed while running (60 N s) he stays up in 69%, from 38%.
+- While running, a demon no longer leaves out what his swinging limbs do by themselves when he works out how to move his feet, weight, chest and hips. Pushed while running (40 N s) he stays up in 69% of tries, from 49%. Runs nobody disturbs end in a fall a little less often: 23% in place of 27%.
+- The report card's shove is a real push on the chest (40 N s, half a metre a second for a man of 84 kg). It used to make him flinch without pushing him, so nearly everyone passed: the human goes from 24 of 24 to 12 of 24. Shove scores from before this say nothing about balance.
 - `threat.cmd` runs again: the stand-in player's test would not start since shotgun pellets were spread over several frames.
 - Every practice try of a walk starts from a clean body. What the last try left behind used to carry over, so the same walk was marked differently from one check to the next.
 - The trainer built with the new compiler crashed while practising running: a scratch list kept per thread was freed twice when the thread ended. It is an ordinary list now, in the source the game shares.

@@ -238,8 +238,8 @@ class Body:
                 Q=R@M
                 if fl!=1 and i: e=unit(R@(q[i+1]-q[i])); Q=(np.eye(3)+(fl-1)*np.outer(e,e))@Q
                 s.add(h(nm,w),Q,o-Q@(np.linalg.inv(M)@(o0-A(W))+W0))
-    def leg(s,w,hip,ankle,knee=(0,0,1),toe=(0,0,1),size=1.,long=(1,1),foot=True,pitch=0,names=("hip","knee","ankle"),up=Y,fsize=None):
-        J={k:mk(k,w) for k in ("hip","knee","ankle")}; hip,ankle=A(hip),A(ankle); l1=np.linalg.norm(J["knee"]-J["hip"])*size*long[0]; l2=np.linalg.norm(J["ankle"]-J["knee"])*size*long[1]; kn,ankle=s.two(hip,ankle,l1,l2,knee,f"{names[0]} {w}"); k=A(knee); s.seg([h("Femur",w)],J["hip"],J["knee"],Z,hip,kn,k,size); s.seg([h("Tibia",w),h("Fibula",w)],J["knee"],J["ankle"],Z,kn,ankle,k,size)
+    def leg(s,w,hip,ankle,knee=(0,0,1),toe=(0,0,1),size=1.,long=(1,1),foot=True,pitch=0,names=("hip","knee","ankle"),up=Y,fsize=None,shin=None):
+        J={k:mk(k,w) for k in ("hip","knee","ankle")}; hip,ankle=A(hip),A(ankle); l1=np.linalg.norm(J["knee"]-J["hip"])*size*long[0]; l2=np.linalg.norm(J["ankle"]-J["knee"])*size*long[1]; kn,ankle=s.two(hip,ankle,l1,l2,knee,f"{names[0]} {w}"); k=A(knee); s.seg([h("Femur",w)],J["hip"],J["knee"],Z,hip,kn,k,size); s.seg([h("Tibia",w),h("Fibula",w)],J["knee"],J["ankle"],Z,kn,ankle,k if shin is None else A(shin),size)      # shin: which way its front faces, for a leg whose knee points nearly along it
         d=unit(unit(hip-kn)+unit(kn-ankle)) if True else Y; G=frame(d,k); s.add(h("Patella",w),G@frame(Y,Z).T*size,kn-G@frame(Y,Z).T*size@J["knee"])
         for p,n in zip((hip,kn,ankle),names):
             if n: s.j(p,"known",n)
@@ -267,7 +267,7 @@ class Body:
         """the ostrich's neck bones along a curve from the body up"""
         n=last-first+1; from scipy.interpolate import CubicSpline; P=A([list(p) for p in pts]); u=np.r_[0,np.cumsum(np.linalg.norm(np.diff(P,axis=0),axis=1))]; t=np.linspace(0,u[-1],600); Q=CubicSpline(u,P)(t); L=np.r_[0,np.cumsum(np.linalg.norm(np.diff(Q,axis=0),axis=1))]; J=[OJ[f"neck_{i}"] for i in range(1,18)]+[OJ["skull"]]; z=np.broadcast_to(size,n); st=A([np.linalg.norm(J[first+i]-J[first+i-1]) for i in range(n)])*z; k=L[-1]/st.sum(); s.fit=k; a=np.r_[0,np.cumsum(st*k)]; out=[]; V=A([list(x) for x in ventral]) if np.ndim(ventral)>1 else np.tile(A(ventral),(len(P),1))
         for i in range(n):
-            g=lambda x: A([np.interp(x,L,Q[:,c]) for c in range(3)]); p,q=g(a[i]),g(a[i+1]); v=A([np.interp(np.interp(a[i],L,t),u,V[:,c]) for c in range(3)]); m=first+i; j0,j1=J[m-1],J[m]; s.seg([OST[f"neck_{m}"]],j0,j1,np.cross(X,unit(j1-j0))*-1,p,q,v,z[i]); out.append(p)
+            g=lambda x: A([np.interp(x,L,Q[:,c]) for c in range(3)]); p,q=g(a[i]),g(a[i+1]); v=A([np.interp(np.interp(a[i],L,t),u,V[:,c]) for c in range(3)]); m=first+i; j0,j1=J[m-1],J[m]; s.seg([OST[f"neck_{m}"]],j0,j1,np.cross(X,unit(j1-j0)),p,q,v,z[i]); out.append(p)
         return out+[Q[-1]]
     def save(s):
         lo=min(b.V[:,1].min() for b in s.bones); return lo

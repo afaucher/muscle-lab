@@ -50,7 +50,7 @@
 
 		// ---- one round of tries for one search. Returns true if its own best got better
 		auto generation = [&](Search &S) {
-			HELP = running ? max(0., S.help) : 0; AIM = running ? P.aim : AIM; if (running && (fabs(S.aim - P.aim) > 1e-9 || S.marks != 4)) { S.marks = 4; S.aim = P.aim; S.bestS = -1e9; S.stale = 0; } if (S.tries < tries) S.tries = tries; P.tick++; const long tk = P.tick % 20000; const int nt = kind == 4 ? S.tries * 5 : S.tries, lam = S.lam;
+			HELP = running ? max(0., S.help) : 0; AIM = running ? P.aim : AIM; if (running && fabs(S.aim - P.aim) > 1e-9) { S.aim = P.aim; S.bestS = -1e9; S.stale = 0; } S.remark(); if (S.tries < tries) S.tries = tries; P.tick++; const long tk = P.tick % 20000; const int nt = kind == 4 ? S.tries * 5 : S.tries, lam = S.lam;
 			vector<VectorXd> X; vector<Gait> G; for (int i = 0; i < lam; i++) { VectorXd z(S.n); for (int j = 0; j < S.n; j++) z[j] = nd(rng); X.push_back(i == 0 ? S.mean : i == 1 ? S.bestX : VectorXd(S.mean + S.sigma * (S.B * S.D.cwiseProduct(z)))); G.push_back(S.dec(X.back())); }
 			vector<vector<Result>> R; int mids = running && BANK.have.size() >= 6 ? nt / 2 : 0; runAll(G, cs, 100 + 50 * tk, nt, R, mids, running); walks += lam * nt; if (running) BANK.settle();
 			vector<double> f(lam); int top = 0; for (int i = 0; i < lam; i++) { double s = 0, worst = 1e9; for (auto &r : R[i]) { s += r.score / nt; worst = min(worst, r.score); } VectorXd over = S.enc(G[i]) - X[i]; f[i] = .85 * s + .15 * worst - .02 * over.squaredNorm(); if (f[i] > f[top]) top = i; vector<Result> whole(R[i].begin() + mids, R[i].end()); if (HELP <= 0) stone(whole, X[i]); }
@@ -67,8 +67,7 @@
 		Search S = fresh(pop * P.big); string cur = "main"; auto open = [&](const string &b, int size) { S = fresh(size); cur = b; return S.load(path(b), false); };
 		if (P.phase == 0 && !open("main", pop * P.big)) { S = fresh(pop); if (had) S.load(file, false); else { S.bestX = S.mean = champ.bestX; S.help = champ.help; } S.stale = had && S.sigma < .12 && S.gen > 100 ? STALE : 0; S.bestS = -1e9; S.save(path("main")); }
 		if (P.phase && P.names.empty()) P.phase = 0; if (P.phase) { P.at = min<int>(P.at, P.names.size() - 1); if (!open(P.names[P.at], pop)) { P.phase = 0; P.names.clear(); P.gens.clear(); if (!open("main", pop * P.big)) S = wider(champ.bestX, .5); } }
-		if (kind == 5) { if (champ.marks != MARKS) { champ.marks = MARKS; champ.bestS = -1e9; champ.bestArr = champ.bestN = 0; champ.how.clear(); } if (S.marks != MARKS) { S.marks = MARKS; S.bestS = -1e9; S.bestArr = S.bestN = S.stale = 0; S.sigma = max(S.sigma, .35); } }      // marked by the rules from before the lurches
-		if (running && champ.marks != 4) { champ.marks = 4; champ.bestS = -1e9; }                  // marked by older rules
+		champ.remark(); S.remark();
 		{ const string other = sdir + "/" + name + "_try.txt"; Search K = fresh(pop); if (K.load(other, true)) { printf("   another one to try, handed in from outside\n"); vector<vector<Result>> R; HELP = 0; P.tick++; runAll({K.dec(K.bestX)}, cs, 6000000 + 100 * (P.tick % 20000), 20, R); walks += 20; stone(R[0], K.bestX); saveStones(); if (duel(K.bestX) && P.phase == 0) { S.save(path("before")); S = wider(champ.bestX, .3); S.marks = MARKS; S.save(path(cur)); } remove(other.c_str()); } }
 		if (lookAt()) savePlan(); int looked = 0; VectorXd duelled = champ.bestX;
 		while (spent() < endAt) {

@@ -30,11 +30,11 @@ def shapes(D):
         if len(x)<30: continue
         kid=[k for k in range(len(up)) if up[k]==b]; role=D["role"].get(b); nxt=[k for k in kid if (role and k in D["role"] and D["role"][k][0]==role[0]) or (not role and k not in D["role"])]
         if role and role[1]==99 or not nxt: C=x-x.mean(0); ax=np.linalg.svd(C,full_matrices=False)[2][0]          # an end piece: along its own length
-        elif b==0: ax=np.array([0,0,1.])
+        elif b==0: q=np.ptp(np.quantile(x,[.01,.99],axis=0),axis=0); ax=np.array([0,1.,0]) if q[1]>1.6*q[2] else np.array([0,0,1.])          # a trunk that lies along the ground, as a horse's does, is cut across its length
         else: ax=np.mean([piv[k] for k in nxt],0)-piv[b]; ax=ax/np.linalg.norm(ax)
         if not role and not nxt and not D["seg"][D["B"][b][0]]["name"].startswith("head"): ax=np.array([0,0,1.])
         u=np.cross(ax,[0,1,0] if abs(ax[1])<.8 else [1,0,0]); u/=np.linalg.norm(u); v=np.cross(ax,u); t=x@ax; lo,hi=np.quantile(t,[.01,.99]); L=hi-lo; F=np.c_[x@u,x@v]
-        P=outline(F); e=np.linalg.svd(P-P.mean(0),full_matrices=False)[2]; w=np.ptp((P-P.mean(0))@e.T,axis=0); thick=max(.014,min(w)); flat=max(w)/thick>1.35; n=int(np.clip(np.ceil(L/(.55*thick if flat else max(.75*thick,.11))),1,7)); E=np.linspace(lo,hi,n+1)
+        P=outline(F); e=np.linalg.svd(P-P.mean(0),full_matrices=False)[2]; w=np.ptp((P-P.mean(0))@e.T,axis=0); thick=max(.014,min(w)); flat=max(w)/thick>1.35; n=int(np.clip(np.ceil(L/(.55*thick if flat else max(.75*thick,.11))),1,9 if b==0 else 7)); E=np.linspace(lo,hi,n+1)
         for a,z in zip(E,E[1:]):
             q=F[(t>=a-.004)&(t<=z+.004)]
             if len(q)<12: continue
@@ -58,7 +58,8 @@ def sort_pairs(D,o):
     def over(a,b):                                                      # a sits somewhere above b on the same back or neck: soft parts of one trunk, which fold and are not pushed apart
         while b>=0 and b!=a: b=up[b]
         return b==a
-    b=np.array([x[0] for x in o]); A,B,r=(np.array([x[k] for x in o]) for k in (1,2,3)); near=np.array([b[i]==b[j] or up[b[i]]==b[j] or up[b[j]]==b[i] or (b[i] not in limb and b[j] not in limb and (over(b[i],b[j]) or over(b[j],b[i]))) for i,j in zip(I,J)]); I,J=I[~near],J[~near]; g=apart(A[I],B[I],r[I],A[J],B[J],r[J]); return list(zip(I[g>=0],J[g>=0])),[(int(i),int(j),float(x)) for i,j,x in zip(I[g<0],J[g<0],g[g<0])]
+    def blade(a,b): return a in limb and limb[a][2]=="shoulder blade" and b not in limb          # a shoulder blade lies on the trunk and slides over it, with only soft parts between
+    b=np.array([x[0] for x in o]); A,B,r=(np.array([x[k] for x in o]) for k in (1,2,3)); near=np.array([b[i]==b[j] or up[b[i]]==b[j] or up[b[j]]==b[i] or blade(b[i],b[j]) or blade(b[j],b[i]) or (b[i] not in limb and b[j] not in limb and (over(b[i],b[j]) or over(b[j],b[i]))) for i,j in zip(I,J)]); I,J=I[~near],J[~near]; g=apart(A[I],B[I],r[I],A[J],B[J],r[J]); return list(zip(I[g>=0],J[g>=0])),[(int(i),int(j),float(x)) for i,j,x in zip(I[g<0],J[g<0],g[g<0])]
 def fit(D,o):
     """for every stiff body: how far the drawn surface stands out of its shapes, and how far the shapes stand out of the surface (90th percentile, metres)"""
     from scipy.spatial import cKDTree
