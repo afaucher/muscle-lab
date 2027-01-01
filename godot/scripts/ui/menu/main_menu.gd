@@ -70,7 +70,7 @@ func _build_main() -> void:
 	for k: String in ["host", "quick", "browse", "direct"]:
 		if buttons.has(k):
 			(buttons[k] as Button).visible = multiplayer()
-	_add(col, "range", "Test range", func() -> void: get_tree().change_scene_to_file("res://range.tscn"))
+	_add(col, "range", "Test range", func() -> void: get_tree().change_scene_to_file("res://scenes/range.tscn"))
 	_add(col, "settings", "Settings", func() -> void: screens.open_settings())
 	_add(col, "quit", "Quit", func() -> void: get_tree().quit())
 	refresh()

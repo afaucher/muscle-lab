@@ -1,8 +1,8 @@
 # run.ps1 - play the muscle lab. Windows PowerShell 5.1 or pwsh.
 #   .\run.ps1            the game. F1 inside it opens the test range
 #   .\run.ps1 -Editor    open the project in the Godot editor
-#   .\run.ps1 -Gpu       what the graphics card spends its time on, in a window, about a minute (..\gpu.cmd)
-#   .\run.ps1 -Threat    the threat test: a stand-in player against each enemy, without a window (..\threat.cmd)
+#   .\run.ps1 -Gpu       what the graphics card spends its time on, in a window, about a minute (..\launch\gpu.cmd)
+#   .\run.ps1 -Threat    the threat test: a stand-in player against each enemy, without a window (..\launch\threat.cmd)
 # The first run downloads Godot 4.7 into build\ (about 80 MB) and checks it. Nothing is installed.
 # Set MUSCLELAB_GODOT to a Godot 4.7 .exe to use that one instead.
 param([switch]$Editor, [switch]$Threat, [switch]$Gpu, [Parameter(ValueFromRemainingArguments = $true)][string[]]$GameArgs = @())
@@ -34,7 +34,7 @@ if ($Editor) { Start-Process -FilePath $engine -ArgumentList @("--path", "`"$her
 # an update that arrived while the game was open waits beside the file it replaces
 Get-ChildItem -LiteralPath (Join-Path $here "bin") -Filter "*.new" -File | ForEach-Object { Move-Item -Force -LiteralPath $_.FullName -Destination ($_.FullName -replace "\.new$", "") }
 $list = Join-Path $here ".godot\extension_list.cfg"
-$newest = (Get-ChildItem -Recurse -File -LiteralPath (Join-Path $here "scripts"), (Join-Path $here "mind"), (Join-Path $here "addons"), (Join-Path $here "bin") | Sort-Object LastWriteTime | Select-Object -Last 1).LastWriteTime
+$newest = (Get-ChildItem -Recurse -File -LiteralPath (Join-Path $here "scripts"), (Join-Path $here "mind"), (Join-Path $here "bench"), (Join-Path $here "addons"), (Join-Path $here "bin") | Sort-Object LastWriteTime | Select-Object -Last 1).LastWriteTime
 if (-not (Test-Path -LiteralPath $list) -or (Get-Item -LiteralPath $list).LastWriteTime -lt $newest) {
     Write-Host "Preparing the project..." -ForegroundColor Cyan
     Start-Process -FilePath $engine -ArgumentList @("--path", "`"$here`"", "--headless", "--import") -Wait
@@ -44,7 +44,7 @@ if ($Gpu) {
     $console = $engine -replace "\.exe$", "_console.exe"; if (-not (Test-Path -LiteralPath $console)) { $console = $engine }
     $log = Join-Path $here "..\coach\gpu.txt"; New-Item -ItemType Directory -Force (Split-Path $log) | Out-Null
     $ErrorActionPreference = "Continue"
-    & $console --path $here res://gpu_test.tscn -- gpu 2>$null | Where-Object { $_ -notmatch "^Godot|^Vulkan|^D3D|^learned|^\s*$" } | Tee-Object -FilePath $log
+    & $console --path $here res://bench/gpu_test.tscn -- gpu 2>$null | Where-Object { $_ -notmatch "^Godot|^Vulkan|^D3D|^learned|^\s*$" } | Tee-Object -FilePath $log
     return
 }
 if ($Threat) {
@@ -52,7 +52,7 @@ if ($Threat) {
     if (-not $GameArgs.Count) { $GameArgs = @("all", "8", "5") }
     $log = Join-Path $here "..\coach\threat.txt"; New-Item -ItemType Directory -Force (Split-Path $log) | Out-Null
     $ErrorActionPreference = "Continue"
-    & $console --path $here --headless res://trial.tscn -- trial @GameArgs 2>$null | Where-Object { $_ -notmatch "^Godot|^learned|^\s*$" } | Tee-Object -FilePath $log
+    & $console --path $here --headless res://bench/trial.tscn -- trial @GameArgs 2>$null | Where-Object { $_ -notmatch "^Godot|^learned|^\s*$" } | Tee-Object -FilePath $log
     return
 }
 $a = @("--path", "`"$here`""); if ($GameArgs.Count) { $a += "--"; $a += $GameArgs }

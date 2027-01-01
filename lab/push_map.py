@@ -1,7 +1,7 @@
 """Which pushes can it recover from? Pushes a body on the chest from eight sides, harder and harder, standing, walking and running, and draws who stays up.
     python lab/push_map.py run <human|four_arms> [tries from each side, 12] [only this: stand, walk or run] [chest, hips, head, shoulder or trip]     a few minutes; writes godot/tmp/push/<body>.txt, or <body>_<shoulder...>.txt
     python lab/push_map.py draw <human|four_arms> <mass, kg>                    writes godot/tmp/push/<body>.png and prints the table
-The pushing itself is godot/scripts/push_map.gd."""
+The pushing itself is godot/bench/push_map.gd."""
 import collections, math, os, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); OUT = ROOT + '/godot/tmp/push'
@@ -13,7 +13,7 @@ SIDE = ['to its left', 'forwards and left', 'forwards', 'forwards and right', 't
 
 def run(body, tries=12, only=None):
     def one(k):
-        r = subprocess.run([GODOT, '--path', ROOT + '/godot', '--headless', 'res://push_map.tscn', '--', 'push', k[0], str(k[1]), str(tries), PART, 'body=' + body], capture_output=True, text=True, timeout=560)
+        r = subprocess.run([GODOT, '--path', ROOT + '/godot', '--headless', 'res://bench/push_map.tscn', '--', 'push', k[0], str(k[1]), str(tries), PART, 'body=' + body], capture_output=True, text=True, timeout=560)
         got = [l for l in r.stdout.splitlines() if l.startswith('PUSH')]
         if len(got) != 8 * int(tries): print('only', len(got), 'tries for', k, r.stderr[-300:])
         return got

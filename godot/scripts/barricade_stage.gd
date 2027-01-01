@@ -1,7 +1,7 @@
 extends "res://scripts/room_stage.gd"
 ## Scene 1, the ground floor corridor (world/barricade.gd): you come out of the lift and stop behind a loaded trolley, 10 m from a barricade. Somebody stands at the gap in it, in front of a lamp, and one of them stands in the corridor with its back to you.
 ## The one at the gap shoots through it; the rest come from the porters' room and, behind you, from the doors to Outpatients. Who and when is written down in COMING. When it is quiet the kitchen doors open: that is the way round.
-##   godot --path . res://barricade.tscn        or ..\barricade.cmd
+##   godot --path . res://scenes/barricade.tscn        or ..\launch\barricade.cmd
 
 const AT := Vector3(-0.5, 1.55, 0.75); const LOW := Vector3(-0.5, 0.80, 0.2)
 const QUIET := 4.0      # how long nothing happens if you do nothing (s)

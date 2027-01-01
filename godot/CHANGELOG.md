@@ -72,6 +72,8 @@ the new version and the section becomes the GitHub release notes.
 - The usual walk is practised as the game plays it: a lurch at every step, and knocks, other ways of carrying the arms and stops all at once. Its files are marked by the new rules (`marks 5`), so a walk that copes better can replace the one in the game.
 
 ### Changed
+- The loose scenes in `godot/` are sorted: the game and its rooms in `scenes/`, test and picture tools in `bench/`, the Lab beside its scripts. None of the tools is packaged any more; most used to be. `play.cmd` is in the main folder, and the launchers for single rooms and tests are in `launch/`.
+- The two-heads check is a test (`tests/test_two_heads.gd`) and runs with the others.
 - Each body names its own practice lessons in its `body.json`, and `coach.ps1` gives it those. Every body used to get all the human's, and lower arms were a special case in the coach.
 - Demons hit sooner: one that walks up draws its arm back during the last steps instead of stopping first, so a blow comes about a second after it reaches you with a pipe and two with claws. One that runs at you brakes earlier and more often stays on its feet.
 - Demons waiting their turn close to you no longer scream, unless they have just hit you.
@@ -120,4 +122,5 @@ the new version and the section becomes the GitHub release notes.
 - A demon lying with its head against a crate no longer thinks it can see you through it. It lay there out of reach and the hall never cleared.
 
 ### Removed
+- Four finished one-off checks: `cut_test`, `flicker`, `order_test` and `two_film`.
 - Dead code: 30 old trainer programs (59 MB) with the `train.cmd` and `tune.cmd` that ran three of them (`coach.cmd` does the training), test programs nothing built, replaced creature scripts, a limp the game never loaded, and functions and constants nothing used.

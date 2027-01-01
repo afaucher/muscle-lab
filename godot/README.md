@@ -4,7 +4,7 @@ The Godot project: the game, the test range and the menus around them. What the 
 
 | To | Run |
 |---|---|
-| Play | `play.cmd`, or `run.ps1` |
+| Play | `../play.cmd`, or `run.ps1` |
 | Open the editor | `run.ps1 -Editor` |
 | Run the tests | `test_runner.ps1 -TestAll` |
 | Build Windows and Linux archives into `build/` | `build.ps1` |

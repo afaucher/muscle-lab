@@ -72,7 +72,8 @@ Build and versioning:
 ## Layout and folder rules
 
 ```
-scenes/              thin scenes: a root node and a script
+scenes/              thin scenes: a root node and a script. Nothing but project files lies loose in godot/
+bench/               test and picture tools, scene and script together; run by hand, never packaged, never used by the game
 scripts/app/         Boot, BuildVersion, settings, screens router
 scripts/net/core/    game-free netcode copied from babamech (rule 4)      scripts/net/session/  the template's session layer
 scripts/flow/        GameMode contract, ModeRegistry, MatchFlow, ResultsLog

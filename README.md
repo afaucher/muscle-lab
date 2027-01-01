@@ -5,7 +5,7 @@ activate, then simulates the body moving under those muscle forces alone.
 
 ## Play the shooting range (Windows)
 
-Double-click `godot/play.cmd`. The first run downloads Godot 4.7 into `godot/build/` (about 80 MB) and checks it; nothing is installed.
+Double-click `play.cmd`. The first run downloads Godot 4.7 into `godot/build/` (about 80 MB) and checks it; nothing is installed.
 
 The game: four halls in a ring. Free look with the mouse, left button fires, right button or R reloads, 1-4 or the wheel change guns once you have found them (shoot a weapon or a case to take it). **Hold Space to get down behind cover** (you reload there, and can't shoot), C slows time (look down: you have a body now, and it is what they shoot at and get hold of; back away from one that has you and it comes with you), Esc opens the menu, L lowers the graphics, K switches between the lamps you can see and the old staged lighting, + and - set how many demons at once. For trying things out: B, P, G bring in a demon with bare hands, a pipe or a pistol; 0 hands you every gun; J brings in one with a shotgun, U one with a rifle, H one with a pistol and no legs, N clears the hall. The test range is in the main menu. Keys and gamepad buttons can be changed in the settings.
 
@@ -69,13 +69,13 @@ Start `coach.cmd` and leave it. It practises in slices of a few minutes and pick
 
 ## How dangerous is each enemy?
 
-`gpu.cmd` opens the game for about a minute, turns one effect off at a time and prints what each costs your graphics card.
+`launch/gpu.cmd` opens the game for about a minute, turns one effect off at a time and prints what each costs your graphics card.
 
-`threat.cmd` lets a stand-in player fight every kind of enemy, alone and then as a wave, and prints a table: the share of your life each one takes, seconds and shots to put one down, how often the wave would have killed you, and how far off you are if you aim along a straight line at its head (below 1 you hit).
+`launch/threat.cmd` lets a stand-in player fight every kind of enemy, alone and then as a wave, and prints a table: the share of your life each one takes, seconds and shots to put one down, how often the wave would have killed you, and how far off you are if you aim along a straight line at its head (below 1 you hit).
 
 - The stand-in (`godot/scripts/gunner.gd`) uses the same view, trigger, reload and cover keys as you. It sees late, aims a little off, corrects, and picks a part of the body for every shot.
 - It learns from you: when you play a developer's copy, `godot/scripts/aim_log.gd` notes each shot in `coach/aim.jsonl`, on this PC only. After 60 shots the stand-in takes on your aim, your pace and which parts you go for. Until then it is an ordinary player.
-- A new enemy is one line in `KINDS`, at the top of `godot/scripts/trial.gd`.
+- A new enemy is one line in `KINDS`, at the top of `godot/bench/trial.gd`.
 
 ## How a demon decides
 

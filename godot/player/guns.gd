@@ -1,7 +1,7 @@
 class_name Guns
 ## Your guns, one entry each: what a round does, how the gun is loaded and found, how it feels to fire, and how it looks in your hands.
 ## A new gun is an entry here, a `weapon_<n>` key in scripts/app/input_setup.gd, and its place in a hall (Stage.GIVES). The test tools
-## (scripts/gunner.gd, scripts/damage.gd) also want to know how fast a person fires it. tests/test_guns.gd says what is missing.
+## (scripts/gunner.gd, bench/damage.gd) also want to know how fast a person fires it. tests/test_guns.gd says what is missing.
 ##
 ## What a round does (scripts/range.gd):
 ##   joules, soak, rip, bone, skull, blast, hole, kick, stun, rate, pellets, spread    d = one line about it, for the range

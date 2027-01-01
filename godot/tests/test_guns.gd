@@ -6,7 +6,7 @@ extends TestCase
 func setup() -> void:
 	var fields := _sorted(Guns.ALL[0].keys())
 	var stand_in: Array = Gunner.USUAL.gap
-	var damage: GDScript = load("res://scripts/damage.gd")
+	var damage: GDScript = load("res://bench/damage.gd")
 	var stage: GDScript = load("res://scripts/stage.gd")
 	eq(stand_in.size(), Guns.ALL.size(), "the stand-in player knows how fast every gun is fired")
 	eq(damage.MOST.size(), Guns.ALL.size(), "the damage test knows how many shots to give every gun")

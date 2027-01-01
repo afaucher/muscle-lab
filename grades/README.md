@@ -2,7 +2,7 @@
 
 One test for every movement, the same each time, run with the body and the decisions that are in the game.
 
-    godot --path godot --headless res://grade.tscn -- grade 16 grades
+    godot --path godot --headless res://bench/grade.tscn -- grade 16 grades
 
 16 is the number of tries for each. Add ids at the end to grade only some: `grade 16 grades up,crawl`. Without a folder (`-`) it only prints.
 
@@ -37,5 +37,5 @@ Standard procedure: **look at the failures before giving it more practice.**
 
 `audit.txt` is the printout of two checks. Both put the demon in each situation and print what it did; a line that fails starts with `NO`.
 
-- `godot --headless --path godot res://audit.tscn -- test audit`: the shooting range, three demons side by side, and the abilities worked out from the muscles left.
-- `godot --headless --path godot res://audit_tree.tscn -- tree`: every branch of the behaviour tree, from dead to screaming.
+- `godot --headless --path godot res://bench/audit.tscn -- test audit`: the shooting range, three demons side by side, and the abilities worked out from the muscles left.
+- `godot --headless --path godot res://bench/audit_tree.tscn -- tree`: every branch of the behaviour tree, from dead to screaming.

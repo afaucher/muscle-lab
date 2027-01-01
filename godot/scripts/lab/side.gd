@@ -23,7 +23,7 @@ func _ready() -> void:
 	lab._button(u, "Shoot at it", _range, "Opens the test range in a window of its own: live physics, guns, breaking bones. It always uses the game's own body, not the one designed here")
 	lab._tick(self, "Both sides together", true, func(on: bool) -> void: lab.both = on)
 	add_child(HSeparator.new()); _label(self, "Working hardest now", 17); add_child(hard)
-func _range() -> void: OS.create_process(OS.get_executable_path(), ["--path", ProjectSettings.globalize_path("res://"), "res://range.tscn"])
+func _range() -> void: OS.create_process(OS.get_executable_path(), ["--path", ProjectSettings.globalize_path("res://"), "res://scenes/range.tscn"])
 
 func fill() -> void:
 	for c in top.get_children(): top.remove_child(c); c.queue_free()

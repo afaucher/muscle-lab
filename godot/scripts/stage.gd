@@ -263,7 +263,7 @@ func _unhandled_input(e: InputEvent) -> void:
 			KEY_MINUS, KEY_KP_SUBTRACT: most = maxi(most - 1, 1); _say("Up to %d at once" % most)
 			KEY_L: high = not high; GameSettings.set_value("graphics", "high" if high else "low"); for h in halls: if h: h.quality = "high" if high else "low"
 			KEY_K: staged = not staged; for h in halls: if h: h.staged = staged
-			KEY_F1 when not hosted: Engine.time_scale = 1.0; PhysicsServer3D.set_active(true); Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; get_tree().change_scene_to_file("res://range.tscn")
+			KEY_F1 when not hosted: Engine.time_scale = 1.0; PhysicsServer3D.set_active(true); Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; get_tree().change_scene_to_file("res://scenes/range.tscn")
 
 # ---- the director
 

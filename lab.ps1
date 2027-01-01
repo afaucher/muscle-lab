@@ -13,11 +13,11 @@ function Find-First([string]$given, [string]$rel) {
 $python = Find-First $env:MUSCLELAB_PYTHON ".venv\Scripts\python.exe"
 if (-not $python) { throw "The Lab needs Python. In this folder run: python -m venv .venv ; .venv\Scripts\pip install -r requirements.txt" }
 $engine = Find-First $env:MUSCLELAB_GODOT "godot\build\godot\Godot_v4.7-stable_win64.exe"
-if (-not $engine) { throw "Godot is not here yet. Run godot\play.cmd once: it downloads it." }
+if (-not $engine) { throw "Godot is not here yet. Run play.cmd once: it downloads it." }
 if (-not (Test-Path -LiteralPath (Join-Path $here "lab\bodies\$Body.json"))) { throw "There is no lab\bodies\$Body.json" }
 $env:MUSCLELAB_PYTHON = $python; $game = Join-Path $here "godot"
 if (-not (Test-Path -LiteralPath (Join-Path $game ".godot\extension_list.cfg"))) {
     Write-Host "Preparing the project (first time only)..." -ForegroundColor Cyan
     Start-Process -FilePath $engine -ArgumentList @("--path", "`"$game`"", "--headless", "--import") -Wait
 }
-Start-Process -FilePath $engine -ArgumentList @("--path", "`"$game`"", "--maximized", "res://lab.tscn", "--", $Body)
+Start-Process -FilePath $engine -ArgumentList @("--path", "`"$game`"", "--maximized", "res://scripts/lab/lab.tscn", "--", $Body)

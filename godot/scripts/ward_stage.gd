@@ -2,7 +2,7 @@ extends "res://scripts/room_stage.gd"
 ## Scene 1, the hospital ward (world/ward.gd): you come in, stop behind the linen cart, and go on to the nurses' desk. Who comes, from where and in what order is written down in CART and DESK.
 ## At the cart: two feed on a body 10 m off and don't notice you; your first shot wakes the ward. On the way to the desk you pass a drawn curtain with somebody behind it, who turns to follow you and does nothing yet.
 ## At the desk they come from ahead and from behind, one that you left alive included; then one drags itself along under the beds, and the far doors fly open.
-##   godot --path . res://ward.tscn        or ..\ward.cmd
+##   godot --path . res://scenes/ward.tscn        or ..\launch\ward.cmd
 
 const FROM := Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(5.9 + Passage.LONG, 0, Ward.ENTRY_Z))      # the passage you come in by
 const AT_CART := Vector3(1.5, 1.55, 3.75); const AT_DESK := Vector3(0, 1.55, -9.55)

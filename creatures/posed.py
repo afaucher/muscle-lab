@@ -1,5 +1,5 @@
 """One moment of a planned walk as a finished mesh for the game's own muscle and bone shaders:
-python creatures/posed.py 1:9 7:0 writes godot/tmp/art/bNN.pose, which godot/body_photo.tscn takes pictures of (body number : frame, 0-35)."""
+python creatures/posed.py 1:9 7:0 writes godot/tmp/art/bNN.pose, which godot/bench/body_photo.tscn takes pictures of (body number : frame, 0-35)."""
 import sys,os,json; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 import numpy as np, scipy.sparse as sp
 from scipy.spatial import cKDTree

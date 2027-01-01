@@ -4,7 +4,7 @@ extends GameMode
 ## other three stay empty. The stage does everything; this hands it its options, waits until the bodies and shaders are
 ## made, says when you are dead and reports how you did.
 
-const STAGE := "res://stage.tscn"
+const STAGE := "res://scenes/stage.tscn"
 const WAIT := 1.2            ## seconds between dying and the outcome, to see what got you
 
 var seed_ := 0

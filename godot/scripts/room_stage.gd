@@ -2,7 +2,7 @@ extends "res://scripts/stage.gd"
 ## A room of the campaign: you come in, stop at one place or a few, and go on when nobody is left. What all such rooms need is here; a room (ward_stage.gd, barricade_stage.gd) says where you go, who waits and who comes when.
 ## Anybody can be there before you (`_put`): it stands still and harmless until it is let go (`_let_go`).
 ## -- trial [seed] : a stand-in player (Gunner) goes through the room by itself, without a window, and says what happened when: who came, where it got to, what it cost.
-##   godot --headless --path . res://ward.tscn -- trial 3
+##   godot --headless --path . res://scenes/ward.tscn -- trial 3
 
 const HID := Transform3D(Basis.IDENTITY, Vector3(0, -60, 0))      # where the passages of the halls wait, out of the way
 var room: Hospital; var part := 0; var steps := []; var step_at := 0.0; var awake := false; var arrived := 0.0; var face_to := 0.0
