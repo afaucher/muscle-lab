@@ -54,7 +54,7 @@ func _go_on() -> void:
 
 # ---- who comes when
 
-func _post(d: DemonView) -> void: posted[d] = true; d.mind.nature_name = "reckless"; d.mind.walk_to_shoot = 22.0
+func _post(d: DemonView) -> void: posted[d] = true; _usual_size(d); d.mind.nature_name = "reckless"; d.mind.walk_to_shoot = 22.0      # usual size: its gun has to come level with the gap
 func _wake() -> void:
 	super(); var a := _in("post"); var b := _in("lurker")
 	if a: _later(0.3, _up.bind(a))

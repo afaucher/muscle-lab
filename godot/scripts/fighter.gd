@@ -272,7 +272,17 @@ static func _on(prop: Node3D, weapon: String, kind: String, from: Vector3, dir: 
 	var p := Geometry3D.get_closest_points_between_segments(from, from + dir * 30.0, a, b); return from.distance_to(p[0]) if p[0].distance_to(p[1]) < (0.028 if weapon == "club" else 0.035) else -1.0
 
 ## Point the gun. Returns how far off it is, in degrees. Call every frame while aiming.
-func aim(at: Vector3, both := true) -> float: _mark = at; demon.body.lead(armed if weapon != "bare" else 0); demon.body.aim_at(demon.to_local(at), both and not more.has(armed ^ 1)); return demon.body.arm_state().aim_error
+## Once it has turned on its feet to face you its arms settle 2 to 4 degrees low (standing as it started, they do not), and at 14 m that is 0.5 to 1 m under you.
+## So it sees where the barrel points and holds that much higher (`over`). Says how far off the barrel is from `at`, in degrees.
+const MOST_OVER := 0.1      # as a share of how far off you are: 6 degrees
+var over := Vector3.ZERO; var over_at := -1.0
+func aim(at: Vector3, both := true) -> float:
+	demon.body.lead(armed if weapon != "bare" else 0); var t: float = demon.body.status().time; var s := demon.body.arm_state(); var off: float = s.aim_error
+	if not s.aiming or t < over_at: over = Vector3.ZERO
+	else:
+		var from := demon.to_global(s.muzzle); var far := from.distance_to(at); var way := (at - from) / maxf(far, 0.01); var miss: Vector3 = way - (demon.global_basis * s.aim).normalized(); off = rad_to_deg(2.0 * asin(minf(1.0, miss.length() * 0.5)))
+		if off < 12.0: over = (over + miss * far * 1.5 * clampf(t - over_at, 0.0, 0.05)).limit_length(far * MOST_OVER)      # only once it is nearly there: not while the gun comes up
+	over_at = t; _mark = at + over; demon.body.aim_at(demon.to_local(_mark), both and not more.has(armed ^ 1)); return off
 func shoot() -> void:
 	_left = GUNS[kind].burst; _next_shot = 0.0; _shots[armed] = _shots.get(armed, 0) + 1; _fire(); if _partner_at <= 0.0 and more.has(armed ^ 1): _partner_at = demon.body.status().time + 0.07
 func _fire() -> void:   # one shot of a burst

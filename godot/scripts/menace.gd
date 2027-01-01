@@ -39,6 +39,12 @@ class Gait extends RefCounted:
 	# The shamble: every step throws its weight about differently, so nobody can tell where the head will be next. Sideways, forwards and round, in degrees,
 	# each hanging on a loose spring: it is thrown over with the step, swings past and hangs there. `stride`: how eager this step is, 1 = as usual (Mind.hurry_on)
 	var sway := Vector3.ZERO; var sway_v := Vector3.ZERO; var sway_to := Vector3.ZERO; var limb := Vector2(5.5, 0.42); var stride := 1.0; var loll := Vector3.ZERO; var slack := 0.0
+	# The neck wanders by itself as well, out of time with the steps: turned, nodding and tilted (radians). The head's turn is worked out after the balance, so this cannot trip it
+	const NECK := [Vector3(-0.35, -0.4, -0.35), Vector3(0.35, 0.55, 0.35)]
+	var neck := Vector3.ZERO; var neck_to := Vector3.ZERO; var neck_at := 0.0
+	func _neck(t: float, dt: float, busy: bool) -> void:
+		if t > neck_at or neck_at > t + 2.0: neck_at = t + randf_range(0.5, 1.6); neck_to = Vector3(randf_range(NECK[0].x, NECK[1].x), randf_range(NECK[0].y, NECK[1].y), randf_range(NECK[0].z, NECK[1].z))
+		neck = neck.lerp(Vector3.ZERO if busy else neck_to, minf(1.0, dt * 6.0))
 	func _lurch(foot: int, wild: float) -> void:
 		var over := 1.0 if foot == 1 else -1.0; var r := randf()      # its weight goes over the foot it stands on; now and then it doesn't
 		if r < 0.16: over = -over
@@ -91,7 +97,7 @@ class Gait extends RefCounted:
 			for f in ["2", "3", "4", "5"]: q["mcp%s_flexion_%s" % [f, z3]] = shut * 0.8; q["pm%s_flexion%s" % [f, "" if (f == "4" and z3 == "r") else "_" + z3]] = shut
 		q["axial_rotation"] += share * float(s.twist) * beat * 0.8; q["lat_bending"] += share * (float(s.get("side", 0.0)) * m + 2.0 * sin(tw * 0.7))
 		if not w.going and w.phase == "stand" or w.running or d.pulling_up() or d.fighter.doing != "" or d.fighter.holding: sway_to = Vector3.ZERO; stride = 1.0; loll = Vector3.ZERO; slack = move_toward(slack, 0.0, dt * 2.0)      # to hit you it has to hold still
-		d.body.loll(loll * share, slack * share); var h := minf(dt, 0.03); sway_v += h * (limb.x * limb.x * (sway_to - sway) - 2.0 * limb.y * limb.x * sway_v); sway += h * sway_v
+		_neck(t, dt, d.fighter.doing != "" or d.fighter.holding or d.pulling_up()); d.body.loll((loll + neck) * share, slack * share); var h := minf(dt, 0.03); sway_v += h * (limb.x * limb.x * (sway_to - sway) - 2.0 * limb.y * limb.x * sway_v); sway += h * sway_v
 		q["lat_bending"] += share * sway.x * 0.6; q["flex_extension"] += share * sway.y * 0.6; q["axial_rotation"] += share * sway.z * 0.6
 		d.body.throw_over(Vector3(sway.x, -sway.y, sway.z) * share)
 		var m2: Mind = d.mind; var lively := share * (1.0 - near) * (0.0 if hurry else 0.35 if weapon == "gun" else 1.0)      # the head never stays where you aimed

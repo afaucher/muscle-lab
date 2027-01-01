@@ -4,6 +4,9 @@ extends "res://scripts/range.gd"
 const EMPTY_SOUND := "dry"
 const GIVES := [["shotgun"], ["mg", "medkit"], ["explosive", "rounds"], ["medkit", "rounds", "rounds"]]      # what lies in each hall: guns by their Guns `take`, and supplies
 const STAND := Vector3(0, 1.55, 4.3)
+const SIZES := Vector2(0.85, 1.15)      # how big they come, drawn anew for each: it spreads the heads up and down your view
+const USUAL := Vector2(0.94, 1.06)      # for those who have to fit something: a gap to shoot through, the space under a bed
+func _usual_size(d: DemonView) -> void: d.scale = Vector3.ONE * remap(d.scale.x, SIZES.x, SIZES.y, USUAL.x, USUAL.y); _bump(d)
 
 var staged := false; var high := true; var torch: SpotLight3D; var dock: Dockyard; var halls: Array[Dockyard] = [null, null, null, null]; var hall := 0; var lap := 0
 var gun: FirstPerson; var you: PlayerBody; var hud: Hud; var warn: Warning; var cross: Control; var dark: ColorRect; var fx: Impact; var loose: Loose
@@ -374,7 +377,7 @@ func _enter(weapon: String, at = null, kind := DemonView.home) -> void:
 		var spots := _spots(); var free := spots.filter(func(e): return demons.all(func(o): return o.to_global(o.body.position()).distance_to(e) > 1.2)); if free.size() == 0: free = spots
 		at = free.pick_random(); if came_from != INF: var other := free.filter(func(e): return absf(atan2(e.x - eye.x, eye.z - e.z) - came_from) > 0.35); if other.size() and randf() < 0.75: at = other.pick_random()
 		came_from = atan2(at.x - eye.x, eye.z - at.z)
-	d.scale = Vector3.ONE * randf_range(0.94, 1.06); d.born = 0.0; d.clings = false; d.position = at + Vector3(randf_range(-0.05, 0.05), 0, 0); var out: Array = Crowd.path(d.position, eye); var first: Vector3 = (out[0] if out.size() else Vector3(eye.x, 0, eye.z)) - d.position; d.rotation.y = atan2(first.x, first.z); d.visible = true; _bump(d); d.due = 0; d.beat = randf() * 20.0; d.manner = Menace.Gait.new(); d.gait_mix = 0.0
+	d.scale = Vector3.ONE * randf_range(SIZES.x, SIZES.y); d.born = 0.0; d.clings = false; d.position = at + Vector3(randf_range(-0.05, 0.05), 0, 0); var out: Array = Crowd.path(d.position, eye); var first: Vector3 = (out[0] if out.size() else Vector3(eye.x, 0, eye.z)) - d.position; d.rotation.y = atan2(first.x, first.z); d.visible = true; _bump(d); d.due = 0; d.beat = randf() * 20.0; d.manner = Menace.Gait.new(); d.gait_mix = 0.0
 	d.mind.nature_name = Mind.arrivals().pick_random(); d.mind.walk_to_shoot = randf_range(5.5, 8.5); d.set_eyes("smoky" if randf() < 0.2 else "frantic"); d.eyes.fear = 0.2; d.fighter.equip(weapon)
 	was_up.erase(d); tries_seen.erase(d); hit_at.erase(d); gone_at.erase(d); seen[d] = clock; look_at.erase(d); idle_since.erase(d); nearest.erase(d); demons.append(d); if demon == null: demon = d
 
@@ -578,6 +581,17 @@ func _look_for(d: DemonView) -> bool:
 		var to: Vector3 = eye - p; if not _wall(p, to.normalized(), to.length() - 0.15).is_empty() or not _wall(eye, -to.normalized(), to.length() - 0.05).is_empty(): return false      # both ways: with its head against a crate it would look out from inside it
 	return true
 
+## Where one with a gun aims: the middle of your body, or the middle of what it can see of you when something covers the rest. Its aim wobbles, so a point
+## just over the edge of your cover will not do: most of the low ones would hit the cover. Where nothing shows it keeps to `usual`.
+const SHOWS := ["belt", "chest_r", "chest_l", "shoulder_r", "shoulder_l", "collar"]; var shows := {}
+func _what_shows(d: DemonView, usual: Vector3) -> Vector3:
+	var from := d.to_global(d.body.bone_middle(d._bone("torso"))) + Vector3.UP * 0.2; var spots := SHOWS.map(func(n: String) -> Vector3: return you.spot(n)); spots.append(eye - Vector3(0, 0.05, 0))
+	return middle_of(spots, usual, func(p: Vector3) -> bool: return _wall(from, (p - from).normalized(), from.distance_to(p) - 0.05).is_empty())
+static func middle_of(spots: Array, usual: Vector3, clear: Callable) -> Vector3:
+	var open := spots.filter(clear); if open.is_empty() or open.size() == spots.size(): return usual
+	var mid: Vector3 = open.reduce(func(a: Vector3, b: Vector3) -> Vector3: return a + b) / open.size(); if clear.call(mid): return mid
+	open.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.distance_squared_to(mid) < b.distance_squared_to(mid)); return open[0]      # something stands between them: the one nearest the middle
+
 func _shot_at(from: Vector3, dir: Vector3, _e: float, _d: DemonView) -> void:
 	var chest := _d.to_global(_d.body.bone_middle(_d._bone("torso"))) + Vector3.UP * 0.2; var out := from - chest; var w := _wall(chest, out.normalized(), out.length())      # a gun poked into a pillar shoots the pillar
 	if w.is_empty(): w = _wall(from, dir, 30.0)
@@ -649,7 +663,11 @@ func _drive(d: DemonView, dt: float) -> void:
 	if d.dead:
 		d.body.look_at_point(Vector3.ZERO, 0.0); return
 	if dt <= 0.0 or d.body.status().time < 0.35 or over and d.fighter.doing == "": return
-	d.mind.others = demons; d.mind.covers = _covers(); d.mind.target = eye + Vector3(0, 0.2 * tuck - 0.16 * (1.0 - tuck), 0) if d.fighter.weapon != "gun" else up - Vector3(0, 0.38, 0) if tuck < 0.02 or _hidden() else eye - Vector3(0, 0.2, 0); d.mind.feet = _heads_for(d); d.mind.target = _after(d, d.mind.target)
+	d.mind.others = demons; d.mind.covers = _covers(); d.mind.target = eye + Vector3(0, 0.2 * tuck - 0.16 * (1.0 - tuck), 0) if d.fighter.weapon != "gun" else up - Vector3(0, 0.38, 0) if tuck < 0.02 or _hidden() else eye - Vector3(0, 0.2, 0); d.mind.feet = _heads_for(d)
+	if d.fighter.weapon == "gun" and not _hidden():
+		if clock > look_at.get(d, 0.0) or not shows.has(d): shows[d] = _what_shows(d, d.mind.target) - eye
+		d.mind.target = eye + shows[d]
+	d.mind.target = _after(d, d.mind.target)
 	if clock > look_at.get(d, 0.0): look_at[d] = clock + 0.15; d.mind.sees = _sees(d); if d.mind.sees: seen[d] = clock
 	d.mind.flushed = clock - seen.get(d, clock) > 9.0; d.mind.think()
 

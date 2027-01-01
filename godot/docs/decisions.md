@@ -69,3 +69,15 @@ Paused. A version on real turtle bones is kept in `creatures/turtle.py`; the rev
 
 - **After the Four-armed man:** the Leaper and the Ceiling hanger. Both will have unique motions.
 - As many of the Four-armed man's behaviors as possible go into the shared trainer and into the game.
+
+## 2027-01-01: Heads spread up and down the screen by size
+
+- **Sizes run from 85% to 115%** (was 94% to 106%). Upright heads sat in a 17 px strip at 4 m and farther; now about 36 px. Two-headed ones keep their own size. The gunman at the barricade's gap and the one under the beds stay within the old range, so that they fit.
+- **The neck wanders by itself**, out of time with the steps. It is for looks: it does not move the head up and down much.
+- **Left out:** a slow bow of the trunk over several steps. It moved each head about 11 cm but slowed the walk.
+
+## 2027-01-01: Gunmen shoot at what they can see, and may be harder
+
+- **They aim at the middle of what shows** of you over your cover, not always at the middle of your body. When nothing shows they shoot at the cover.
+- **They correct their own aim.** After turning to face you the gun settled 2 to 4 degrees low, which put most shots from across a room into the cover.
+- **The halls may get harder from it** ("Let them be harder"). Nine waves of three each, before and after: pistols took 0.44 of a life, now 1.23; machine guns 0.62, now 4.95 (two very bad waves; the middle one went from 0.45 to 1.80); shotguns 1.75, now 1.32, which is within chance.
