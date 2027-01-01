@@ -57,10 +57,6 @@ func close() -> void:
 	_file = null
 
 
-func is_open() -> bool:
-	return _file != null
-
-
 ## This machine's row.
 func write_row(row: Array) -> void:
 	if _file == null or row.size() != COLUMNS.size():

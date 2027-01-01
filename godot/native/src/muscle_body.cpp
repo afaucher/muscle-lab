@@ -9,6 +9,9 @@ static bool isFoot(const string &s) { return s.rfind("foot_col", 0) == 0 || s.rf
 static M3 rot(const double *p) { return Map<const RM3>(p); }
 static V3 turn(const M3 &R, const M3 &R0) { M3 E = R0 * R.transpose(); return .5 * V3(E(2, 1) - E(1, 2), E(0, 2) - E(2, 0), E(1, 0) - E(0, 1)); }
 
+double MuscleBody::offLine(double to) const { M3 R = rot(d->xmat + 9 * bPelvis) * pelvis0.transpose(); double e = to - atan2(R(1, 0), R(0, 0)); return atan2(sin(e), cos(e)); }
+static double beyond(double e, double dead = .26) {                         // rad: turned less than this off its line, a runner just runs on
+	 return e > dead ? e - dead : e < -dead ? e + dead : 0; }
 void MuscleBody::prepare(mjModel *m, double mu) {
 	for (int j = 3; j < 6; j++) m->dof_armature[j] = std::max(m->dof_armature[j], .15);          // the body's turn is three hinges in a row, which line up when it lies on its side: a little extra inertia keeps that harmless
 	for (int g = 0; g < m->ngeom; g++) {
@@ -181,7 +184,7 @@ void MuscleBody::tick(const VectorXd &qt, double drop) {
 		bool one = whole && (run || track.on || now().whole > .5) && (mode != STAND || moved || track.on); VectorXd qdd; if (one) qdd = VectorXd::Zero(n); else if (mode == STAND && !moved) qdd = H.llt().solve(rhs); else { VectorXd bias = VectorXd::Zero(n); for (int j = 0; j < nv; j++) if (col[j] >= 0) bias[col[j]] += gv[j] * (d->qfrc_bias[j] - d->qfrc_passive[j]); qdd = grounded(bias, Fl); }
 		// what the joints need, and what each muscle could give, both judged at zero speed so natural damping stays in the loop
 		VectorXd Dr = VectorXd::Zero(n), need = Mr * qdd; for (int j = 0; j < nv; j++) if (col[j] >= 0) { Dr[col[j]] += gv[j] * gv[j] * m->dof_damping[j]; need[col[j]] += gv[j] * (x->qfrc_bias[j] - x->qfrc_passive[j]); }
-		C.resize(nu); double acc2[256];
+		C.resize(nu);
 		for (int i = 0; i < nu; i++) {
 			Col &c = C[i]; c.k = 0; double g = x->actuator_force[i] - f0[i]; int ad = d->moment_rowadr[i];
 			for (int r = 0; r < d->moment_rownnz[i]; r++) {
@@ -294,7 +297,7 @@ Eigen::VectorXd MuscleBody::refAt(double x) const { int N = ref.size(); x = fmod
 void MuscleBody::startRun(const V3 &com, const V3 &vc) { run = true; endStop(); slowed = 0; if (canStop) stride = cruising; runLeaning = 0; strides = 0; pace = max(.3, vc.head<2>().dot(fwdOf(heading))); int k = 1 - sw; ar[k] = Map<V3>(d->xpos + 3 * bCal[k]); av[k].setZero(); aa[k].setZero(); since[k] = 0; plant[k] = false; footAim = centre(sw); touchDown(sw, com, vc); }
 void MuscleBody::touchDown(int k, const V3 &com, const V3 &vc) {              // foot k takes the weight; the other is on its way through
 	plant[k] = true; sw = 1 - k; V3 p = Map<V3>(d->xpos + 3 * bCal[k]); feetP[k] = V3(p[0], p[1], flatZ); double a = yawOf(rot(d->xmat + 9 * bCal[k]), flatR[k]); feetR[k] = Eigen::AngleAxisd(a, V3::UnitZ()).toRotationMatrix() * flatR[k]; mode = SWING; clock = 0; runZ = com[2]; strides++; steps++;
-	V2 to = goal - com.head<2>(); double e = going ? wrap(atan2(to[0], -to[1]) - heading) : 0; aimYaw = heading + clamp(e, -stride.turn, stride.turn);
+	V2 to = goal - com.head<2>(); double e = going ? wrap(atan2(to[0], -to[1]) - heading) : 0; aimYaw = heading + clamp(e, -stride.turn, stride.turn); if (run) aimYaw -= beyond(offLine(aimYaw));      // twisted by a knock: run the way the hips face, and come back a little each stride
 }
 void MuscleBody::planRun(const V3 &com, const V3 &vc) {
 	V2 v = vc.head<2>(); double D = (goal - com.head<2>()).norm(); if (going && D < arrive) going = false;
@@ -302,7 +305,7 @@ void MuscleBody::planRun(const V3 &com, const V3 &vc) {
 		double vf = max(0., v.dot(fwdOf(aimYaw))), room = D - arrive - stopper.early, needs = vf * vf / (2 * stopper.begin); if (!wantRun || !going || room < needs) stopping = true; else if (room > 1.5 * needs + .3) stopping = false;
 		slowed = clamp(slowed + (stopping ? dt : -dt) / .12, 0., 1.); for (int i = 0; i < RunGait::N; i++) stride.data()[i] = (1 - slowed) * cruising.data()[i] + slowed * stopper.stride.data()[i]; }
 	const bool halting = canStop && stopping; const RunGait &g = stride; const double G = 9.81; double Ts = g.stance, Tf = g.flight, Tsw = Ts + 2 * Tf;
-	double want = wantRun && going ? min(g.speed, max(.4, sqrt(2 * runBrake * max(0., D - arrive)) + .3)) : runLeast; if (halting) want = going ? min(want, max(stopper.least, sqrt(2 * stopper.begin * max(0., D - arrive)))) : stopper.least; want *= max(.3, 1 - 3 * reel.norm()); pace += clamp(want - pace, -(halting ? stopper.drop : 2.2) * dt, g.build * dt); pace = min(pace, max(.3, v.dot(fwdOf(aimYaw))) + g.push); heading += clamp(wrap(aimYaw - heading), -.02, .02);
+	double want = wantRun && going ? min(g.speed, max(.4, sqrt(2 * runBrake * max(0., D - arrive)) + .3)) : runLeast; if (halting) want = going ? min(want, max(stopper.least, sqrt(2 * stopper.begin * max(0., D - arrive)))) : stopper.least; want *= max(.3, 1 - 3 * reel.norm()); want *= max(.35, 1 - 2 * fabs(beyond(offLine(aimYaw)))); pace += clamp(want - pace, -(halting ? stopper.drop : 2.2) * dt, g.build * dt); pace = min(pace, max(.3, v.dot(fwdOf(aimYaw))) + g.push); heading += clamp(wrap(aimYaw - heading), -.02, .02);
 	V2 f = fwdOf(aimYaw), vd = f * pace; int st = 1 - sw; for (int k = 0; k < 2; k++) since[k] += dt;
 	// where the next foot goes: under where the weight will be halfway through the stance, further out if it is going too fast
 	double left = mode == FLY ? max(.02, Tf - clock) : max(0., Ts - clock) + Tf; V2 sd = sideOf(aimYaw, sw), at = com.head<2>() + v * left; V2 er = v - vd; double va = v.dot(f), vs = v.dot(sd), ea = clamp(va - pace, -g.reachBack, halting ? stopper.fore : .6);

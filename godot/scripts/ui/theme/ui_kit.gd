@@ -8,7 +8,6 @@ const FONT := 18
 const FONT_SMALL := 15
 const FONT_TITLE := 44
 const FONT_HEAD := 26
-const PAD := 16
 const BUTTON_H := 44
 
 static var _theme: Theme = null

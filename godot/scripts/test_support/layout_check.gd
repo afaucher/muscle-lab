@@ -66,15 +66,6 @@ func on_screen(c: Control, what: String, min_size := Vector2(4, 4), min_visible 
 	return t.check(frac >= min_visible, "%s is not clipped away (%.0f%% shows)" % [what, frac * 100.0])
 
 
-## `c` has at least this size (a panel that must not collapse to its margins).
-func at_least(c: Control, min_size: Vector2, what: String) -> bool:
-	if not _alive(c, what):
-		return false
-	var r := c.get_global_rect()
-	return t.check(r.size.x + tol >= min_size.x and r.size.y + tol >= min_size.y,
-		"%s is at least %s (is %s)" % [what, _v(min_size), _v(r.size)])
-
-
 ## Every visible Control under `root` has a finite, non-negative size.
 func all_controls_sane(root: Node, what: String) -> bool:
 	var bad: Array[String] = []

@@ -1,5 +1,5 @@
 """Which pushes can it recover from? Pushes a body on the chest from eight sides, harder and harder, standing, walking and running, and draws who stays up.
-    python lab/push_map.py run <human|four_arms> [tries from each side, 12] [only this: stand, walk or run]     a few minutes; writes godot/tmp/push/<body>.txt
+    python lab/push_map.py run <human|four_arms> [tries from each side, 12] [only this: stand, walk or run] [chest, hips, head, shoulder or trip]     a few minutes; writes godot/tmp/push/<body>.txt, or <body>_<shoulder...>.txt
     python lab/push_map.py draw <human|four_arms> <mass, kg>                    writes godot/tmp/push/<body>.png and prints the table
 The pushing itself is godot/scripts/push_map.gd."""
 import collections, math, os, subprocess, sys
@@ -8,24 +8,25 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); OUT = ROOT +
 EXE = '/godot/build/godot/Godot_v4.7-stable_win64_console.exe'
 GODOT = os.environ.get('GODOT') or next((d + EXE for d in (ROOT, ROOT + '/../../..') if os.path.exists(d + EXE)), 'godot')      # a worktree uses the main folder's
 HARD = {'stand': [10, 20, 30, 40, 50, 60, 80], 'walk': [0, 10, 20, 30, 40, 60], 'run': [0, 10, 20, 30, 40, 60]}
+PART, TAG = 'chest', ''
 SIDE = ['to its left', 'forwards and left', 'forwards', 'forwards and right', 'to its right', 'backwards and right', 'backwards', 'backwards and left']
 
 def run(body, tries=12, only=None):
     def one(k):
-        r = subprocess.run([GODOT, '--path', ROOT + '/godot', '--headless', 'res://push_map.tscn', '--', 'push', k[0], str(k[1]), str(tries), 'body=' + body], capture_output=True, text=True, timeout=560)
+        r = subprocess.run([GODOT, '--path', ROOT + '/godot', '--headless', 'res://push_map.tscn', '--', 'push', k[0], str(k[1]), str(tries), PART, 'body=' + body], capture_output=True, text=True, timeout=560)
         got = [l for l in r.stdout.splitlines() if l.startswith('PUSH')]
         if len(got) != 8 * int(tries): print('only', len(got), 'tries for', k, r.stderr[-300:])
         return got
     os.makedirs(OUT, exist_ok=True); had = collections.defaultdict(list)      # finishes a run that was cut short; delete the file to start again
-    if os.path.exists(f'{OUT}/{body}.txt'):
-        for l in open(f'{OUT}/{body}.txt').read().splitlines(): had[l.split()[1], int(l.split()[2])].append(l)
+    if os.path.exists(f'{OUT}/{body}{TAG}.txt'):
+        for l in open(f'{OUT}/{body}{TAG}.txt').read().splitlines(): had[l.split()[1], int(l.split()[2])].append(l)
     with ThreadPoolExecutor(13) as pool: rows = sum(pool.map(lambda k: had[k] if len(had[k]) == 8 * int(tries) else one(k), [(m, h) for m in HARD for h in HARD[m] if only in (None, m)]), [])
     rows += sum([had[k] for k in had if only not in (None, k[0])], [])
-    open(f'{OUT}/{body}.txt', 'w').write('\n'.join(rows)); print(len(rows), 'tries')
+    open(f'{OUT}/{body}{TAG}.txt', 'w').write('\n'.join(rows)); print(len(rows), 'tries')
 
 def read(body):
     up, of, early = collections.Counter(), collections.Counter(), collections.Counter()
-    for l in open(f'{OUT}/{body}.txt'):
+    for l in open(f'{OUT}/{body}{TAG}.txt'):
         _, mode, hard, side, end, _ = l.split(); k = (mode, int(hard), int(side))
         if end in ('fell_before_the_push', 'never_ran'): early[mode] += 1; continue
         of[k] += 1; up[k] += end == 'ok'
@@ -62,11 +63,12 @@ def draw(body, mass):
     x = W // 2 - 150 * S; d.text((x - 10 * S, 730 * S), '0% stay up', soft, font(13), anchor='rm')
     for i in range(200): d.rectangle([x + i * 1.5 * S, 722 * S, x + (i + 1) * 1.5 * S, 738 * S], fill=shade(i / 199))
     d.text((x + 310 * S, 730 * S), '100%', soft, font(13), anchor='lm')
-    im.resize((W // S * 3 // 2, H // S * 3 // 2), Image.LANCZOS).save(f'{OUT}/{body}.png')
+    im.resize((W // S * 3 // 2, H // S * 3 // 2), Image.LANCZOS).save(f'{OUT}/{body}{TAG}.png')
     for mode in shown:
         print(mode, '(fell before the push, left out: %d)' % early[mode]); print(' ' * 20 + ''.join(f'{h:>7}' for h in HARD[mode]))
         for s in range(8): print(f'{SIDE[s]:<20}' + ''.join(f"{up[mode, h, s]:>4}/{of[mode, h, s]:<2}" for h in HARD[mode]))
 
 if __name__ == '__main__':
+    if sys.argv[1] == 'run' and len(sys.argv) > 5: PART = sys.argv[5]; TAG = '_' + PART
     if sys.argv[1] == 'run': run(sys.argv[2], *sys.argv[3:5])
     else: draw(sys.argv[2], float(sys.argv[3]))

@@ -7,7 +7,7 @@ the new version and the section becomes the GitHub release notes.
 ## [Unreleased]
 
 ### Added
-- `lab/push_map.py`: which pushes a body recovers from. It is pushed on the chest from eight sides, harder and harder, standing, walking and running, twelve times each, and the result is drawn as a map.
+- `lab/push_map.py`: which pushes a body recovers from. It is pushed on the chest from eight sides, harder and harder, standing, walking and running, twelve times each, and the result is drawn as a map. It can also push one shoulder, which twists him, or trip him.
 - `lab/learn/`: a trainer on the graphics card. A body practises getting up thousands of times at once, on its own muscles, and it stops by itself while a game is open. First tried on Four-armed man; not in the game.
 - Four-armed man gets up from the floor by himself in the test range, with a movement he learned (`creatures/four_arms_getup.bin`). He got up from 96 of 96 falls and still stood 5 seconds later in 93. When the game has him walk at once he often falls again: 14 of 24 in its own test. A body without such a file gets up as before. The game's library is rebuilt, the first with the scratch-list fix of the muscle solver.
 - Human heads on the mixed bodies weigh what a head weighs, 4.6 kg instead of half a kilo, and the walks were tested again with them. Ostrich and Long neck keep light heads, since their necks cannot hold a real one; the Centaur now falls in most of its trials (review sheet only).
@@ -54,15 +54,23 @@ the new version and the section becomes the GitHub release notes.
 - The trainer branches out when a skill is stuck, keeps useful failures to start from, and practises running from the middle of a run.
 - The game runs as a packaged Windows build.
 - Spare rounds on the screen; light from lamps you can see and one under your gun; real relief in walls and floor.
+- `mingw32-make -f godot/native/Makefile trainers` builds the trainers for walking, crawling and blows. The new ones have the faster muscle solver: 12 to 29% less processor time for the same tries.
+- The usual walk is practised as the game plays it: a lurch at every step, and knocks, other ways of carrying the arms and stops all at once. Its files are marked by the new rules (`marks 5`), so a walk that copes better can replace the one in the game.
 
 ### Changed
+- Everything about each of your guns (damage, magazine, sound, kick, looks) is in one table, `player/guns.gd`, instead of about thirty lists in ten files. Nothing plays differently.
+- A temperament is one line in a table and a move is one small script, so either can be added without touching the rest. Demons behave exactly as before.
 - Pushed while standing, a demon weighs up staying as he is against stepping with either foot, by where he will be falling when that choice is finished, and moves only if that is better. He may change feet early in the push, steps up to 60 cm back and 70 cm sideways, quicker and with the foot higher, and goes on until he is safe. Before, he took one quick step of at most 32 cm back, chosen by the nearest spot, and then walked on as usual.
 - While walking, a demon counts how his body is turning over, not only how fast his weight moves, when he chooses where to put a foot, so his arms and swaying chest no longer carry him past it. Only turning that is out of the ordinary for him counts, so a limp keeps its own way of stepping. When the spot is out of reach he takes the step sooner and faster.
 
 ### Fixed
+- A runner who is twisted more than 15 degrees off his line, by a push on one shoulder or a trip, slows down, runs the way his hips face and curves back. Pushed on one shoulder he stays up in 56% of tries, from 49%; tripped hard (45 N s), in 76%, from 62%.
 - Feet grip the floor against twisting, not only against sliding. A runner lands on his toes, and he spun on them a little each stride until he faced well off his line, caught a toe and fell. Runs nobody disturbs now last in 94% of tries, from 68%; pushed while running (60 N s) he stays up in 69%, from 38%.
 - While running, a demon no longer leaves out what his swinging limbs do by themselves when he works out how to move his feet, weight, chest and hips. Pushed while running (40 N s) he stays up in 69% of tries, from 49%. Runs nobody disturbs end in a fall a little less often: 23% in place of 27%.
 - The report card's shove is a real push on the chest (40 N s, half a metre a second for a man of 84 kg). It used to make him flinch without pushing him, so nearly everyone passed: the human goes from 24 of 24 to 12 of 24. Shove scores from before this say nothing about balance.
+- `threat.cmd` runs again: the stand-in player's test would not start since shotgun pellets were spread over several frames.
+- Every practice try of a walk starts from a clean body. What the last try left behind used to carry over, so the same walk was marked differently from one check to the next.
+- The trainer built with the new compiler crashed while practising running: a scratch list kept per thread was freed twice when the thread ended. It is an ordinary list now, in the source the game shares.
 - A shotgun blast to the head no longer holds one frame up for 30 to 40 ms: the pellets land three a frame. The first bone chips are made while loading.
 - `peak_test.tscn` counted its own stand-in player, up to 30 ms a frame, as the game's time. The slow-frame log now also times your own movement, the poses and the warnings.
 - Demons keep the time of their own bodies: the sway of their arms, how fast they notice you, duck, aim and are held back no longer depend on your frame rate. At 60 frames a second their arms and sway move about 1.7 times as fast as before, which is the speed the trainer grades.
@@ -85,3 +93,6 @@ the new version and the section becomes the GitHub release notes.
 - Blood flies as drops, not little blocks or beads, head shots too. Bone and stone break into ragged splinters of eight shapes that point the way they fly.
 - Finding what a bullet hits takes a seventh of the time.
 - A demon lying with its head against a crate no longer thinks it can see you through it. It lay there out of reach and the hall never cleared.
+
+### Removed
+- Dead code: 30 old trainer programs (59 MB) with the `train.cmd` and `tune.cmd` that ran three of them (`coach.cmd` does the training), test programs nothing built, replaced creature scripts, a limp the game never loaded, and functions and constants nothing used.

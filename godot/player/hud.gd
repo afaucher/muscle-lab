@@ -5,7 +5,7 @@ const GOLD := Color(1.0, 0.76, 0.30)
 const WHITE := Color(0.97, 0.96, 0.93)
 const RED := Color(1.0, 0.27, 0.14)
 const SHIELDS := 5
-## kind -> cartridge length / height, height for a short column
+## the four drawings of a cartridge (Guns `cartridge`) -> length / height, height for a short column
 const LONG := [3.2, 3.2, 4.6, 2.75]
 const HIGH := [21.0, 21.0, 17.0, 30.0]
 const COLUMN := 15            # rounds in one column before a second starts
@@ -85,7 +85,7 @@ func _set_health(v: float) -> void:
 func _whole(v: float) -> int:
 	return ceili(v * SHIELDS - 0.0001)
 
-## Rounds left, of how many, and which: 0 pistol, 1 exploding, 2 machine gun, 3 shotgun shells. Bright cartridges always equal `left`.
+## Rounds left, of how many, and for which gun (its number in Guns.ALL). Bright cartridges always equal `left`.
 func ammo(left: int, of: int, kind: int) -> void:
 	left = clampi(left, 0, of)
 	if of != _of or kind != _kind or _lit.size() != of:
@@ -96,7 +96,7 @@ func ammo(left: int, of: int, kind: int) -> void:
 	else:
 		for i in range(left, mini(_left, of)):
 			_flash[i] = 1.0
-	_left = left; _of = of; _kind = clampi(kind, 0, 3)
+	_left = left; _of = of; _kind = clampi(kind, 0, Guns.ALL.size() - 1)
 	for i in of:                   # lit is set at once, only the flash fades: the count is never wrong
 		_lit[i] = 1.0 if i < left else 0.0
 	_want = 0.0
@@ -229,15 +229,15 @@ func _draw_bars() -> void:
 
 func _draw_rounds() -> void:
 	var u := _unit(); var columns := ceili(_of / float(COLUMN)); var rows := mini(_of, COLUMN)
-	var h: float = HIGH[_kind]; var pitch := h * 1.22
+	var h: float = HIGH[Guns.ALL[_kind].cartridge]; var pitch := h * 1.22
 	pitch = minf(pitch, 300.0 / rows); h = minf(h, pitch / 1.1)
-	var w: float = h * LONG[_kind]
+	var w: float = h * LONG[Guns.ALL[_kind].cartridge]
 	var right := _rounds.size.x - 58.0 * u; var bottom := _rounds.size.y - 108.0 * u
 	for i in _of:
 		# filled from the bottom of the right-hand column, so the last rounds sit by the number
 		var c := i / COLUMN; var r := i % COLUMN; var f := _flash[i]
 		var at := Vector2(right - (w + (w + 9.0) * c) * u - 16.0 * u * f * (1.0 - _lit[i]), bottom - (r + 1) * pitch * u)
-		_rounds.draw_texture_rect(_white, Rect2(at, Vector2(w, h) * u), false, Color(_lit[i], _kind / 4.0, f * f))
+		_rounds.draw_texture_rect(_white, Rect2(at, Vector2(w, h) * u), false, Color(_lit[i], Guns.ALL[_kind].cartridge / 4.0, f * f))
 
 func _draw_count() -> void:
 	var u := _unit(); var right := _count.size.x - 58.0 * u; var y := _count.size.y - 92.0 * u
@@ -247,7 +247,6 @@ func _draw_count() -> void:
 	var col := RED if _left == 0 else GOLD
 	Letters.put(_count, str(_left), Vector2(right - Letters.width(of, high * 10.0 / 11.7) - high * 0.42, y), high, col, 1.0, 1.7)
 
-const SHORT := ["PISTOL", "EXPL", "MG", "SHOT"]
 ## Under the count: what is in reserve, one mark for each full reload. Under that, every gun you own with all its rounds.
 func _draw_store() -> void:
 	var u := _unit(); var right := _store.size.x - 58.0 * u; var y := _store.size.y - 54.0 * u; var high := 17.0 * u
@@ -265,11 +264,11 @@ func _draw_store() -> void:
 	var own := _all.filter(func(n): return n >= 0).size()
 	if own < 2: return
 	var small := 14.0 * u; var ex := right; y = _store.size.y - 27.0 * u
-	for k in [3, 2, 1, 0]:
+	for k in range(_all.size() - 1, -1, -1):
 		if _all[k] < 0: continue
-		var n: String = str(_all[k]) if k > 0 else ""; var on: bool = k == _kind; var c := GOLD if on else WHITE * Color(1, 1, 1, 0.6)
-		if k > 0 and _all[k] == 0: c = RED * Color(1, 1, 1, 0.9)
-		var word := "%d %s%s" % [k + 1, SHORT[k], " " + n if n != "" else ""]; Letters.put(_store, word, Vector2(ex, y), small, c, 1.0, 1.3 if on else 1.05); ex -= Letters.width(word, small) + 20.0 * u
+		var n: String = str(_all[k]) if Guns.ALL[k].take != "" else ""; var on: bool = k == _kind; var c := GOLD if on else WHITE * Color(1, 1, 1, 0.6)
+		if Guns.ALL[k].take != "" and _all[k] == 0: c = RED * Color(1, 1, 1, 0.9)
+		var word := "%d %s%s" % [k + 1, Guns.ALL[k].short, " " + n if n != "" else ""]; Letters.put(_store, word, Vector2(ex, y), small, c, 1.0, 1.3 if on else 1.05); ex -= Letters.width(word, small) + 20.0 * u
 
 func _draw_word() -> void:
 	var u := _unit(); var k: float = _word.get_meta("k", 1.0); var glow: float = _word.get_meta("glow", 0.5); var high := 31.0 * u * k

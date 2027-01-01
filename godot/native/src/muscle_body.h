@@ -81,6 +81,7 @@ struct MuscleBody {
 	// ---- arms and anything else that wants a say in the plan
 	struct Extra { virtual ~Extra() {} virtual void tasks(MuscleBody &b) = 0; }; Extra *extra = nullptr; Vec hold; double tremor = 0, guard = 1, limpArm = .013; Vec noise, wish; unsigned shaky = 7; friend struct Arms; friend struct Crawler; // hold: per joint, how strongly it keeps to the target pose (1 = as usual)
 
+	double offLine(double to) const;                                    // how far the hips must turn to face `to`, + to the left
 	static void prepare(mjModel *m, double mu = .9);                    // collision set-up, once per model
 	bool begun = false; bool init(const mjModel *model); ~MuscleBody();
 	void full(const Vec &qi, double *q);                                // independent joints -> all joints; refreshes gv

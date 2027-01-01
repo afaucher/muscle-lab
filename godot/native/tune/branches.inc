@@ -12,7 +12,7 @@
 	const int BRANCH1 = stoi(a.count("round1") ? a["round1"] : "20"), BRANCH2 = stoi(a.count("round2") ? a["round2"] : "25"), SIDE_EVERY = 100, SIDE = 20; const int STALE = stoi(a.count("stale") ? a["stale"] : "40");
 	for (size_t ci = 0; ci < todo.size(); ci++) {
 		const int cs = todo[ci], kind = CASES[cs].kind; const string name = CASES[cs].name, file = a["out"] + "/" + name + ".txt", planFile = sdir + "/" + name + "_plan.txt", stoneFile = sdir + "/" + name + "_stones.txt";
-		COPY = name == "run_copy"; setFor(kind); corners = kind >= 5; const bool running = kind == 7; BANK.empty();
+		COPY = name == "run_copy"; setFor(kind); MARKS = MARKS_FOR(kind); corners = kind >= 5; const bool running = kind == 7; BANK.empty();
 		Gait hurry = USUAL; hurry.speed = 1.15; hurry.maxStep = .62; hurry.both = .06; hurry.swing[0] = hurry.swing[1] = .42; hurry.lean += .05;
 		const Gait plain = kind == 4 ? saving() : running ? pack(RunGait()) : kind == 6 ? hurry : kind == 9 ? stopStart() : Gait();
 		auto path = [&](const string &b) { return sdir + "/" + name + "_" + b + ".txt"; };
@@ -67,8 +67,9 @@
 		Search S = fresh(pop * P.big); string cur = "main"; auto open = [&](const string &b, int size) { S = fresh(size); cur = b; return S.load(path(b), false); };
 		if (P.phase == 0 && !open("main", pop * P.big)) { S = fresh(pop); if (had) S.load(file, false); else { S.bestX = S.mean = champ.bestX; S.help = champ.help; } S.stale = had && S.sigma < .12 && S.gen > 100 ? STALE : 0; S.bestS = -1e9; S.save(path("main")); }
 		if (P.phase && P.names.empty()) P.phase = 0; if (P.phase) { P.at = min<int>(P.at, P.names.size() - 1); if (!open(P.names[P.at], pop)) { P.phase = 0; P.names.clear(); P.gens.clear(); if (!open("main", pop * P.big)) S = wider(champ.bestX, .5); } }
+		if (kind == 5) { if (champ.marks != MARKS) { champ.marks = MARKS; champ.bestS = -1e9; champ.bestArr = champ.bestN = 0; champ.how.clear(); } if (S.marks != MARKS) { S.marks = MARKS; S.bestS = -1e9; S.bestArr = S.bestN = S.stale = 0; S.sigma = max(S.sigma, .35); } }      // marked by the rules from before the lurches
 		if (running && champ.marks != 4) { champ.marks = 4; champ.bestS = -1e9; }                  // marked by older rules
-		{ const string other = sdir + "/" + name + "_try.txt"; Search K = fresh(pop); if (K.load(other, true)) { printf("   another one to try, handed in from outside\n"); vector<vector<Result>> R; HELP = 0; P.tick++; runAll({K.dec(K.bestX)}, cs, 6000000 + 100 * (P.tick % 20000), 20, R); walks += 20; stone(R[0], K.bestX); saveStones(); if (duel(K.bestX) && P.phase == 0) { S.save(path("before")); S = wider(champ.bestX, .3); S.marks = 4; S.save(path(cur)); } remove(other.c_str()); } }
+		{ const string other = sdir + "/" + name + "_try.txt"; Search K = fresh(pop); if (K.load(other, true)) { printf("   another one to try, handed in from outside\n"); vector<vector<Result>> R; HELP = 0; P.tick++; runAll({K.dec(K.bestX)}, cs, 6000000 + 100 * (P.tick % 20000), 20, R); walks += 20; stone(R[0], K.bestX); saveStones(); if (duel(K.bestX) && P.phase == 0) { S.save(path("before")); S = wider(champ.bestX, .3); S.marks = MARKS; S.save(path(cur)); } remove(other.c_str()); } }
 		if (lookAt()) savePlan(); int looked = 0; VectorXd duelled = champ.bestX;
 		while (spent() < endAt) {
 			if (P.phase == 0 && ((S.stale >= STALE && S.sigma < .12) || S.stale >= 2 * STALE + 10)) { if ((S.bestX - duelled).norm() > 1e-6) duel(S.bestX); restart(); open(P.names[0], pop); continue; }

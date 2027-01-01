@@ -100,7 +100,7 @@ func setup() -> bool:
 	for i in bl.size(): skel.add_bone(bl[i].n); if bl[i].n == "head": head_bone = i
 	state = ImageTexture.create_from_image(Image.create_from_data(parts.size(), 2, false, Image.FORMAT_RGBAF, body.state_bytes(false))); var mm := ShaderMaterial.new(); mm.shader = shared.merged; mm.set_shader_parameter("state", state); var bm := ShaderMaterial.new(); bm.shader = shared.bone
 	for q in [[outer, shared.outer, mm], [inner, shared.inner, mm], [bone, shared.bones, bm]]: q[0].mesh = q[1]; q[0].material_override = q[2]; _hang(q[0])
-	inner.visible = false; inner.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _eyes(); fighter = Fighter.new(self); add_child(fighter); mind = Mind.new(self, Mind.NATURES.keys()[randi() % 3]); add_child(mind); refresh(1.0); ready_ok = true; return true
+	inner.visible = false; inner.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _eyes(); fighter = Fighter.new(self); add_child(fighter); mind = Mind.new(self, Mind.NATURES.keys().filter(func(n): return Mind.NATURES[n].comes > 0).pick_random()); add_child(mind); refresh(1.0); ready_ok = true; return true
 
 func _hang(o: MeshInstance3D) -> void: o.skin = shared.skin; skel.add_child(o); o.skeleton = o.get_path_to(skel); o.custom_aabb = AABB(Vector3(-12, -0.3, -12), Vector3(24, 2.8, 24))
 
@@ -176,7 +176,7 @@ func grow_head() -> void:
 	plan = BodyPlan.two; twin = TwoHeads.new(); add_child(twin); twin.setup(self); for n in twin.necks: n.eyes.style = eyes.style
 ## One of its heads has been shot out from beside it.
 func enrage() -> void:
-	mind.nature_name = "furious"; mind.nature = Mind.NATURES.furious; eyes.fear = 1.0; say("scream"); body.stun(_bone("torso"), 0.8, 0.5); mind.shaken = body.status().time + 0.9
+	mind.nature_name = "furious"; eyes.fear = 1.0; say("scream"); body.stun(_bone("torso"), 0.8, 0.5); mind.shaken = body.status().time + 0.9
 	if fighter.weapon == "gun": fighter.let_go(); fighter.lost_kind = ""      # it wants its hands on you
 
 ## Share of its muscle, by volume, that is torn through.
@@ -273,9 +273,6 @@ static func ready_cuts() -> void:
 	if shared.has("merged_cut"): return
 	for q in [["merged_cut", shared.merged.code, "#define MERGED"], ["hurt_cut", shared.hurt.shader.code, "#define WOUNDS"]]: var sh := Shader.new(); sh.code = q[1].replace("cull_back", "cull_disabled").replace(q[2], q[2] + "\n#define SEVER"); shared[q[0]] = sh
 	var bs := Shader.new(); bs.code = shared.bone.code.replace("shader_type spatial;", "shader_type spatial;\n#define CRACK\n#define SEVER\nrender_mode cull_disabled;"); shared.bone_cut = bs
-
-## Let go of everything kept between demons, on the way out.
-static func forget_all() -> void: Impact.shapes.clear(); shared.clear(); sounds.clear(); recorded.clear()
 
 ## Cut in two at the waist. Everything below is gone; what is left has a stump of spine and its guts hanging out.
 const WAIST := 1.075

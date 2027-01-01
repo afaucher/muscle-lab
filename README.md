@@ -94,10 +94,10 @@ Start `coach.cmd` and leave it. It practises in slices of a few minutes and pick
 | Scream | Nothing else left |
 
 - `sense.gd` asks the body what it can still do. The tree never looks at single muscles.
-- `check.gd` holds the questions, `do.gd` the actions. An action reports what really happened: a blow that misses or a walk that ends in a fall has failed, and the tree chooses again.
+- Each action is a small script in `godot/mind/moves/`: what it does, and `fits()`, whether this is the moment for it. `check.gd` asks that of the action after it in the tree. To add one: a script there, and its place in the tree. An action reports what really happened: a blow that misses or a walk that ends in a fall has failed, and the tree chooses again.
 - `scripts/body_plan.gd` lists what each kind of body has (legs, hands, heads) and which moves it knows. The same tree drives them all and skips what a body doesn't know. A demon cut off at the waist is one such body, the two-headed one (`scripts/two_heads.gd`) another.
-- Natures (reckless, steady, cautious) are a few numbers at the top of `scripts/mind.gd`.
-- Attacks are data in `godot/data/attacks.json`. Limps are in `godot/data/gaits/`; the game also picks up better ones that `train.cmd` leaves in `gaits/`.
+- Natures (reckless, steady, cautious, furious) are one line of numbers each at the top of `scripts/mind.gd`, and nowhere else.
+- Attacks are data in `godot/data/attacks.json`. Limps are in `godot/data/gaits/`; the game also picks up better ones that `coach.cmd` leaves in `gaits/`.
 - Getting up works from the floor with good legs, but not at the first try, and it often falls again when it walks off.
 
 ## Prior art

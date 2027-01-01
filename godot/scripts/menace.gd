@@ -31,7 +31,6 @@ static func pose(t: float, beat := 0.0, busy := false, walking := 0.0) -> Dictio
 static var styles := {}
 ## How this demon carries itself on the way to you: arms, sway and way of walking, from data/styles.json. It shifts to another style now and then,
 ## swings its arms with its steps, and reaches for you once it gets close.
-const WILD := {reckless = 1.0, steady = 0.85, cautious = 0.65, furious = 0.6}      # how much each kind throws itself about
 class Gait extends RefCounted:
 	var now := ""; var was := ""; var mix := 1.0; var change_at := 0.0; var cur := {}; var from := {}; var seed_ := randf() * 100.0; var step_was := 0; var beat := 0.0; var beat_to := 0.0; var jerk := {}; var jerk_at := 0.0; var since := 0.0; var grab := 0.0; var hurry := false; var dash := -1.0; var fast := false   # fast: comes at you in a hurry
 	var low := 0.0      # running: the arms are carried low and only come up for you once it stands. Up in front of it they pull it over when it stops
@@ -63,10 +62,10 @@ class Gait extends RefCounted:
 		var clear: bool = fast and weapon != "gun" and d.mind.clear_run(); if clear != hurry and (t - since > 1.5 or not clear): hurry = clear; fits = false
 		if not fits or t > change_at:
 			from = cur.duplicate(true); was = now; now = _pick(weapon); mix = 0.0; since = t; change_at = t + randf_range(9.0, 18.0); changed = Menace.styles[now].walk.duplicate(); changed["_"] = 0
-			if changed.has("run") and randf() > (dash if dash >= 0.0 else float({furious = 0.95, reckless = 0.8, steady = 0.5}.get(d.mind.nature_name, 0.3))): changed.erase("run")     # it still falls about one time in three, so not every rush is a run; dash: how often, for tests
+			if changed.has("run") and randf() > (dash if dash >= 0.0 else float(d.mind.nature.runs)): changed.erase("run")     # it still falls about one time in three, so not every rush is a run; dash: how often, for tests
 		var s: Dictionary = Menace.styles[now]; mix = minf(1.0, mix + dt / 2.2); var m := smoothstep(0.0, 1.0, mix)
 		var w := d.body.walking(); if d.fighter.grip_side < 0: grab = 0.0
-		var wild: float = Menace.WILD.get(d.mind.nature_name, 1.0) * SHAMBLE * SecondArms.lurch() * (0.3 if weapon == "gun" else 1.0) * (0.45 if hurry else 1.0) * (1.0 if w.limp == "" else 0.6)
+		var wild: float = d.mind.nature.wild * SHAMBLE * SecondArms.lurch() * (0.3 if weapon == "gun" else 1.0) * (0.45 if hurry else 1.0) * (1.0 if w.limp == "" else 0.6)
 		if w.steps != step_was: _lurch(w.foot, wild)
 		if w.steps != step_was: step_was = w.steps; beat_to = 1.0 if w.foot == 0 else -1.0
 		beat = move_toward(beat, beat_to, dt * 3.4)                         # -1..1 with the steps: the arm swings against its leg

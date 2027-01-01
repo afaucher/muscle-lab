@@ -1,0 +1,896 @@
+{
+ "note": "Every id used as src in a species file, plus sources found and not yet used. redistribute: yes, or facts only (cite numbers, never copy the files, text, tables or pictures).",
+ "sources": {
+  "myosim": {
+   "species": "human",
+   "cite": "MyoSuite MyoSim full-body model (myofullbody)",
+   "url": "https://github.com/MyoHub/myo_sim",
+   "licence": "Apache-2.0",
+   "access": "in use",
+   "redistribute": "yes",
+   "holds": "The simulated human: segments, joints, couplings, 416 muscle cables, wraps"
+  },
+  "zanatomy": {
+   "species": "human",
+   "cite": "Z-Anatomy",
+   "url": "https://www.z-anatomy.com",
+   "licence": "CC BY-SA 4.0",
+   "access": "in use",
+   "redistribute": "yes, share alike",
+   "holds": "Bone and muscle shapes"
+  },
+  "musclelab": {
+   "species": "any",
+   "cite": "Muscle Lab, worked out in this repository",
+   "url": "https://github.com/afaucher/muscle-lab",
+   "licence": "this repository's own",
+   "access": "in use",
+   "redistribute": "yes",
+   "holds": "Values computed here from other listed sources, or simulated"
+  },
+  "saul2015": {
+   "species": "human",
+   "cite": "Saul et al. 2015, benchmarking of upper-extremity models, Comput Methods Biomech Biomed Engin 18:1445",
+   "url": "https://doi.org/10.1080/10255842.2014.916698",
+   "licence": "Publisher's copyright",
+   "access": "numbers already in strengths.csv",
+   "redistribute": "facts only",
+   "holds": "Peak force of arm muscles"
+  },
+  "rajagopal2016": {
+   "species": "human",
+   "cite": "Rajagopal et al. 2016, full-body musculoskeletal model, IEEE Trans Biomed Eng 63:2068",
+   "url": "https://doi.org/10.1109/TBME.2016.2586891",
+   "licence": "Publisher's copyright",
+   "access": "numbers already in strengths.csv",
+   "redistribute": "facts only",
+   "holds": "Peak force of leg muscles"
+  },
+  "murray2000": {
+   "species": "human",
+   "cite": "Murray, Buchanan, Delp 2000, elbow muscle capacity, J Biomech 33:943",
+   "url": "https://doi.org/10.1016/S0021-9290(00)00051-8",
+   "licence": "Publisher's copyright",
+   "access": "numbers already in strengths.csv",
+   "redistribute": "facts only",
+   "holds": "Cross-section of elbow muscles"
+  },
+  "ward2009": {
+   "species": "human",
+   "cite": "Ward et al. 2009, lower-extremity muscle architecture, Clin Orthop Relat Res 467:1074",
+   "url": "https://doi.org/10.1007/s11999-008-0594-8",
+   "licence": "Publisher's copyright",
+   "access": "numbers already in strengths.csv",
+   "redistribute": "facts only",
+   "holds": "Cross-section of leg muscles"
+  },
+  "textbook": {
+   "species": "any",
+   "cite": "General anatomical knowledge, not checked against a page",
+   "url": "",
+   "licence": "none needed",
+   "access": "not checked",
+   "redistribute": "yes",
+   "holds": "Names, attachments and actions still to be confirmed; always marked unverified"
+  },
+  "payne2005hind": {
+   "species": "horse",
+   "cite": "Payne, Hutchinson, Robilliard, Smith, Wilson 2005, J Anat 206:557",
+   "url": "https://doi.org/10.1111/j.1469-7580.2005.00420.x",
+   "licence": "Publisher's copyright, free to read",
+   "access": "read in full",
+   "redistribute": "facts only",
+   "holds": "Hindlimb and pelvis muscles: mass, fibre length, angle, cross-section"
+  },
+  "payne2005fore": {
+   "species": "horse",
+   "cite": "Payne, Veenman, Wilson 2005, J Anat 206:193",
+   "url": "https://doi.org/10.1111/j.1469-7580.2005.00353.x",
+   "licence": "Publisher's copyright, free to read",
+   "access": "read in full",
+   "redistribute": "facts only",
+   "holds": "Muscles that hang the trunk between the forelimbs. First printed 2004, J Anat 205:479 (free at PMC1571391), corrected 2005"
+  },
+  "watson2007": {
+   "species": "horse",
+   "cite": "Watson and Wilson 2007, J Anat 210:32",
+   "url": "https://doi.org/10.1111/j.1469-7580.2006.00669.x",
+   "licence": "Publisher's copyright, free to read",
+   "access": "read in full",
+   "redistribute": "facts only",
+   "holds": "Biceps, triceps and the shoulder muscles; biceps tendon; lever arms"
+  },
+  "brown2003": {
+   "species": "horse",
+   "cite": "Brown, Pandy, Kawcak, McIlwraith 2003, J Anat 203:101",
+   "url": "https://doi.org/10.1046/j.1469-7580.2003.00206.x",
+   "licence": "Publisher's copyright, free to read",
+   "access": "read in full",
+   "redistribute": "facts only",
+   "holds": "Forearm muscles and tendons, lever arms at carpus and fetlock"
+  },
+  "brown2003b": {
+   "species": "horse",
+   "cite": "Brown et al. 2003, J Morphol 258:106",
+   "url": "https://doi.org/10.1002/jmor.10113",
+   "licence": "Publisher's copyright, paywalled",
+   "access": "not read",
+   "redistribute": "facts only",
+   "holds": "Companion paper: architecture of the forearm muscles"
+  },
+  "crook2010": {
+   "species": "horse",
+   "cite": "Crook et al. 2010, J Anat 217:26",
+   "url": "https://doi.org/10.1111/j.1469-7580.2010.01241.x",
+   "licence": "Publisher's copyright, free to read",
+   "access": "read in full",
+   "redistribute": "facts only",
+   "holds": "Hindlimb lever arms and joint ranges, six Arabs"
+  },
+  "nauwelaerts2011": {
+   "species": "horse",
+   "cite": "Nauwelaerts, Allen, Lane, Clayton 2011, J Anat 218:500",
+   "url": "https://doi.org/10.1111/j.1469-7580.2011.01353.x",
+   "licence": "Publisher's copyright, free to read",
+   "access": "read in full",
+   "redistribute": "facts only",
+   "holds": "Limb segment mass, mass centre and side-view inertia, 38 horses"
+  },
+  "buchner1997": {
+   "species": "horse",
+   "cite": "Buchner et al. 1997, J Biomech 30:653",
+   "url": "https://doi.org/10.1016/S0021-9290(97)00005-5",
+   "licence": "Publisher's copyright, paywalled",
+   "access": "not read",
+   "redistribute": "facts only",
+   "holds": "Full three-axis inertia of 26 segments: the missing piece for horse mass data. Its values reach us, scaled, through vanbijlert2024"
+  },
+  "kubo1992": {
+   "species": "horse",
+   "cite": "Kubo et al. 1992, Jpn J Equine Sci 3:149",
+   "url": "https://www.jstage.jst.go.jp/browse/jes1990",
+   "licence": "Copyright of the society",
+   "access": "abstract only",
+   "redistribute": "facts only",
+   "holds": "Mass of head, neck and trunk, Thoroughbreds"
+  },
+  "clayton1989": {
+   "species": "horse",
+   "cite": "Clayton and Townsend 1989, Equine Vet J 21:189",
+   "url": "https://doi.org/10.1111/j.2042-3306.1989.tb02139.x",
+   "licence": "Publisher's copyright",
+   "access": "abstract only",
+   "redistribute": "facts only",
+   "holds": "Neck joint ranges"
+  },
+  "townsend1983": {
+   "species": "horse",
+   "cite": "Townsend, Leach, Fretz 1983, equine thoracolumbar spine kinematics",
+   "url": "https://pubmed.ncbi.nlm.nih.gov/6873044/",
+   "licence": "Publisher's copyright",
+   "access": "abstract only",
+   "redistribute": "facts only",
+   "holds": "Back joint ranges"
+  },
+  "nicodemus2006": {
+   "species": "horse",
+   "cite": "Nicodemus and Holt 2006, Equine Comp Exerc Physiol 3:101",
+   "url": "https://doi.org/10.1079/ecp200685",
+   "licence": "Publisher's copyright",
+   "access": "abstract only",
+   "redistribute": "facts only",
+   "holds": "Joint swing at the walk"
+  },
+  "he2023": {
+   "species": "horse",
+   "cite": "He et al. 2023, Am J Vet Res, passive stifle motion",
+   "url": "https://doi.org/10.2460/ajvr.22.10.0171",
+   "licence": "CC BY-NC 4.0",
+   "access": "abstract only",
+   "redistribute": "facts only",
+   "holds": "Stifle range and the twist that goes with it"
+  },
+  "goniometry2016": {
+   "species": "horse",
+   "cite": "Goniometry of horse limb joints 2016, Vet Comp Orthop Traumatol 29",
+   "url": "https://doi.org/10.3415/VCOT-15-11-0182",
+   "licence": "Publisher's copyright, paywalled",
+   "access": "not read",
+   "redistribute": "facts only",
+   "holds": "Limits of carpus, fetlock and hock"
+  },
+  "vanbijlert2024": {
+   "species": "horse",
+   "cite": "van Bijlert et al. 2024, Integr Comp Biol 64:694",
+   "url": "https://doi.org/10.1093/icb/icae095",
+   "licence": "CC BY 4.0",
+   "access": "downloaded and opened 2026-12-29",
+   "redistribute": "yes",
+   "holds": "Whole-horse body: mass, centre and three-axis inertia of 22 segments (scaled from buchner1997), joint centres, 25 muscle groups a side with lines of pull. Entered as species/horse_model"
+  },
+  "shadowfax": {
+   "species": "horse",
+   "cite": "Shadowfax horse model, van Bijlert and Geijtenbeek 2024",
+   "url": "https://simtk.org/projects/shadowfax",
+   "licence": "MIT",
+   "access": "not downloaded: SimTK asks for an account",
+   "redistribute": "yes",
+   "holds": "The model files of vanbijlert2024 with bone surfaces from one mounted skeleton"
+  },
+  "auckland_mc3": {
+   "species": "horse",
+   "cite": "Equine third metacarpal surfaces, University of Auckland",
+   "url": "https://doi.org/10.17608/k6.auckland.5808852.v1",
+   "licence": "CC BY 4.0",
+   "access": "page seen, not downloaded",
+   "redistribute": "yes",
+   "holds": "Cannon bone surfaces of many horses"
+  },
+  "dietrich2021": {
+   "species": "horse",
+   "cite": "Dietrich et al. 2021, Animals 11:915",
+   "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC8004997/",
+   "licence": "CC BY 4.0",
+   "access": "read; units disagree inside the paper, so nothing entered",
+   "redistribute": "yes",
+   "holds": "Long back muscle of ponies"
+  },
+  "bishop2021amniotes": {
+   "species": "45 species",
+   "cite": "Bishop, Wright, Pierce 2021, PeerJ 9:e12574",
+   "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC8638577/",
+   "licence": "CC BY 4.0",
+   "access": "downloaded and opened 2026-12-29",
+   "redistribute": "yes",
+   "holds": "Per-muscle limb tables: mass, fibre length, pennation, cross-section. 1180 hindlimb and 910 forelimb rows. Horse: hindlimb only. No elephant, turtle, kangaroo"
+  },
+  "rom2025": {
+   "species": "four mammals",
+   "cite": "Passive joint ranges as tissue is removed, Zenodo 18671050",
+   "url": "https://doi.org/10.5281/zenodo.18671050",
+   "licence": "CC BY 4.0",
+   "access": "downloaded and opened 2026-12-29",
+   "redistribute": "yes",
+   "holds": "Passive bending limits of limb joints with skin, muscle, ligament and bare bone: rabbit, pudu (a small deer), chilla fox, young pig; one animal each"
+  },
+  "morphosource": {
+   "species": "many",
+   "cite": "MorphoSource scan archive",
+   "url": "https://www.morphosource.org",
+   "licence": "Set per scan; its standard terms send others back to the site instead of allowing copies",
+   "access": "needs an account, so not used",
+   "redistribute": "mostly no",
+   "holds": "CT scans of nearly every species here"
+  },
+  "smithsonian3d": {
+   "species": "apes, king crab",
+   "cite": "Smithsonian Open Access 3D, National Museum of Natural History, Division of Mammals",
+   "url": "https://3d.si.edu/cc0",
+   "licence": "CC0 on every animal used",
+   "access": "downloaded: 85 scans, 3.6 GB",
+   "redistribute": "yes",
+   "holds": "Single bones of chimpanzee, bonobo, gorilla (used); orangutan (seen, not downloaded); a king crab"
+  },
+  "schmidt2020": {
+   "species": "crabs",
+   "cite": "Schmidt, Hazerli, Richter 2020, J Morphol 281:1547",
+   "url": "https://doi.org/10.1002/jmor.21268",
+   "licence": "CC BY-NC-ND 4.0",
+   "access": "read",
+   "redistribute": "facts only",
+   "holds": "Last walking leg of 14 decapods: joint ranges, axis directions, length shares"
+  },
+  "vidalgadea2008": {
+   "species": "crabs",
+   "cite": "Vidal-Gadea, Rinehart, Belanger 2008, Arthropod Struct Dev 37:95",
+   "url": "https://doi.org/10.1016/j.asd.2007.06.002",
+   "licence": "Publisher's copyright, free copy on the author's page",
+   "access": "read 2027-01-01: joint range table and stance section; per-leg ranges are only in its graphs",
+   "redistribute": "facts only",
+   "holds": "Mean range of each leg joint over all walking legs, and resting angles, for spider crab, shore crab and crayfish"
+  },
+  "vidalgadea_muscle": {
+   "species": "crabs",
+   "cite": "Vidal-Gadea and Belanger 2009, Arthropod Struct Dev 38:179",
+   "url": "https://doi.org/10.1016/j.asd.2008.12.002",
+   "licence": "Publisher's copyright",
+   "access": "not read",
+   "redistribute": "facts only",
+   "holds": "Names and attachments of all leg muscles: the best start for a crab"
+  },
+  "vidalgadea_thesis": {
+   "species": "crabs",
+   "cite": "Vidal-Gadea, dissertation on the spider crab, Louisiana State University",
+   "url": "https://doi.org/10.31390/gradschool_dissertations.3617",
+   "licence": "Author's copyright, not checked",
+   "access": "not read",
+   "redistribute": "facts only",
+   "holds": "Probably holds the leg muscle and leg range work of the two papers above, free to read"
+  },
+  "merocarpopodite": {
+   "species": "crabs",
+   "cite": "Analysis of the mero-carpopodite joint of the American lobster and snow crab II, J Mar Biol Assoc UK",
+   "url": "https://www.cambridge.org/core/journals/journal-of-the-marine-biological-association-of-the-united-kingdom/article/abs/analysis-of-the-merocarpopodite-joint-of-the-american-lobster-and-snow-crab-ii-kinematics-morphometrics-and-moment-arms/48D11F10CA5DF0849C08584BBE072862",
+   "licence": "Publisher's copyright, paywalled",
+   "access": "abstract only",
+   "redistribute": "facts only",
+   "holds": "Range (about 50 to 150 degrees) and lever arms of one leg joint, snow crab and lobster"
+  },
+  "thalassina": {
+   "species": "mud lobster",
+   "cite": "Thalassina surface mesh, Zenodo 10366346",
+   "url": "https://zenodo.org/records/10366346",
+   "licence": "CC BY 4.0",
+   "access": "page seen, not downloaded",
+   "redistribute": "yes",
+   "holds": "Whole-animal surface; a cousin, not a crab"
+  },
+  "mayerl2017": {
+   "species": "turtle",
+   "cite": "Mayerl et al. 2017, hindlimb leverage data, Dryad",
+   "url": "https://doi.org/10.5061/dryad.8j413",
+   "licence": "CC0",
+   "access": "downloaded and opened 2026-12-29",
+   "redistribute": "yes",
+   "holds": "Swimming and walking joint angles, muscle timing, cross-section of hindlimb muscles, two species"
+  },
+  "mayerl2019": {
+   "species": "turtle",
+   "cite": "Mayerl et al. 2019, J Exp Biol",
+   "url": "https://doi.org/10.1242/jeb.212688",
+   "licence": "Publisher's copyright",
+   "access": "abstract only",
+   "redistribute": "facts only",
+   "holds": "Shoulder girdle turns about 39 degrees inside the shell when walking, pelvis about 18"
+  },
+  "schachner_ct": {
+   "species": "snapping turtle",
+   "cite": "Schachner et al., Chelydra CT and 3D models, Dryad",
+   "url": "https://doi.org/10.5061/dryad.160mp",
+   "licence": "CC0",
+   "access": "downloaded and opened 2026-12-30",
+   "redistribute": "yes",
+   "holds": "CT of a complete normal snapping turtle, nose to tail tip, 738 slices, 0.6 mm; bones have to be cut out by us (done: `bones/snapping_turtle`)"
+  },
+  "turtle_forearm": {
+   "species": "turtle",
+   "cite": "The distal forelimb musculature in aquatic and terrestrial turtles, J Anat",
+   "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC2526110/",
+   "licence": "Publisher's copyright, free to read",
+   "access": "read",
+   "redistribute": "facts only",
+   "holds": "Mass of 12 forearm muscles, three species"
+  },
+  "thornton2024": {
+   "species": "kangaroo",
+   "cite": "Thornton et al., kangaroo hopping posture and tendon stress, eLife 96437",
+   "url": "https://elifesciences.org/articles/96437",
+   "licence": "CC BY 4.0",
+   "access": "read; the model itself was not found",
+   "redistribute": "yes",
+   "holds": "Hindlimb segments and joint types of red and grey kangaroos, ankle lever arms"
+  },
+  "dawson2014": {
+   "species": "kangaroo",
+   "cite": "Dawson, Milne, Warburton 2014, Aust J Zool, tail anatomy",
+   "url": "https://doi.org/10.1071/ZO13085",
+   "licence": "Publisher's copyright, paywalled",
+   "access": "not read",
+   "redistribute": "facts only",
+   "holds": "Muscles of the tail: the key source for the fifth leg"
+  },
+  "oconnor2014": {
+   "species": "kangaroo",
+   "cite": "O'Connor et al. 2014, Biol Lett 10:20140381",
+   "url": "https://doi.org/10.1098/rsbl.2014.0381",
+   "licence": "Publisher's copyright",
+   "access": "abstract only",
+   "redistribute": "facts only",
+   "holds": "The tail pushes as hard as a leg in slow walking"
+  },
+  "quokka2017": {
+   "species": "quokka",
+   "cite": "Quokka hindlimb muscles, PeerJ e3100",
+   "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC5364919/",
+   "licence": "CC BY 4.0",
+   "access": "table read",
+   "redistribute": "yes",
+   "holds": "Mass, angle, fibre length, cross-section; a small relative of the kangaroo"
+  },
+  "kangaroo_rat": {
+   "species": "kangaroo rat",
+   "cite": "Kangaroo rat hindlimb model and architecture, Dryad",
+   "url": "https://doi.org/10.5061/dryad.r18b12m",
+   "licence": "CC0",
+   "access": "page seen, not downloaded",
+   "redistribute": "yes",
+   "holds": "A hopping rodent, not a kangaroo"
+  },
+  "stark2021": {
+   "species": "dog",
+   "cite": "Stark et al. 2021, Sci Rep, three-dimensional dog model",
+   "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC8166944/",
+   "licence": "CC BY 4.0",
+   "access": "read",
+   "redistribute": "yes",
+   "holds": "Describes the dogmodel files"
+  },
+  "dogmodel": {
+   "species": "dog",
+   "cite": "dogmodel, FSU Jena 2021",
+   "url": "https://simtk.org/projects/dogmodel",
+   "licence": "MIT",
+   "access": "not downloaded: SimTK asks for an account",
+   "redistribute": "yes",
+   "holds": "Whole beagle: bones, 84 degrees of freedom, 134 muscles; no moving spine, no head, belly or toe muscles"
+  },
+  "greyhound2018": {
+   "species": "dog",
+   "cite": "Ellis, Rankin, Hutchinson 2018, greyhound hindlimb",
+   "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC6250835/",
+   "licence": "CC BY 4.0",
+   "access": "read",
+   "redistribute": "yes",
+   "holds": "Hindlimb muscles with fibre length, cross-section, pennation, force"
+  },
+  "greyhound_files": {
+   "species": "dog",
+   "cite": "Greyhound hindlimb model, figshare 7240538",
+   "url": "https://doi.org/10.6084/m9.figshare.7240538",
+   "licence": "CC BY 4.0",
+   "access": "downloaded and opened 2026-12-29",
+   "redistribute": "yes",
+   "holds": "Hindlimb model: 30 muscles, joint limits, 6 bone surfaces"
+  },
+  "cat_hind": {
+   "species": "cat",
+   "cite": "Cat hindlimb model",
+   "url": "https://simtk.org/projects/cat-hindlimb",
+   "licence": "Not stated",
+   "access": "page seen",
+   "redistribute": "no, licence unknown",
+   "holds": "Hindlimb, 13 degrees of freedom"
+  },
+  "cat_fore": {
+   "species": "cat",
+   "cite": "Cat forelimb model, preprint",
+   "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC11275737/",
+   "licence": "CC BY-ND 4.0",
+   "access": "read",
+   "redistribute": "facts only",
+   "holds": "Per-muscle architecture of the forelimb"
+  },
+  "chimp_hind": {
+   "species": "chimpanzee",
+   "cite": "O'Neill et al. 2013, chimpanzee pelvis and hindlimb model",
+   "url": "https://simtk.org/projects/chimphindlimb",
+   "licence": "MIT for the model; CC BY-NC for the motion files",
+   "access": "not downloaded: SimTK asks for an account",
+   "redistribute": "model yes, motion no",
+   "holds": "Pelvis and hindlimb, 44 muscle units"
+  },
+  "sellers_chimp": {
+   "species": "chimpanzee",
+   "cite": "Sellers and Hirasaki, whole-body chimpanzee model, Dryad",
+   "url": "https://doi.org/10.5061/dryad.hq8m7",
+   "licence": "CC0",
+   "access": "downloaded and opened 2026-12-29",
+   "redistribute": "yes",
+   "holds": "Whole chimpanzee: 13 body segments, 102 muscles. The segment surfaces are bones, already in place on one animal: shoulder blades, collar bones, skull, jaw, pelvis and 32 separate foot bones come apart; each hand is mostly one piece, ribs and spine are one piece"
+  },
+  "goh2017": {
+   "species": "gorilla",
+   "cite": "Goh et al. 2017, gorilla hindlimb, J Anat",
+   "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC5603783/",
+   "licence": "CC BY 4.0",
+   "access": "downloaded and opened 2026-12-29",
+   "redistribute": "yes",
+   "holds": "Hindlimb model file and lever-arm curves for hip, knee and ankle"
+  },
+  "payne2006": {
+   "species": "apes",
+   "cite": "Payne et al. 2006, ape hindlimb muscles, J Anat",
+   "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC2100225/",
+   "licence": "Publisher's copyright, free to read",
+   "access": "read",
+   "redistribute": "facts only",
+   "holds": "Mass, fibre length, cross-section: gorilla, chimpanzee, bonobo, orangutan, gibbon"
+  },
+  "oishi2009": {
+   "species": "apes",
+   "cite": "Oishi et al. 2009, chimpanzee and orangutan forelimb, J Anat",
+   "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC2766055/",
+   "licence": "Publisher's copyright, free to read",
+   "access": "read",
+   "redistribute": "facts only",
+   "holds": "Forelimb mass, fibre length, cross-section"
+  },
+  "myatt2012": {
+   "species": "apes",
+   "cite": "Myatt et al. 2012, great ape forelimb, J Anat",
+   "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC3248660/",
+   "licence": "Publisher's copyright, free to read",
+   "access": "read",
+   "redistribute": "facts only",
+   "holds": "Forelimb mass, fibre length, cross-section"
+  },
+  "ostrich2015": {
+   "species": "ostrich",
+   "cite": "Hutchinson et al. 2015, PeerJ 3:e1001",
+   "url": "https://simtk.org/projects/ostrich_model",
+   "licence": "CC BY 4.0",
+   "access": "not downloaded: SimTK asks for an account",
+   "redistribute": "yes",
+   "holds": "Pelvis and hindlimb, 36 muscle groups"
+  },
+  "ostrich2016": {
+   "species": "ostrich",
+   "cite": "Rankin et al., ostrich model, Dryad",
+   "url": "https://doi.org/10.5061/dryad.fh3h6",
+   "licence": "CC0",
+   "access": "downloaded and opened 2026-12-29",
+   "redistribute": "yes",
+   "holds": "Both legs, 35 muscles in the file (28 with pennation), bone surfaces"
+  },
+  "ostrichrl": {
+   "species": "ostrich",
+   "cite": "La Barbera et al. 2021, OstrichRL",
+   "url": "https://github.com/vittorione94/ostrichrl",
+   "licence": "MIT",
+   "access": "downloaded and opened 2026-12-29",
+   "redistribute": "yes",
+   "holds": "Whole ostrich for MuJoCo: 44 bone surfaces, 68 leg and 52 neck muscles, 17 neck vertebrae"
+  },
+  "tinamou2021": {
+   "species": "tinamou",
+   "cite": "Bishop et al. 2021, tinamou model",
+   "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC8016346/",
+   "licence": "CC BY 4.0",
+   "access": "downloaded and opened 2026-12-29",
+   "redistribute": "yes",
+   "holds": "Leg model with 26 surfaces and the muscle settings"
+  },
+  "pigeon": {
+   "species": "pigeon",
+   "cite": "Flight muscles of doves, eLife",
+   "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10942624/",
+   "licence": "Not checked",
+   "access": "seen",
+   "redistribute": "not checked",
+   "holds": "Wing muscles"
+  },
+  "wiseman2021": {
+   "species": "Nile crocodile",
+   "cite": "Wiseman et al. 2021, crocodile hindlimb model",
+   "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC8273584/",
+   "licence": "CC BY 4.0",
+   "access": "read through a summary; model files not found",
+   "redistribute": "yes",
+   "holds": "Hindlimb, 47 muscle units, joint ranges"
+  },
+  "demuth_volumes": {
+   "species": "alligator or crocodile",
+   "cite": "Demuth et al. 2022, crocodilian muscle volumes",
+   "url": "https://doi.org/10.6084/m9.figshare.16903894",
+   "licence": "CC BY 4.0",
+   "access": "downloaded and opened 2026-12-29",
+   "redistribute": "yes",
+   "holds": "Surfaces of hip and shoulder muscles; the partner file (16903897) has the muscle masses"
+  },
+  "ren2010": {
+   "species": "elephant",
+   "cite": "Ren et al. 2010, PNAS",
+   "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC2872429/",
+   "licence": "Not stated",
+   "access": "read",
+   "redistribute": "facts only",
+   "holds": "Leverage of the limb muscles"
+  },
+  "birch_elephant": {
+   "species": "elephant",
+   "cite": "Scott Birch, 3D reconstructed elephant hind limbs, Wellcome Collection",
+   "url": "https://wellcomecollection.org/works/an4cqe3n",
+   "licence": "CC BY 4.0 for the pictures",
+   "access": "page seen: only JPG pictures are offered, not the 3D models",
+   "redistribute": "picture only",
+   "holds": "Image of a CT-based hind limb model"
+  },
+  "hare": {
+   "species": "hare",
+   "cite": "Williams et al., hare forelimb muscles, J Anat",
+   "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC2100293/",
+   "licence": "Publisher's copyright, free to read",
+   "access": "read",
+   "redistribute": "facts only",
+   "holds": "Forelimb table"
+  },
+  "smith2007": {
+   "species": "ostrich",
+   "cite": "Smith, Payne, Jespers, Wilson 2007, muscle moment arms of pelvic limb muscles of the ostrich, J Anat 211:313",
+   "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC2375818/",
+   "licence": "Publisher's copyright, free to read",
+   "access": "read",
+   "redistribute": "facts only",
+   "holds": "Lever arms of 21 leg muscles by tendon travel, six young birds, scaled to 70 kg"
+  },
+  "horse_lujan": {
+   "species": "horse",
+   "cite": "Diego Luján García, Horse Skeleton; split into bones by the Vetomy project",
+   "url": "https://github.com/salmasalma1/vetomy/blob/main/models/skeletons/horse.glb",
+   "licence": "CC BY 4.0 on the original page https://sketchfab.com/3d-models/horse-skeleton-eaca504567604e879b8ab2cf2763025e",
+   "access": "downloaded and opened 2026-12-30",
+   "redistribute": "yes",
+   "holds": "Whole standing horse, 91 meshes. An artist's model made with a real skeleton at hand, not a scan"
+  },
+  "horse_toulouse": {
+   "species": "horse",
+   "cite": "Université Paul Sabatier Toulouse, zoology collection, left hind limb",
+   "url": "https://sketchfab.com/3d-models/squelette-membre-du-cheval-equus-caballus-ef38548bdf9d43c68c1364b2d4f6c03d",
+   "licence": "CC BY",
+   "access": "needs a Sketchfab account; page seen 2026-12-30, not downloaded",
+   "redistribute": "yes",
+   "holds": "Photo scan, shin to hoof, one fused mesh"
+  },
+  "horse_dundee": {
+   "species": "horse",
+   "cite": "D'Arcy Thompson Zoology Museum, Dundee, DUNUC 1976, fore foot",
+   "url": "https://sketchfab.com/3d-models/horse-forefooot-971023453bca4c568e3e3bcf4ef56c1b",
+   "licence": "CC BY",
+   "access": "needs a Sketchfab account; page seen 2026-12-30, not downloaded",
+   "redistribute": "yes",
+   "holds": "Surface scan, cannon bone to coffin bone, mounted with gaps between bones"
+  },
+  "horse_nottingham": {
+   "species": "horse",
+   "cite": "University of Nottingham School of Veterinary Medicine and Science, pastern, coffin and navicular bones",
+   "url": "https://sketchfab.com/3d-models/equine-limb-p1-p2-p3-navicular-3ee32a605ed54787a9b2a0d11695e927",
+   "licence": "CC BY",
+   "access": "needs a Sketchfab account; page seen 2026-12-30, not downloaded",
+   "redistribute": "yes",
+   "holds": "Scan of a real foot, one mesh"
+  },
+  "horse_risd": {
+   "species": "horse",
+   "cite": "RISD Nature Lab 121.18, sacrum",
+   "url": "https://sketchfab.com/3d-models/horse-sacrum-0c8351555f9846e48961407c7f096b91",
+   "licence": "CC BY",
+   "access": "needs a Sketchfab account; page seen 2026-12-30, not downloaded",
+   "redistribute": "yes",
+   "holds": "Surface scan"
+  },
+  "horse_ifmaker": {
+   "species": "horse",
+   "cite": "ifmaker_urutai, equine bones for veterinary anatomy",
+   "url": "https://sketchfab.com/ifmaker_urutai",
+   "licence": "CC BY",
+   "access": "needs a Sketchfab account; page seen 2026-12-30, not downloaded",
+   "redistribute": "yes",
+   "holds": "Atlas, axis, humerus, carpal bones, metacarpus, calcaneus; from real bones. Previews did not load, so not looked at"
+  },
+  "horse_leon": {
+   "species": "horse",
+   "cite": "PaleoLab-ULE, veterinary osteology collection, University of León",
+   "url": "https://sketchfab.com/PaleoLab-ULE",
+   "licence": "not stated, downloads switched off",
+   "access": "source page or its public listing seen 2026-12-30, not downloaded",
+   "redistribute": "no",
+   "holds": "Scans of nearly every horse bone, shoulder blade, pelvis and ribs included. Best real horse found: worth asking"
+  },
+  "python_edinburgh": {
+   "species": "royal python",
+   "cite": "Schwarz and Mather, Royal (Dick) School of Veterinary Studies, University of Edinburgh",
+   "url": "https://sketchfab.com/3d-models/royal-python-python-regus-f5167ed86b874dfe832ca9dd7afa2982",
+   "licence": "CC BY",
+   "access": "needs a Sketchfab account; page seen 2026-12-30, not downloaded",
+   "redistribute": "yes",
+   "holds": "CT surface of the whole snake: skull, every vertebra and rib"
+  },
+  "thamnophis_skull": {
+   "species": "garter snake",
+   "cite": "Cranial ontogeny of Thamnophis radix, Dryad",
+   "url": "https://doi.org/10.5061/dryad.n50st0n",
+   "licence": "CC0",
+   "access": "downloaded and opened 2026-12-30",
+   "redistribute": "yes",
+   "holds": "Adult skull as 24 bone files, jaw chain included: quadrate, supratemporal, compound, dentary, pterygoid"
+  },
+  "reptile_skulls": {
+   "species": "royal python, Gaboon viper, spectacled caiman and others",
+   "cite": "Kavkova et al. 2022, GigaDB 100987",
+   "url": "https://doi.org/10.5524/100987",
+   "licence": "CC0",
+   "access": "source page or its public listing seen 2026-12-30, not downloaded",
+   "redistribute": "yes",
+   "holds": "CT surfaces of skulls, one mesh each"
+  },
+  "viper_parts": {
+   "species": "Gaboon viper",
+   "cite": "yoniren2, articulated skull cut from GigaDB data",
+   "url": "https://sketchfab.com/3d-models/gaboon-viper-articulated-skull-bitis-gabonica-b4eaa6f4345b4f2694ddc9f1e9720493",
+   "licence": "CC BY",
+   "access": "needs a Sketchfab account; page seen 2026-12-30, not downloaded",
+   "redistribute": "yes",
+   "holds": "Skull in about 12 coloured parts, made to be wired as a moving model"
+  },
+  "turtle_ryerson": {
+   "species": "snapping turtle",
+   "cite": "billryerson, mounted Chelydra serpentina",
+   "url": "https://sketchfab.com/3d-models/snapping-turtle-skeleton-61b8c1a146df4b2f97e2ac250b730611",
+   "licence": "CC BY",
+   "access": "needs a Sketchfab account; page seen 2026-12-30, not downloaded",
+   "redistribute": "yes",
+   "holds": "Whole skeleton with the belly plate off, girdles and limbs seen inside the shell; one fused mesh"
+  },
+  "gorilla_toulouse": {
+   "species": "gorilla",
+   "cite": "Université Paul Sabatier Toulouse, zoology collection, whole skeleton",
+   "url": "https://sketchfab.com/3d-models/squelette-entier-de-gorille-3342840956cd45e5a9bac2bf83ef589d",
+   "licence": "CC BY",
+   "access": "needs a Sketchfab account; page seen 2026-12-30, not downloaded",
+   "redistribute": "yes",
+   "holds": "Photo scan of a mounted skeleton, 85,356 faces for the whole animal, so fingers are coarse; one fused mesh"
+  },
+  "ape_shoulders": {
+   "species": "apes, human",
+   "cite": "3D Reconstruction of Shoulder Muscles in Hominoid Primates, Zenodo",
+   "url": "https://doi.org/10.5281/zenodo.14063538",
+   "licence": "CC BY 4.0",
+   "access": "downloaded and opened 2026-12-30",
+   "redistribute": "yes",
+   "holds": "Shoulder blades of two gorillas, two orangutans, a chimpanzee, bonobo, siamang, gibbon and human; upper arm bones for most; muscles and attachment areas"
+  },
+  "visible_ape": {
+   "species": "gorilla, chimpanzee, bonobo",
+   "cite": "Visible Ape Project, CT based skeletons",
+   "url": "https://sketchfab.com/VISIBLEAPEPROJECT",
+   "licence": "page says CC BY, but the scans behind them (MorphoSource 000056407, 000058004, 000038741) bar commercial use, and two of the three are in copyright, Yale",
+   "access": "source page or its public listing seen 2026-12-30, not downloaded",
+   "redistribute": "no",
+   "holds": "Whole skeletons of adult gorilla, chimpanzee and bonobo. Private reference only: nothing made from them goes in the repository"
+  },
+  "crocbase": {
+   "species": "Nile crocodile and four others",
+   "cite": "CrocBase, Hutchinson, Royal Veterinary College",
+   "url": "https://osf.io/6zamj/",
+   "licence": "not stated",
+   "access": "downloaded 2026-12-30: 4,357 slices of the Nile crocodile FNC0, 1.9 GB. Right forelimb and hindlimb sets are packed as lossless JPEG and not opened yet",
+   "redistribute": "no",
+   "holds": "CT slices of about 34 animals. FNC0: whole body in place without the head, 3 mm slices; then tail, vertebrae, shoulder blade, upper arm, forearm, hand and thigh bone scanned on their own at 0.6 to 5 mm. No bone surfaces. Private reference only: needs written permission"
+  },
+  "alligator_torso": {
+   "species": "alligator",
+   "cite": "Archosaur respiratory system case study, Dryad",
+   "url": "https://doi.org/10.5061/dryad.3xsj3txdh",
+   "licence": "CC0",
+   "access": "downloaded and opened 2026-12-30",
+   "redistribute": "yes",
+   "holds": "CT of ten alligators. Best is \"Stumpy\", 816 slices, 0.6 mm: skull, neck, shoulders, upper arms and most of the ribcage. Numbers 11 and 64 add trunk spine and ribs; 81 and 54 show airways only. No hips or tail seen. Bones have to be cut out by us (done for Stumpy: `bones/alligator`)"
+  },
+  "klompmaker2019": {
+   "species": "crustaceans",
+   "cite": "Klompmaker et al. 2019, muscles and muscle scars of fossil malacostracans",
+   "url": "https://finneganlab.org/wp-content/uploads/2019/07/klompmaker-et-al-2019-muscles-and-muscle-scars-fossil-malacostracans.pdf",
+   "licence": "not checked",
+   "access": "PDF would not open in the other session",
+   "redistribute": "facts only",
+   "holds": "Title only: where muscles fix to the shell. Could fill the crab's missing muscles"
+  },
+  "bowstring_robot": {
+   "species": "any",
+   "cite": "Development of Deep Biomimetic Quadruped Robot with Bow-string Structure in Cursorial Mammals, TU Darmstadt",
+   "url": "https://tuprints.ulb.tu-darmstadt.de/entities/publication/15a00e53-e29e-4725-92ca-1903e29b84a5",
+   "licence": "not checked",
+   "access": "not read; found in a search by the Body Design session",
+   "redistribute": "facts only",
+   "holds": "Title only: a trunk built as bow and string"
+  },
+  "kienapfel2018": {
+   "species": "horse",
+   "cite": "Kienapfel, Preuschoft, Wulf and others 2018, J Anim Physiol Anim Nutr",
+   "url": "https://doi.org/10.1111/jpn.12840",
+   "licence": "not stated in the index looked up",
+   "access": "not read; found in a search by the Body Design session",
+   "redistribute": "facts only",
+   "holds": "Title only: build of the horse's trunk; when three trunk muscles work in walk, trot and canter"
+  },
+  "webster2014": {
+   "species": "dog",
+   "cite": "Webster, Hudson, Channon 2014, J Anat 225:317",
+   "url": "https://doi.org/10.1111/joa.12208",
+   "licence": "not checked",
+   "access": "not read; found in a search by the Body Design session",
+   "redistribute": "facts only",
+   "holds": "Title only: back muscles of dogs bred to sprint or to fight. The dog's spine is a gap"
+  },
+  "huq2015": {
+   "species": "bushbaby",
+   "cite": "Huq, Wall, Taylor 2015, J Anat 227:524",
+   "url": "https://doi.org/10.1111/joa.12351",
+   "licence": "not checked",
+   "access": "not read; found in a search by the Body Design session",
+   "redistribute": "facts only",
+   "holds": "Title only: back muscle fibres of a leaping primate"
+  },
+  "umn_thoracic_limb": {
+   "species": "horse and cattle",
+   "cite": "Large Animal Anatomy, chapter on the forelimb, University of Minnesota",
+   "url": "https://open.lib.umn.edu/largeanimalanatomy/chapter/thoracic-limb-forelimb/",
+   "licence": "not checked",
+   "access": "not read; found in a search by the Body Design session",
+   "redistribute": "facts only",
+   "holds": "Open textbook: attachments of forelimb muscles, now from general knowledge in the horse file"
+  },
+  "biewener_design": {
+   "species": "any",
+   "cite": "Biewener, Musculoskeletal design in relation to body size",
+   "url": "https://biewenerlab.oeb.harvard.edu/publications/musculoskeletal-design-relation-body-size",
+   "licence": "not checked",
+   "access": "not read; found in a search by the Body Design session",
+   "redistribute": "facts only",
+   "holds": "Title only: how bones and muscles change with size"
+  },
+  "biewener_scaling": {
+   "species": "any",
+   "cite": "Biewener, Biomechanical consequences of scaling",
+   "url": "https://biewenerlab.oeb.harvard.edu/publications/biomechanical-consequences-scaling",
+   "licence": "not checked",
+   "access": "not read; found in a search by the Body Design session",
+   "redistribute": "facts only",
+   "holds": "Title only: how loads change with size"
+  },
+  "biewener_allometry": {
+   "species": "any",
+   "cite": "Biewener, Allometry of quadrupedal locomotion: duty factor, bone curvature and limb orientation",
+   "url": "https://biewenerlab.oeb.harvard.edu/publications/allometry-quadrupedal-locomotion-scaling-duty-factor-bone-curvature-and-limb",
+   "licence": "not checked",
+   "access": "not read; found in a search by the Body Design session",
+   "redistribute": "facts only",
+   "holds": "Title only: big animals stand straighter"
+  },
+  "biewener_advantage": {
+   "species": "human",
+   "cite": "Biewener and others, Muscle mechanical advantage of human walking and running: implications for energy cost",
+   "url": "https://biewenerlab.oeb.harvard.edu/publications/muscle-mechanical-advantage-human-walking-and-running-implications-energy-cost",
+   "licence": "not checked",
+   "access": "not read; found in a search by the Body Design session",
+   "redistribute": "facts only",
+   "holds": "Title only: leverage of leg muscles in walking and running"
+  },
+  "biewener_mammals": {
+   "species": "any",
+   "cite": "Biewener, Biomechanics of mammalian terrestrial locomotion",
+   "url": "https://biewenerlab.oeb.harvard.edu/publications/biomechanics-mammalian-terrestrial-locomotion",
+   "licence": "not checked",
+   "access": "not read; found in a search by the Body Design session",
+   "redistribute": "facts only",
+   "holds": "Title only"
+  },
+  "size_shape": {
+   "species": "any",
+   "cite": "Size and shape of terrestrial animals, arXiv 2602.00832",
+   "url": "https://arxiv.org/pdf/2602.00832",
+   "licence": "authors' copyright (arXiv only may distribute)",
+   "access": "not read; found in a search by the Body Design session",
+   "redistribute": "facts only",
+   "holds": "Title only"
+  },
+  "hazerli2022": {
+   "species": "crabs",
+   "cite": "Hazerli, Höpel, Richter 2022, Front Zool, portunoid crabs and the brachyuran axial skeleton",
+   "url": "https://doi.org/10.1186/s12983-022-00467-8",
+   "licence": "CC BY",
+   "access": "not read; found in a search by the Body Design session",
+   "redistribute": "facts only",
+   "holds": "Title only: the walls inside the shell, where leg muscles start. Could fill the crab's missing muscles"
+  },
+  "taniguchi2026": {
+   "species": "crabs",
+   "cite": "Taniguchi and others 2026, Evolution of sideways locomotion in crabs, eLife",
+   "url": "https://elifesciences.org/articles/110015",
+   "licence": "CC BY 4.0",
+   "access": "not read; found in a search by the Body Design session",
+   "redistribute": "facts only",
+   "holds": "Title only: which crabs walk sideways"
+  }
+ }
+}

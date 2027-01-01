@@ -9,7 +9,7 @@ func _ready() -> void:
 	var from := Time.get_ticks_msec(); seed(int(OS.get_environment("SEED")) if OS.has_environment("SEED") else 7); super(); Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; GameSettings.apply(GameSettings.load_settings()); DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	while not warmed: await get_tree().process_frame
 	print("loading took %.1f s" % ((Time.get_ticks_msec() - from) / 1000.0))
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; aims = null; owned = [true, true, true, true]; spare = [-1, 999, 999, 999]
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; aims = null; owned.fill(true); spare = _spare(999)
 	if OS.has_environment("HALL"): _go_to(int(OS.get_environment("HALL")))
 	if OS.has_environment("PIECES"): await _pieces_of_hits(); get_tree().quit(); return
 	_man = Cheap.new(self, AimLog.player()); _man.again(7); clock = 0.0; next_at = 0.5; _last = 0; print("%s, %d x %d, %d bodies ready" % [RenderingServer.get_video_adapter_name(), get_viewport().size.x, get_viewport().size.y, pool.size()])
@@ -23,7 +23,7 @@ func _process(dt: float) -> void:
 		_all.append({t = snappedf(clock, 0.01), ms = (now - _last) / 1000.0 - _man_ms, gpu = snappedf(RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid()), 0.1), parts = parts, made = made, did = _did})
 	_last = now; _did = []; life = 1.0; held_by = null; left_here = maxi(left_here, 3)
 	if clock > SECS: _done = true; _report(); return
-	if clock > _swap: _swap += 8.0; _timed("take gun %d" % ((tool + 1) % 4), func(): _take((tool + 1) % 4))
+	if clock > _swap: _swap += 8.0; _timed("take gun %d" % ((tool + 1) % owned.size()), func(): _take((tool + 1) % owned.size()))
 	var m0 := Time.get_ticks_usec(); _man.step(dt); _man_ms = (Time.get_ticks_usec() - m0) / 1000.0; super(dt)
 func _shaders() -> int: return MADE.values().reduce(func(n, k): return n + RenderingServer.get_rendering_info(k), 0)
 func _timed(what: String, f: Callable) -> void:

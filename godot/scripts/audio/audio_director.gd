@@ -47,10 +47,6 @@ func add_sound(id: String, def: Dictionary) -> void:
 	_streams.erase(id)
 
 
-func has_sound(id: String) -> bool:
-	return _defs.has(id)
-
-
 func play(id: String, pitch: float = 1.0) -> void:
 	if not _defs.has(id) or silent:
 		return

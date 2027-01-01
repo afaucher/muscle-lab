@@ -1,12 +1,27 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=23 format=3]
 
 [ext_resource type="Script" path="res://addons/beehave/nodes/beehave_tree.gd" id="1"]
 [ext_resource type="Script" path="res://addons/beehave/nodes/composites/selector_reactive.gd" id="2"]
 [ext_resource type="Script" path="res://mind/sense.gd" id="3"]
 [ext_resource type="Script" path="res://addons/beehave/nodes/composites/sequence_reactive.gd" id="4"]
 [ext_resource type="Script" path="res://mind/check.gd" id="5"]
-[ext_resource type="Script" path="res://mind/do.gd" id="6"]
 [ext_resource type="Script" path="res://addons/beehave/nodes/composites/selector.gd" id="7"]
+[ext_resource type="Script" path="res://mind/moves/stay_down.gd" id="8"]
+[ext_resource type="Script" path="res://mind/moves/brace.gd" id="9"]
+[ext_resource type="Script" path="res://mind/moves/grab_at_ankle.gd" id="10"]
+[ext_resource type="Script" path="res://mind/moves/shoot_from_there.gd" id="11"]
+[ext_resource type="Script" path="res://mind/moves/pick_it_up.gd" id="12"]
+[ext_resource type="Script" path="res://mind/moves/get_up.gd" id="13"]
+[ext_resource type="Script" path="res://mind/moves/crawl.gd" id="14"]
+[ext_resource type="Script" path="res://mind/moves/lie_and_glare.gd" id="15"]
+[ext_resource type="Script" path="res://mind/moves/switch_hands.gd" id="16"]
+[ext_resource type="Script" path="res://mind/moves/let_go_of_weapon.gd" id="17"]
+[ext_resource type="Script" path="res://mind/moves/aim_and_fire.gd" id="18"]
+[ext_resource type="Script" path="res://mind/moves/attack.gd" id="19"]
+[ext_resource type="Script" path="res://mind/moves/get_behind_cover.gd" id="20"]
+[ext_resource type="Script" path="res://mind/moves/walk_up.gd" id="21"]
+[ext_resource type="Script" path="res://mind/moves/drop_to_the_floor.gd" id="22"]
+[ext_resource type="Script" path="res://mind/moves/scream.gd" id="23"]
 
 [node name="Mind" type="Node"]
 script = ExtResource("1")
@@ -25,19 +40,16 @@ script = ExtResource("5")
 question = "dead"
 
 [node name="Stay down" type="Node" parent="What now/Dead"]
-script = ExtResource("6")
-what = "stay down"
+script = ExtResource("8")
 
 [node name="Falling" type="Node" parent="What now"]
 script = ExtResource("4")
 
 [node name="If falling" type="Node" parent="What now/Falling"]
 script = ExtResource("5")
-question = "falling"
 
 [node name="Brace" type="Node" parent="What now/Falling"]
-script = ExtResource("6")
-what = "brace"
+script = ExtResource("9")
 
 [node name="On the ground" type="Node" parent="What now"]
 script = ExtResource("4")
@@ -54,122 +66,99 @@ script = ExtResource("4")
 
 [node name="If at your feet" type="Node" parent="What now/On the ground/First that fits/At your feet"]
 script = ExtResource("5")
-question = "at your feet"
 
 [node name="Grab at ankle" type="Node" parent="What now/On the ground/First that fits/At your feet"]
-script = ExtResource("6")
-what = "grab at ankle"
+script = ExtResource("10")
 
 [node name="Gun in hand" type="Node" parent="What now/On the ground/First that fits"]
 script = ExtResource("4")
 
 [node name="If can shoot lying" type="Node" parent="What now/On the ground/First that fits/Gun in hand"]
 script = ExtResource("5")
-question = "can shoot lying"
 
 [node name="Shoot from there" type="Node" parent="What now/On the ground/First that fits/Gun in hand"]
-script = ExtResource("6")
-what = "shoot from there"
+script = ExtResource("11")
 
 [node name="Gun within reach" type="Node" parent="What now/On the ground/First that fits"]
 script = ExtResource("4")
 
 [node name="If gun on the floor" type="Node" parent="What now/On the ground/First that fits/Gun within reach"]
 script = ExtResource("5")
-question = "gun on the floor"
 
 [node name="Pick it up" type="Node" parent="What now/On the ground/First that fits/Gun within reach"]
-script = ExtResource("6")
-what = "pick it up"
+script = ExtResource("12")
 
 [node name="Try in turn" type="Node" parent="What now/On the ground/First that fits"]
 script = ExtResource("7")
 
 [node name="Get up" type="Node" parent="What now/On the ground/First that fits/Try in turn"]
-script = ExtResource("6")
-what = "get up"
+script = ExtResource("13")
 
 [node name="Crawl" type="Node" parent="What now/On the ground/First that fits/Try in turn"]
-script = ExtResource("6")
-what = "crawl"
+script = ExtResource("14")
 
 [node name="Lie and glare" type="Node" parent="What now/On the ground/First that fits/Try in turn"]
-script = ExtResource("6")
-what = "lie and glare"
+script = ExtResource("15")
 
 [node name="Weapon arm useless" type="Node" parent="What now"]
 script = ExtResource("4")
 
 [node name="If weapon arm useless" type="Node" parent="What now/Weapon arm useless"]
 script = ExtResource("5")
-question = "weapon arm useless"
 
 [node name="Try in turn" type="Node" parent="What now/Weapon arm useless"]
 script = ExtResource("7")
 
 [node name="Switch hands" type="Node" parent="What now/Weapon arm useless/Try in turn"]
-script = ExtResource("6")
-what = "switch hands"
+script = ExtResource("16")
 
 [node name="Let go of weapon" type="Node" parent="What now/Weapon arm useless/Try in turn"]
-script = ExtResource("6")
-what = "let go of weapon"
+script = ExtResource("17")
 
 [node name="Shoot" type="Node" parent="What now"]
 script = ExtResource("4")
 
 [node name="If can aim" type="Node" parent="What now/Shoot"]
 script = ExtResource("5")
-question = "can aim"
 
 [node name="Aim and fire" type="Node" parent="What now/Shoot"]
-script = ExtResource("6")
-what = "aim and fire"
+script = ExtResource("18")
 
 [node name="Attack" type="Node" parent="What now"]
 script = ExtResource("4")
 
 [node name="If can attack" type="Node" parent="What now/Attack"]
 script = ExtResource("5")
-question = "can attack"
 
 [node name="Attack" type="Node" parent="What now/Attack"]
-script = ExtResource("6")
-what = "attack"
+script = ExtResource("19")
 
 [node name="Hurt and wary" type="Node" parent="What now"]
 script = ExtResource("4")
 
 [node name="If wants cover" type="Node" parent="What now/Hurt and wary"]
 script = ExtResource("5")
-question = "wants cover"
 
 [node name="Get behind cover" type="Node" parent="What now/Hurt and wary"]
-script = ExtResource("6")
-what = "get behind cover"
+script = ExtResource("20")
 
 [node name="Move" type="Node" parent="What now"]
 script = ExtResource("4")
 
 [node name="If can move" type="Node" parent="What now/Move"]
 script = ExtResource("5")
-question = "can move"
 
 [node name="Walk up" type="Node" parent="What now/Move"]
-script = ExtResource("6")
-what = "walk up"
+script = ExtResource("21")
 
 [node name="Go down and crawl" type="Node" parent="What now"]
 script = ExtResource("4")
 
 [node name="If can crawl" type="Node" parent="What now/Go down and crawl"]
 script = ExtResource("5")
-question = "can crawl"
 
 [node name="Drop to the floor" type="Node" parent="What now/Go down and crawl"]
-script = ExtResource("6")
-what = "drop to the floor"
+script = ExtResource("22")
 
 [node name="Scream" type="Node" parent="What now"]
-script = ExtResource("6")
-what = "scream"
+script = ExtResource("23")

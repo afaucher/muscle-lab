@@ -17,7 +17,7 @@ func _ready() -> void:
 				elif c > 45.0: q.n = -1; done += 1
 			if q.n < 0:
 				if begun >= many: q.kind = "idle"; d.body.advance(0); continue
-				q.n = begun; begun += 1; seed(q.n * 7919 + 13); d.restore(); d.position = q.at; d.rotation = Vector3.ZERO; d.beat = randf() * 20.0; d.gait_mix = 0.0; d.manner = Menace.Gait.new(); d.mind.forget(); d.mind.nature_name = "steady"; d.mind.nature = Mind.NATURES.steady; d.fighter.hold("bare"); q.end = ""; q.kind = "walk"; q.hurt = false; d.dead = false; q.from = 1.0; q.up = 0.0; c = 0.0; q.turn = randf_range(-0.5, 0.5); q.pushed = false; q.tries = 0; q.track = []
+				q.n = begun; begun += 1; seed(q.n * 7919 + 13); d.restore(); d.position = q.at; d.rotation = Vector3.ZERO; d.beat = randf() * 20.0; d.gait_mix = 0.0; d.manner = Menace.Gait.new(); d.mind.forget(); d.mind.nature_name = "steady"; d.fighter.hold("bare"); q.end = ""; q.kind = "walk"; q.hurt = false; d.dead = false; q.from = 1.0; q.up = 0.0; c = 0.0; q.turn = randf_range(-0.5, 0.5); q.pushed = false; q.tries = 0; q.track = []
 			_live(q, t, c); d.manner.fast = false
 		for q in ds: if q.n >= 0: q.d.body.advance(2)
 	guess.sort()

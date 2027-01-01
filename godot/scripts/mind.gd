@@ -4,21 +4,33 @@ extends Node
 
 signal screamed
 
-## How it is, as numbers. walk_on: strength its better leg needs before it will walk. bad_leg: how weak the other leg may be. hide: how much of its flesh it will lose before it looks for cover. care: how steady (degrees) before it fires.
+## How it is, as numbers. Everything that differs between temperaments is here: to add one, add a line.
+## comes: how often one walks in (0: only by turning into it). hide: how much of its flesh it will lose before it looks for cover. shy: how long your sights stay on it before it does so anyway (s).
+## walk_on: strength its better leg needs before it will walk. bad_leg: how weak the other leg may be. care: how steady (degrees) before it fires. pace: how quick its blows are.
+## stare: how long your sights stay on it before it stops running (s). unseen: it runs when you look this far away from it (degrees). rallies: a scream sets it running.
+## stops: it stops in front of you, and at corners; if not, it runs into you. runs: how many of its rushes are at a full run. duck: how soon it jerks its head out of your sights (s). wild: how much it throws itself about.
 const NATURES := {
-	reckless = {hide = 9.0, walk_on = 0.3, bad_leg = 0.02, care = 6.0, pace = 1.12, likes = {overhead = 2.0, swipe = 1.5, club = 2.0}},
-	steady = {hide = 0.12, walk_on = 0.4, bad_leg = 0.15, care = 3.0, pace = 1.0, likes = {swipe = 1.4, jab = 1.2}},
-	cautious = {hide = 0.04, walk_on = 0.55, bad_leg = 0.35, care = 1.8, pace = 0.95, likes = {jab = 2.0, backhand = 1.3}},
-	furious = {hide = 99.0, walk_on = 0.25, bad_leg = 0.02, care = 8.0, pace = 1.3, likes = {overhead = 2.2, swipe = 1.8, club = 2.5}}}      # one of its two heads is gone
+	reckless = {comes = 1, hide = 9.0, shy = INF, walk_on = 0.3, bad_leg = 0.02, care = 6.0, pace = 1.12, stare = INF, unseen = INF, rallies = true, stops = true, runs = 0.8, duck = 0.45, wild = 1.0, likes = {overhead = 2.0, swipe = 1.5, club = 2.0}},
+	steady = {comes = 2, hide = 0.12, shy = INF, walk_on = 0.4, bad_leg = 0.15, care = 3.0, pace = 1.0, stare = 0.9, unseen = INF, rallies = true, stops = true, runs = 0.5, duck = 0.28, wild = 0.85, likes = {swipe = 1.4, jab = 1.2}},      # only a gun held on it makes it slow down
+	cautious = {comes = 1, hide = 0.04, shy = 0.7, walk_on = 0.55, bad_leg = 0.35, care = 1.8, pace = 0.95, stare = 0.0, unseen = 14.0, rallies = false, stops = true, runs = 0.3, duck = 0.16, wild = 0.65, likes = {jab = 2.0, backhand = 1.3}},
+	furious = {comes = 0, hide = 99.0, shy = INF, walk_on = 0.25, bad_leg = 0.02, care = 8.0, pace = 1.3, stare = INF, unseen = INF, rallies = true, stops = false, runs = 0.95, duck = 0.12, wild = 0.6, likes = {overhead = 2.2, swipe = 1.8, club = 2.5}}}      # one of its two heads is gone
+## The ones that walk in, each as many times as it comes.
+static func arrivals() -> Array:
+	var r := []
+	for n in NATURES: for i in NATURES[n].comes: r.append(n)
+	return r
+var nature: Dictionary = NATURES.steady
+var nature_name := "steady":
+	set(n): nature_name = n; nature = NATURES[n]
 
-var demon: DemonView; var falls := 0; var steady_at := 0.0; var grab_after := 0.0; var threat := 0.0; var up_after := 0.0; var last_blow := ""; var last_spot := -1; var walk_to_shoot := 14.0; var sees := true; var flushed := false; var others := []; var covers := []; var hide_after := 0.0; var target := Vector3.ZERO; var feet := Vector3.ZERO; var nature: Dictionary = NATURES.steady; var nature_name := "steady"
+var demon: DemonView; var falls := 0; var steady_at := 0.0; var grab_after := 0.0; var threat := 0.0; var up_after := 0.0; var last_blow := ""; var last_spot := -1; var walk_to_shoot := 14.0; var sees := true; var flushed := false; var others := []; var covers := []; var hide_after := 0.0; var target := Vector3.ZERO; var feet := Vector3.ZERO;
 var shaken := -9.0      # until then it only reels
-var no_shot_until := 0.0; var tree: BeehaveTree; var now := ""; var can := {};   # what it believes it can do
+var no_shot_until := 0.0; var tree: BeehaveTree; var now := ""; var move: Do; var can := {};   # what it believes it can do
 var trail := []; var _pick := {}; var _until := 0.0
 
 func _init(d: DemonView, kind := "steady") -> void:
 	if OS.has_environment("NATURE"): kind = OS.get_environment("NATURE")   # for tests
-	demon = d; nature_name = kind; nature = NATURES[kind]; tree = load("res://mind/mind.tscn").instantiate(); tree.process_thread = BeehaveTree.ProcessThread.MANUAL; tree.actor = d; add_child(tree); _new = as_new(self, ["demon", "tree", "nature", "nature_name", "yours"])
+	demon = d; nature_name = kind; tree = load("res://mind/mind.tscn").instantiate(); tree.process_thread = BeehaveTree.ProcessThread.MANUAL; tree.actor = d; add_child(tree); _new = as_new(self, ["demon", "tree", "nature", "nature_name", "yours"])
 
 ## Seconds the body has lived since `was`: what to count time with. Frames come at any rate, and in slow motion they are not seconds at all.
 static func since(was: float, now_: float) -> float: return clampf(now_ - was, 0.0, 0.05)
@@ -30,15 +42,15 @@ func think() -> void:   # only while the body's physics is idle
 	if demon.body.walking().steps > 6: falls = 0   # walking again: it may try getting up afresh next time
 	demon.body.look_at_point(demon.to_local(target), 0.0 if demon.dead else 1.0); _mouth(); if demon.body.status().time < shaken and not demon.dead: threat = 0.0; demon.fighter.spoil(); demon.fighter.halt(); return
 	if not demon.body.walking().running: catching = false
-	demon.body.charge(nature_name == "furious" or catching); demon.manner.fast = wants_run(); _dodge(demon.body.status().time); threat = 0.0; _ram(); run_in(demon.fighter.distance(target)); var was := now; tree.tick(); if now != was: trail.push_front(now); if trail.size() > 6: trail.pop_back()
+	demon.body.charge(not nature.stops or catching); demon.manner.fast = wants_run(); _dodge(demon.body.status().time); threat = 0.0; _ram(); run_in(demon.fighter.distance(target)); var was := now; tree.tick(); if now != was: trail.push_front(now); if trail.size() > 6: trail.pop_back()
 
 var _cry := 0.0
 func _call() -> void:   # a scream, and the ones near enough take it up
 	demon.say("scream"); var at := demon.to_global(demon.body.position())
 	for o in others: if o != demon and not o.dead and o.to_global(o.body.position()).distance_to(at) < 7.0: o.mind.heard = o.body.status().time
 func _mouth() -> void:   # teeth bared as it closes in, and a scream now and then
-	var t: float = demon.body.status().time; demon.face.snarl(clampf((3.0 - demon.fighter.distance(target)) / 2.0, 0.1, 1.0)); demon.eyes.aiming = now in ["aim and fire", "shoot from there"]
-	if now in ["get up", "crawl", "grab at ankle"]: demon.face.strain(0.55 if now == "crawl" else 0.8)
+	var t: float = demon.body.status().time; demon.face.snarl(clampf((3.0 - demon.fighter.distance(target)) / 2.0, 0.1, 1.0)); demon.eyes.aiming = move != null and move.aims
+	if move and move.strain > 0.0: demon.face.strain(move.strain)
 	if _cry == 0.0: _cry = t + randf_range(0.5, 5.0)
 	if t > _cry and demon.fighter.doing == "": _cry = t + randf_range(6.0, 14.0); _call() if randf() < 0.45 else demon.say("growl")
 
@@ -61,7 +73,7 @@ func _dodge(t: float) -> void:
 	if you.is_empty() or demon.dead: duck = 0.0; bob = 0.0; return
 	var h: Vector3 = demon.to_global(demon.body.crawl_state().head); var to: Vector3 = h - you.eye; var miss: float = (to - (you.look as Vector3) * to.dot(you.look)).length()
 	_aimed_for = _aimed_for + passed if miss < 0.2 else 0.0
-	if _aimed_for > {furious = 0.12, reckless = 0.45, steady = 0.28, cautious = 0.16}[nature_name] and t > _duck_next: _duck_to = [-1.0, 1.0].pick_random(); _duck_end = t + randf_range(0.35, 0.7); _duck_next = _duck_end + randf_range(0.25, 0.9)
+	if _aimed_for > nature.duck and t > _duck_next: _duck_to = [-1.0, 1.0].pick_random(); _duck_end = t + randf_range(0.35, 0.7); _duck_next = _duck_end + randf_range(0.25, 0.9)
 	duck = move_toward(duck, _duck_to if t < _duck_end else 0.0, passed * 7.0)
 	bob = sin(t * 4.3 * _sway + _sway * 40.0) * 0.6 + sin(t * 2.6 * _sway) * 0.4
 
@@ -80,13 +92,13 @@ func _ram() -> void:
 const RAM := 0.62      # chest to chest
 
 ## Does it come to a stand in front of you when it has run at you? Not in a fury: that one runs into you.
-func stops() -> bool: return nature_name != "furious" and demon.body.knows("stop")
+func stops() -> bool: return nature.stops and demon.body.knows("stop")
 
 ## Nothing between it and you, and already facing you: it can come at a run.
 func clear_run() -> bool:
 	var to := target
 	if _corners.size():      # only a furious one runs at a corner
-		if nature_name != "furious" or demon.fighter.distance(_corners[0]) < (0.9 if demon.manner.hurry else 1.7): return false
+		if nature.stops or demon.fighter.distance(_corners[0]) < (0.9 if demon.manner.hurry else 1.7): return false
 		to = _corners[0]
 	if demon.manner.hurry and demon.body.walking().running and stops() and _path_to != Vector3.INF and absf(demon.body.off_heading(demon.to_local(to))) < 1.3: return true      # it knows how to stop: that is part of the run
 	return _path_to != Vector3.INF and demon.fighter.distance(target) > (0.9 if demon.body.walking().running else 1.4 if demon.manner.hurry else 2.0) and absf(demon.body.off_heading(demon.to_local(to))) < (0.95 if demon.manner.hurry else 0.5)
@@ -97,14 +109,10 @@ var eyed := 0.0; var heard := -9.0; var _go := false; var _go_since := -9.0
 ## When does it run? The bold ones whenever the way is clear. Most unless your sights stay on them. The careful ones when you look elsewhere, can't shoot, or someone has hold of you.
 func wants_run() -> bool:
 	if you.is_empty(): return demon.manner.fast
-	var t: float = demon.body.status().time; var at := demon.to_global(demon.body.position()); var off: float = rad_to_deg((you.look as Vector3).angle_to(at + Vector3.UP * 0.3 - you.eye)); var go := false
+	var t: float = demon.body.status().time; var at := demon.to_global(demon.body.position()); var off: float = rad_to_deg((you.look as Vector3).angle_to(at + Vector3.UP * 0.3 - you.eye))
 	if off < 6.0: eyed = minf(eyed + passed, 2.0)
 	else: eyed = maxf(0.0, eyed - 1.9 * passed)
-	var hers: bool = you.held != null and you.held != demon
-	match nature_name:
-		"reckless", "furious": go = true
-		"steady": go = eyed < 0.9 or you.busy or hers or t - heard < 5.0                  # only a gun held on it makes it slow down
-		_: go = you.busy or off > 14.0 or hers
+	var hers: bool = you.held != null and you.held != demon; var go: bool = eyed < nature.stare or off > nature.unseen or you.busy or hers or nature.rallies and t - heard < 5.0
 	if go != _go and t - _go_since > 0.9: _go = go; _go_since = t
 	return _go and demon.fighter.weapon != "gun" and demon.body.knows("rush")
 

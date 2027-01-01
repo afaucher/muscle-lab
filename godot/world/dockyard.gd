@@ -28,7 +28,6 @@ var variant := 0
 const NAMES := ["Loading hall", "Pump hall", "Cold store", "Boiler hall"]
 const TINT := [[Color(1.0, 0.89, 0.77), Color(0.72, 0.90, 1.0), Color(0.050, 0.060, 0.065)], [Color(0.93, 1.0, 0.78), Color(0.70, 1.0, 0.72), Color(0.044, 0.064, 0.050)], [Color(0.80, 0.90, 1.0), Color(0.55, 0.75, 1.0), Color(0.040, 0.055, 0.078)], [Color(1.0, 0.78, 0.55), Color(1.0, 0.74, 0.44), Color(0.074, 0.055, 0.040)]]
 const EXIT := Vector3(7.2, 0, -13.4)      # the door to the next hall, in the right-hand wall
-const ENTRY := Vector3(0, 0, 8.0)         # the door you come in by
 const CRATES := [
 	[],
 	[[Vector3(1.45, 0, -5.0), 0.2, Vector3(1.2, 1.15, 1.15)], [Vector3(1.5, 1.165, -5.05), -0.2, Vector3(0.85, 0.8, 0.8)], [Vector3(-2.1, 0, -2.7), 0.3, Vector3(1.0, 0.9, 0.95)], [Vector3(-6.2, 0, -2.2), 0.1, Vector3(1.1, 1.1, 1.1)], [Vector3(5.7, 0, -8.6), 0.2, Vector3(1.2, 1.2, 1.1)], [Vector3(-0.6, 0, -13.6), 0.4, Vector3(1.2, 1.15, 1.2)], [Vector3(-0.65, 1.165, -13.6), 0.1, Vector3(0.9, 0.85, 0.9)]],
@@ -300,7 +299,3 @@ func ray(from: Vector3, dir: Vector3, far: float) -> Dictionary:
 		if t < best: best = t; out = {normal = (s.x.basis * n).normalized(), material = s.material}
 	if out.is_empty(): return out
 	out.position = from + dir * best; out.distance = best; return out
-
-## Places a demon can come from, out of the player's sight or lost in the haze.
-func spawn_points() -> Array[Vector3]:
-	return [Vector3(-3.4, 0, -6.6), Vector3(3.5, 0, -11.8), Vector3(-3.0, 0, -11.9), Vector3(8.0, 0, -7.6), Vector3(0.4, 0, -21.0), Vector3(-5.2, 0, -13.6), Vector3(3.6, 0, -17.0), Vector3(-1.55, 0, -5.9)]
