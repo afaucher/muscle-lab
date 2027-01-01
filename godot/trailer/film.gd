@@ -30,7 +30,7 @@ func _hide_pics(name_: String) -> void:
 ## Glow and blur are measured in pixels: move them up with the film size, so 4K looks as 900 lines does.
 func _same_glow() -> void:
 	var up_by := log(get_window().size.y / 900.0) / log(2.0); var was := range(7).map(func(i): return dock.env.get_glow_level(i)); print("glow ", dock.env.glow_enabled, was)
-	for i in 7: var q := i - up_by; var a := floori(q); dock.env.set_glow_level(i, lerpf(was[a] if a >= 0 else 0.0, was[a + 1] if a + 1 >= 0 else 0.0, q - a))
+	for i in 7: var q := i - up_by; var a := floori(q); dock.env.set_glow_level(i, lerpf(was[a] if a in range(7) else 0.0, was[a + 1] if a + 1 in range(7) else 0.0, q - a))
 	print("glow now ", range(7).map(func(i): return dock.env.get_glow_level(i)))
 
 ## Bone and stone chips are little bricks, which shows in 4K: a ragged splinter of the same size instead, turned the way it flies.
