@@ -7,7 +7,7 @@ the new version and the section becomes the GitHub release notes.
 ## [Unreleased]
 
 ### Added
-- `lab/push_map.py`: which pushes a body recovers from. It is pushed on the chest from eight sides, harder and harder, standing and walking, twelve times each, and the result is drawn as a map.
+- `lab/push_map.py`: which pushes a body recovers from. It is pushed on the chest from eight sides, harder and harder, standing, walking and running, twelve times each, and the result is drawn as a map.
 - `lab/learn/`: a trainer on the graphics card. A body practises getting up thousands of times at once, on its own muscles, and it stops by itself while a game is open. First tried on Four-armed man; not in the game.
 - Four-armed man gets up from the floor by himself in the test range, with a movement he learned (`creatures/four_arms_getup.bin`). He got up from 96 of 96 falls and still stood 5 seconds later in 93. When the game has him walk at once he often falls again: 14 of 24 in its own test. A body without such a file gets up as before. The game's library is rebuilt, the first with the scratch-list fix of the muscle solver.
 - Human heads on the mixed bodies weigh what a head weighs, 4.6 kg instead of half a kilo, and the walks were tested again with them. Ostrich and Long neck keep light heads, since their necks cannot hold a real one; the Centaur now falls in most of its trials (review sheet only).
@@ -60,6 +60,8 @@ the new version and the section becomes the GitHub release notes.
 - While walking, a demon counts how his body is turning over, not only how fast his weight moves, when he chooses where to put a foot, so his arms and swaying chest no longer carry him past it. Only turning that is out of the ordinary for him counts, so a limp keeps its own way of stepping. When the spot is out of reach he takes the step sooner and faster.
 
 ### Fixed
+- Feet grip the floor against twisting, not only against sliding. A runner lands on his toes, and he spun on them a little each stride until he faced well off his line, caught a toe and fell. Runs nobody disturbs now last in 94% of tries, from 68%; pushed while running (60 N s) he stays up in 69%, from 38%.
+- While running, a demon no longer leaves out what his swinging limbs do by themselves when he works out how to move his feet, weight, chest and hips. Pushed while running (40 N s) he stays up in 69% of tries, from 49%. Runs nobody disturbs end in a fall a little less often: 23% in place of 27%.
 - The report card's shove is a real push on the chest (40 N s, half a metre a second for a man of 84 kg). It used to make him flinch without pushing him, so nearly everyone passed: the human goes from 24 of 24 to 12 of 24. Shove scores from before this say nothing about balance.
 - A shotgun blast to the head no longer holds one frame up for 30 to 40 ms: the pellets land three a frame. The first bone chips are made while loading.
 - `peak_test.tscn` counted its own stand-in player, up to 30 ms a frame, as the game's time. The slow-frame log now also times your own movement, the poses and the warnings.
