@@ -14,8 +14,8 @@
 #   pause                do nothing until this line is gone
 #   stop                 finish
 # coach\bodies.txt (optional, may change at any time) adds other bodies to the same queue, one per line:
-#   four_arms C:\path\to\godot\bodies\four_arms 1.0     a name, its folder (demon.mjb, demon.json, stand.txt, gaits\), how much it matters
-# Its lessons are then called four_arms/up, four_arms/run and so on, everywhere: in the plan, the status and the log.
+#   four_arms C:\path\to\godot\bodies\four_arms 1.0     a name, its folder (body.json, demon.mjb, demon.json, stand.txt, gaits\), how much it matters
+# It takes the lessons its body.json names. They are then called four_arms/up, four_arms/run and so on, everywhere: in the plan, the status and the log.
 # coach\status.txt shows how things stand, coach\log.txt what was done.
 param([string]$Bin = "", [int]$MaxSlices = 0, [double]$Slice = 0)
 $ErrorActionPreference = "Stop"
@@ -25,57 +25,62 @@ $dir = Join-Path $here "coach"; New-Item -ItemType Directory -Force $dir | Out-N
 $planFile = Join-Path $dir "plan.txt"; $statusFile = Join-Path $dir "status.txt"; $logFile = Join-Path $dir "log.txt"; $memoryFile = Join-Path $dir "memory.json"; $lockFile = Join-Path $dir "running.txt"
 $inv = [Globalization.CultureInfo]::InvariantCulture
 
-# what can be practised: file with the result, and how much it matters for the game
-$skills = [ordered]@{
-    usual = @{ file = "gaits/usual.txt"; weight = 4.0; what = "walking round corners, arms held any way" }
-    run = @{ file = "gaits/run.txt"; weight = 6.0; what = "really running: springing from foot to foot" }
-    run_copy = @{ file = "gaits/run_copy.txt"; weight = 6.0; what = "really running, going by a recorded stride" }
-    stop = @{ file = "gaits/stop.txt"; weight = 6.0; what = "coming to a stand in front of you, out of a run" }
-    rush = @{ file = "gaits/rush.txt"; weight = 3.0; what = "running at you" }
-    up = @{ file = "gaits/up.txt"; weight = 3.0; what = "getting up after a fall and walking on" }
-    crawl = @{ file = "gaits/crawl.txt"; weight = 2.0; what = "rolling over and crawling to you" }
-    crawl1 = @{ file = "gaits/crawl1.txt"; weight = 1.5; what = "crawling to you on one arm" }
-    half = @{ file = "gaits/half.txt"; weight = 3.0; what = "cut off at the waist, dragging itself to you" }
-    rake = @{ file = "gaits/rake.txt"; weight = 1.5; what = "claws drawn back over the shoulder, raked down your face" }
-    overhead = @{ file = "gaits/overhead.txt"; weight = 1.0; what = "a blow straight down" }
-    backhand = @{ file = "gaits/backhand.txt"; weight = 1.0; what = "a backhand across the face" }
-    jab = @{ file = "gaits/jab.txt"; weight = 0.8; what = "a quick straight one" }
-    club = @{ file = "gaits/club.txt"; weight = 1.0; what = "swinging an iron pipe" }
-    quads_r = @{ file = "gaits/quads_r.txt"; weight = 1.5; what = "limping, front of one thigh gone" }
-    glutes_r = @{ file = "gaits/glutes_r.txt"; weight = 1.5; what = "limping, side of one hip gone" }
-    shin_r = @{ file = "gaits/shin_r.txt"; weight = 1.5; what = "limping, one shin gone" }
-    hamstrings_seized_r = @{ file = "gaits/hamstrings_seized_r.txt"; weight = 1.0; what = "limping, back of one thigh cramped" }
-    thigh_all_r = @{ file = "gaits/thigh_all_r.txt"; weight = 0.7; what = "limping, one whole thigh gone" }
-    both_quads = @{ file = "gaits/both_quads.txt"; weight = 0.4; what = "walking, front of both thighs gone" }
-    leg_dead_r = @{ file = "gaits/leg_dead_r.txt"; weight = 0.4; what = "walking on one dead leg" }
+# every lesson there is: the trainer that gives it, how much it matters for the game, and what it is. Which of them a body takes is in its body.json ("lessons")
+$lessons = [ordered]@{
+    usual = @{ by = "walk"; weight = 4.0; what = "walking round corners, arms held any way" }
+    run = @{ by = "walk"; weight = 6.0; what = "really running: springing from foot to foot" }
+    run_copy = @{ by = "walk"; weight = 6.0; what = "really running, going by a recorded stride" }
+    stop = @{ by = "walk"; weight = 6.0; what = "coming to a stand in front of you, out of a run" }
+    rush = @{ by = "walk"; weight = 3.0; what = "running at you" }
+    up = @{ by = "crawl"; weight = 3.0; what = "getting up after a fall and walking on" }
+    crawl = @{ by = "crawl"; weight = 2.0; what = "rolling over and crawling to you" }
+    crawl1 = @{ by = "crawl"; weight = 1.5; what = "crawling to you on one arm" }
+    half = @{ by = "crawl"; weight = 3.0; what = "cut off at the waist, dragging itself to you" }
+    rake = @{ by = "arms"; weight = 1.5; what = "claws drawn back over the shoulder, raked down your face" }
+    overhead = @{ by = "arms"; weight = 1.0; what = "a blow straight down" }
+    backhand = @{ by = "arms"; weight = 1.0; what = "a backhand across the face" }
+    jab = @{ by = "arms"; weight = 0.8; what = "a quick straight one" }
+    club = @{ by = "arms"; weight = 1.0; what = "swinging an iron pipe" }
+    quads_r = @{ by = "walk"; weight = 1.5; what = "limping, front of one thigh gone" }
+    glutes_r = @{ by = "walk"; weight = 1.5; what = "limping, side of one hip gone" }
+    shin_r = @{ by = "walk"; weight = 1.5; what = "limping, one shin gone" }
+    hamstrings_seized_r = @{ by = "walk"; weight = 1.0; what = "limping, back of one thigh cramped" }
+    thigh_all_r = @{ by = "walk"; weight = 0.7; what = "limping, one whole thigh gone" }
+    both_quads = @{ by = "walk"; weight = 0.4; what = "walking, front of both thighs gone" }
+    leg_dead_r = @{ by = "walk"; weight = 0.4; what = "walking on one dead leg" }
+    low_rake = @{ by = "arms"; weight = 1.2; what = "claws raked down your face with a lower arm" }
+    low_overhead = @{ by = "arms"; weight = 0.8; what = "a blow straight down with a lower arm" }
+    low_backhand = @{ by = "arms"; weight = 0.8; what = "a backhand with a lower arm" }
+    low_jab = @{ by = "arms"; weight = 0.6; what = "a quick straight one with a lower arm" }
+    low_club = @{ by = "arms"; weight = 1.0; what = "swinging an iron pipe with a lower arm" }
+    crawl4 = @{ by = "crawl"; weight = 1.5; what = "crawling to you on all four arms, each pair pulling in its own time" }
 }
-foreach ($k in @($skills.Keys)) { $skills[$k].skill = $k; $skills[$k].model = "godot/data/demon.mjb"; $skills[$k].pose = "godot/data/demon.json"; $skills[$k].stand = "godot/native/stand.txt"; $skills[$k].out = "gaits"; $skills[$k].given = "godot/data/gaits" }
-# only for a body with a second pair of arms (joints called low_...)
-$lowSkills = [ordered]@{
-    low_rake = @{ weight = 1.2; what = "claws raked down your face with a lower arm" }
-    low_overhead = @{ weight = 0.8; what = "a blow straight down with a lower arm" }
-    low_backhand = @{ weight = 0.8; what = "a backhand with a lower arm" }
-    low_jab = @{ weight = 0.6; what = "a quick straight one with a lower arm" }
-    low_club = @{ weight = 1.0; what = "swinging an iron pipe with a lower arm" }
-    crawl4 = @{ weight = 1.5; what = "crawling to you on all four arms, each pair pulling in its own time" }
+function At($path) { if ([IO.Path]::IsPathRooted($path)) { return $path }; return (Join-Path $here $path) }
+$skills = [ordered]@{}   # what is practised here: the lessons of every body, each with its own files
+function Enrol($name, $at, $stand, $out, $given, $much) {   # a body's lessons. The human has no name; any other's are called <name>/<lesson>
+    $take = @(); $file = At "$at/body.json"; if (Test-Path -LiteralPath $file) { try { $take = @((Get-Content -Raw -LiteralPath $file | ConvertFrom-Json).lessons | Where-Object { $_ }) } catch { } }
+    if (-not $take.Count) { Write-Host "No lessons are named in $file" -ForegroundColor Red }
+    foreach ($k in $take) {
+        if (-not $lessons.Contains($k)) { Write-Host "$file names a lesson there isn't: $k" -ForegroundColor Red; continue }
+        $skills[$(if ($name) { "$name/$k" } else { $k })] = @{ file = "$out/$k.txt"; weight = $much * $lessons[$k].weight; what = $(if ($name) { "${name}: " }) + $lessons[$k].what; skill = $k; by = $lessons[$k].by; model = "$at/demon.mjb"; pose = "$at/demon.json"; stand = $stand; out = $out; given = $given }
+    }
 }
+Enrol "" "godot/data" "godot/native/stand.txt" "gaits" "godot/data/gaits" 1.0
 $bodiesFile = Join-Path $dir "bodies.txt"; $human = @($skills.Keys); $bodiesRead = "-"; $memory = @{}
-function Bodies {   # the same lessons again for every other body, each with its own files. Looked at before every lesson, so a body can join or leave while the coach runs
+function Bodies {   # the lessons of every other body. Looked at before every lesson, so a body can join or leave while the coach runs
     $text = ""; if (Test-Path -LiteralPath $bodiesFile) { try { $text = @(Get-Content -LiteralPath $bodiesFile) -join "`n" } catch { return } }
     if ($text -eq $script:bodiesRead) { return }; $script:bodiesRead = $text
     foreach ($k in @($skills.Keys)) { if ($k -notin $human) { $skills.Remove($k) } }
     foreach ($l in ($text -split "`n")) {
         if ($l.Trim() -notmatch '^([a-z][a-z0-9_]*)\s+(\S+?)[\\/]?(?:\s+([\d.]+))?$') { continue }
         $name = $Matches[1]; $at = $Matches[2] -replace '\\', '/'; $much = $(if ($Matches[3]) { [double]::Parse($Matches[3], $inv) } else { 1.0 })
-        $missing = @("demon.mjb", "demon.json", "stand.txt", "gaits" | Where-Object { -not (Test-Path -LiteralPath "$at/$_") }); if ($missing.Count) { Write-Host "Leaving out ${name}: no $($missing -join ', ') in $at" -ForegroundColor Red; continue }
-        foreach ($k in $human) { $skills["$name/$k"] = @{ file = "$at/gaits/$k.txt"; weight = $much * $skills[$k].weight; what = "${name}: $($skills[$k].what)"; skill = $k; model = "$at/demon.mjb"; pose = "$at/demon.json"; stand = "$at/stand.txt"; out = "$at/gaits"; given = "" } }
-        if (Select-String -LiteralPath "$at/demon.json" -SimpleMatch "low_shoulder_elv" -Quiet) { foreach ($k in $lowSkills.Keys) { $skills["$name/$k"] = @{ file = "$at/gaits/$k.txt"; weight = $much * $lowSkills[$k].weight; what = "${name}: $($lowSkills[$k].what)"; skill = $k; model = "$at/demon.mjb"; pose = "$at/demon.json"; stand = "$at/stand.txt"; out = "$at/gaits"; given = "" } } }
+        $missing = @("body.json", "demon.mjb", "demon.json", "stand.txt", "gaits" | Where-Object { -not (Test-Path -LiteralPath "$at/$_") }); if ($missing.Count) { Write-Host "Leaving out ${name}: no $($missing -join ', ') in $at" -ForegroundColor Red; continue }
+        Enrol $name $at "$at/stand.txt" "$at/gaits" "" $much
     }
     $m = $null; if (Test-Path -LiteralPath $memoryFile) { try { $m = Get-Content -Raw -LiteralPath $memoryFile | ConvertFrom-Json } catch { } }
     foreach ($k in @($skills.Keys)) { if (-not $memory.ContainsKey($k)) { $memory[$k] = @{ gain = 0.12; slices = 0; last = 0 }; if ($m -and $m.$k) { $memory[$k] = @{ gain = [double]$m.$k.gain; slices = [int]$m.$k.slices; last = [int]$m.$k.last } } } }
 }
 Bodies
-function At($path) { if ([IO.Path]::IsPathRooted($path)) { return $path }; return (Join-Path $here $path) }
 function Rate($name) {   # share of tries that succeed, from the result file; 0 if there is none yet
     $f = At $skills[$name].file; $name = $skills[$name].skill; if (-not (Test-Path -LiteralPath $f)) { return 0.0 }
     $n = Select-String -LiteralPath $f -Pattern '^n (\d+)' | Select-Object -First 1; if ($n -and [int]$n.Matches[0].Groups[1].Value -lt 51 -and $name -notlike "run*" -and $name -ne "stop") { return 0.0 }   # from the first trainer, which marked its own homework
@@ -156,11 +161,11 @@ function Teach($pick, $plan, $threads) {   # starts one lesson and returns what 
     $s = $skills[$pick]; $do = $s.skill   # the lesson, whoever's it is
     if ($do -eq "half") {
         $exe = Newest "crawl" $plan.crawl; $env:THREADS = "$threads"; New-Item -ItemType Directory -Force (At "$($s.out)/search") | Out-Null; $a = $s.model, $s.stand, "half", $m, $s.out
-    } elseif ($do -eq "up" -or $do -like "crawl*") {
+    } elseif ($s.by -eq "crawl") {
         $exe = Newest "crawl" $plan.crawl; $env:THREADS = "$threads"; $env:SEED = "$seed"
         if ($do -eq "up") { $env:FALLS = "1"; $env:GOOD = "150"; $env:SEEDS = "12"; $env:JUDGES = "100"; $env:EACH = "2"; $env:SIGMA = "0.3"; $a = $s.model, $s.stand, "up", $m, "$($s.out)/up.txt" }
         else { $env:JUDGES = "1"; $env:PER = $(if ($do -eq "crawl1") { "20" } else { "8" }); if ($do -eq "crawl1") { $env:ONE = "1" }; if ($do -eq "crawl4") { $env:ALL4 = "1" }; $a = $s.model, $s.stand, "whole", $m, $s.out }
-    } elseif ($do -in "rake", "overhead", "backhand", "jab", "club" -or $do -like "low_*") {
+    } elseif ($s.by -eq "arms") {
         $exe = Newest "arms" $plan.arms; $env:THREADS = "$threads"; $env:SEED = "$seed"; $a = $s.model, $s.stand, $do, $m, $s.out
     } else {
         $exe = Newest "walk" $plan.walk; $have = At $s.file; $given = $(if ($s.given) { At "$($s.given)/$do.txt" } else { "" })

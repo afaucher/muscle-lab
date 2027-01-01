@@ -9,9 +9,10 @@ extends RefCounted
 ##   half: the moves it has left once cut in two; moves: those it knows at all, left out if all of them
 ##   loads: what it can carry when it has a weapon for every hand, by name: one for each hand, "bare" for an empty one
 ##   lurch: share of the human's (1); a top-heavy body falls over its own: in full the Four-armed man fell in 2 walks of 4, at half in none; waves: how often one comes, 0 to 1, and from which hall on, and with what (weapons or loads, one picked at random; named twice it is twice as likely). Left out: never by itself
+##   lessons: what coach.ps1 practises with it, of the lessons named there. Not used by the game itself
 
 const HOME := "res://data"; const OTHERS := "res://bodies"
-const FIELDS := ["name", "heads", "legs", "hands", "half", "moves", "loads", "lurch", "waves"]
+const FIELDS := ["name", "heads", "legs", "hands", "half", "moves", "loads", "lurch", "waves", "lessons"]
 var folder := HOME; var name := ""; var legs: Array = []; var hands: Array = []; var heads := 1; var moves := {}; var arms: Array = []; var loads := {}; var lurch := 1.0; var waves := {}
 ## What the body can do, by the ending of the limb: {leg_r, step_r, reach_r, swing_r, grip_r, ...}, 0 to 1, as in DemonView.can().
 

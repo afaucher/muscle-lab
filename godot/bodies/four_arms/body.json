@@ -10,5 +10,6 @@
 "half": ["stay down", "crawl", "grab at ankle", "lie and glare", "shoot from there", "pick it up"],
 "loads": {"pipes": ["club", "club", "club", "club"], "pistols": ["gun", "gun", "gun", "gun"], "both": ["gun", "gun", "club", "club"]},
 "lurch": 0.5,
-"waves": {"share": 0.08, "from": 1, "with": ["bare", "bare", "pipes", "pistols", "both"]}
+"waves": {"share": 0.08, "from": 1, "with": ["bare", "bare", "pipes", "pistols", "both"]},
+"lessons": ["usual", "run", "run_copy", "stop", "rush", "up", "crawl", "crawl1", "half", "rake", "overhead", "backhand", "jab", "club", "quads_r", "glutes_r", "shin_r", "hamstrings_seized_r", "thigh_all_r", "both_quads", "leg_dead_r", "low_rake", "low_overhead", "low_backhand", "low_jab", "low_club", "crawl4"]
 }

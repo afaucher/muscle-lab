@@ -71,6 +71,7 @@ the new version and the section becomes the GitHub release notes.
 - The usual walk is practised as the game plays it: a lurch at every step, and knocks, other ways of carrying the arms and stops all at once. Its files are marked by the new rules (`marks 5`), so a walk that copes better can replace the one in the game.
 
 ### Changed
+- Each body names its own practice lessons in its `body.json`, and `coach.ps1` gives it those. Every body used to get all the human's, and lower arms were a special case in the coach.
 - The trainer's newer run, shamble and hurried walk ship with the game. Over 9 m in the game the run goes 2.3 m/s (was 1.7), the shamble 0.66 (was 0.53) and the hurried walk 0.78 (was 0.69). The run fell in 6 of 72 tries and the hurried walk in 4 of 48, the walk a little more often than before.
 - The trainers are rebuilt for the new running grip and step planning. Every walk, run and limp keeps its settings but is marked again, and the ones in the game were marked on 100 tries each.
 - Everything about each of your guns (damage, magazine, sound, kick, looks) is in one table, `player/guns.gd`, instead of about thirty lists in ten files. Nothing plays differently.

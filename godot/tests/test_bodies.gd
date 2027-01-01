@@ -33,6 +33,10 @@ func _file(p: BodyPlan, blows: Dictionary) -> void:
 		check(p.loads[l].all(func(w: String) -> bool: return w in ["bare", "club"] or Fighter.GUNS.has(w)), "%s: '%s' is made of weapons" % [p.name, l])
 	if p.folder != BodyPlan.HOME:
 		check(FileAccess.get_file_as_string("res://export_presets.cfg").count(p.folder.trim_prefix("res://") + "/*") == 2, "%s goes into both packages (export_presets.cfg)" % p.name)
+	var coach := FileAccess.get_file_as_string(ProjectSettings.globalize_path("res://") + "../coach.ps1")
+	check(q.get("lessons", []).size() > 0, "%s has lessons to practise" % p.name)
+	for l: String in q.get("lessons", []):
+		check(coach.contains("\n    %s = @{ by = " % l), "%s: '%s' is a lesson the coach gives" % [p.name, l])
 	var cuts := p.arms.map(func(a: Dictionary) -> int: return int(a.cut))
 	for a: Dictionary in p.arms:
 		eq(p.hands.count(a.end), 1, "%s: one hand ends in %s" % [p.name, a.end])
