@@ -53,3 +53,14 @@ The whole head and neck are the horse's. The human head with a stretched face is
 ## 2026-12-30: Turtle man is not for the game
 
 Paused. A version on real turtle bones is kept in `creatures/turtle.py`; the review sheet shows the old one.
+
+## 2026-12-31: Campaign rooms are designed in the game, one at a time
+
+- **The ride** (`story/scene1/`) settles size, entrances and order only. Surfaces, furniture, signs, windows and where things stand are designed per room in the game.
+- **An inventory per scene** (`story/scene1/INVENTORY.md`) lists what each room uses, so themes can be seen and repeated or contrasted.
+- **Cover varies:** some low, some soft (it gets shot through), some tall and narrow.
+
+## 2027-01-01: Hospital route goes through a barricade and the kitchens
+
+- **Why the basement:** the lift goes to the ground floor, as the signs say. The corridor to Administration is barricaded from the other side, so you go round: kitchens, kitchen stairs, morgue, boiler room, service lift up behind the barricade.
+- **The laundry is dropped.** The kitchens replace it.
