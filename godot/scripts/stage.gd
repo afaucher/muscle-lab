@@ -4,6 +4,9 @@ extends "res://scripts/range.gd"
 const EMPTY_SOUND := "dry"
 const GIVES := [["shotgun"], ["mg", "medkit"], ["explosive", "rounds"], ["medkit", "rounds", "rounds"]]      # what lies in each hall: guns by their Guns `take`, and supplies
 const STAND := Vector3(0, 1.55, 4.3)
+const SIZES := Vector2(0.85, 1.15)      # how big they come, drawn anew for each: it spreads the heads up and down your view
+const USUAL := Vector2(0.94, 1.06)      # for those who have to fit something: a gap to shoot through, the space under a bed
+func _usual_size(d: DemonView) -> void: d.scale = Vector3.ONE * remap(d.scale.x, SIZES.x, SIZES.y, USUAL.x, USUAL.y); _bump(d)
 
 var staged := false; var high := true; var torch: SpotLight3D; var dock: Dockyard; var halls: Array[Dockyard] = [null, null, null, null]; var hall := 0; var lap := 0
 var gun: FirstPerson; var you: PlayerBody; var hud: Hud; var warn: Warning; var cross: Control; var dark: ColorRect; var fx: Impact; var loose: Loose
@@ -358,7 +361,7 @@ func _enter(weapon: String, at = null) -> void:
 		var spots := _spots(); var free := spots.filter(func(e): return demons.all(func(o): return o.to_global(o.body.position()).distance_to(e) > 1.2)); if free.size() == 0: free = spots
 		at = free.pick_random(); if came_from != INF: var other := free.filter(func(e): return absf(atan2(e.x - eye.x, eye.z - e.z) - came_from) > 0.35); if other.size() and randf() < 0.75: at = other.pick_random()
 		came_from = atan2(at.x - eye.x, eye.z - at.z)
-	d.scale = Vector3.ONE * randf_range(0.94, 1.06); d.born = 0.0; d.clings = false; d.position = at + Vector3(randf_range(-0.05, 0.05), 0, 0); var out: Array = Crowd.path(d.position, eye); var first: Vector3 = (out[0] if out.size() else Vector3(eye.x, 0, eye.z)) - d.position; d.rotation.y = atan2(first.x, first.z); d.visible = true; _bump(d); d.due = 0; d.beat = randf() * 20.0; d.manner = Menace.Gait.new(); d.gait_mix = 0.0
+	d.scale = Vector3.ONE * randf_range(SIZES.x, SIZES.y); d.born = 0.0; d.clings = false; d.position = at + Vector3(randf_range(-0.05, 0.05), 0, 0); var out: Array = Crowd.path(d.position, eye); var first: Vector3 = (out[0] if out.size() else Vector3(eye.x, 0, eye.z)) - d.position; d.rotation.y = atan2(first.x, first.z); d.visible = true; _bump(d); d.due = 0; d.beat = randf() * 20.0; d.manner = Menace.Gait.new(); d.gait_mix = 0.0
 	d.mind.nature_name = Mind.arrivals().pick_random(); d.mind.walk_to_shoot = randf_range(5.5, 8.5); d.set_eyes("smoky" if randf() < 0.2 else "frantic"); d.eyes.fear = 0.2; d.fighter.hold(weapon)
 	was_up.erase(d); tries_seen.erase(d); hit_at.erase(d); gone_at.erase(d); seen[d] = clock; look_at.erase(d); idle_since.erase(d); nearest.erase(d); demons.append(d); if demon == null: demon = d
 

@@ -7,6 +7,7 @@ the new version and the section becomes the GitHub release notes.
 ## [Unreleased]
 
 ### Added
+- Demons come in more different heights, from 85% to 115% (was 94% to 106%), so their heads are no longer all in one line across the screen. Their heads also turn, nod and tilt by themselves as they come.
 - `tools/trailer.py` films the trailer's shots in the game's own scenes, out of sight, and `tools/trailer_cut.py` edits them together with sound.
 - `lab/push_map.py`: which pushes a body recovers from. It is pushed on the chest from eight sides, harder and harder, standing, walking and running, twelve times each, and the result is drawn as a map. It can also push one shoulder, which twists him, or trip him.
 - `lab/learn/`: a trainer on the graphics card. A body practises getting up thousands of times at once, on its own muscles, and it stops by itself while a game is open. First tried on Four-armed man; not in the game.

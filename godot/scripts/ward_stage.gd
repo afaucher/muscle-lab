@@ -104,7 +104,7 @@ func _doors_fly() -> void: ward.burst(); fx.sound("door_open", Vector3(0, 1.2, W
 func _beneath(weapon: String) -> DemonView:
 	if demons.size() >= pool.size(): _make_room(); return null
 	var had := demons.size(); _enter_torn(weapon, Vector3(-4.36, 0, Ward.bed_z(5) - 0.9)); if demons.size() == had: return null
-	var d: DemonView = demons[-1]; crawls[d] = BENEATH.duplicate(); d.rotation.y = 0.0; _bump(d); return d
+	var d: DemonView = demons[-1]; crawls[d] = BENEATH.duplicate(); d.rotation.y = 0.0; _usual_size(d); return d      # it has to fit under the beds
 
 ## The way to the desk, close past somebody who only watches.
 func _go_on() -> void:

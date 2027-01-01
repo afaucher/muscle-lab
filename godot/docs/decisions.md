@@ -64,3 +64,9 @@ Paused. A version on real turtle bones is kept in `creatures/turtle.py`; the rev
 
 - **Why the basement:** the lift goes to the ground floor, as the signs say. The corridor to Administration is barricaded from the other side, so you go round: kitchens, kitchen stairs, morgue, boiler room, service lift up behind the barricade.
 - **The laundry is dropped.** The kitchens replace it.
+
+## 2027-01-01: Heads spread up and down the screen by size
+
+- **Sizes run from 85% to 115%** (was 94% to 106%). Upright heads sat in a 17 px strip at 4 m and farther; now about 36 px. Two-headed ones keep their own size. The gunman at the barricade's gap and the one under the beds stay within the old range, so that they fit.
+- **The neck wanders by itself**, out of time with the steps. It is for looks: it does not move the head up and down much.
+- **Left out:** a slow bow of the trunk over several steps. It moved each head about 11 cm but slowed the walk.
