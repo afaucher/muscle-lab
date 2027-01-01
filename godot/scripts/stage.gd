@@ -565,6 +565,17 @@ func _look_for(d: DemonView) -> bool:
 		var to: Vector3 = eye - p; if not _wall(p, to.normalized(), to.length() - 0.15).is_empty() or not _wall(eye, -to.normalized(), to.length() - 0.05).is_empty(): return false      # both ways: with its head against a crate it would look out from inside it
 	return true
 
+## Where one with a gun aims: the middle of your body, or the middle of what it can see of you when something covers the rest. Its aim wobbles, so a point
+## just over the edge of your cover will not do: most of the low ones would hit the cover. Where nothing shows it keeps to `usual`.
+const SHOWS := ["belt", "chest_r", "chest_l", "shoulder_r", "shoulder_l", "collar"]; var shows := {}
+func _what_shows(d: DemonView, usual: Vector3) -> Vector3:
+	var from := d.to_global(d.body.bone_middle(d._bone("torso"))) + Vector3.UP * 0.2; var spots := SHOWS.map(func(n: String) -> Vector3: return you.spot(n)); spots.append(eye - Vector3(0, 0.05, 0))
+	return middle_of(spots, usual, func(p: Vector3) -> bool: return _wall(from, (p - from).normalized(), from.distance_to(p) - 0.05).is_empty())
+static func middle_of(spots: Array, usual: Vector3, clear: Callable) -> Vector3:
+	var open := spots.filter(clear); if open.is_empty() or open.size() == spots.size(): return usual
+	var mid: Vector3 = open.reduce(func(a: Vector3, b: Vector3) -> Vector3: return a + b) / open.size(); if clear.call(mid): return mid
+	open.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.distance_squared_to(mid) < b.distance_squared_to(mid)); return open[0]      # something stands between them: the one nearest the middle
+
 func _shot_at(from: Vector3, dir: Vector3, _e: float, _d: DemonView) -> void:
 	var chest := _d.to_global(_d.body.bone_middle(_d._bone("torso"))) + Vector3.UP * 0.2; var out := from - chest; var w := _wall(chest, out.normalized(), out.length())      # a gun poked into a pillar shoots the pillar
 	if w.is_empty(): w = _wall(from, dir, 30.0)
@@ -636,7 +647,11 @@ func _drive(d: DemonView, dt: float) -> void:
 	if d.dead:
 		d.body.look_at_point(Vector3.ZERO, 0.0); return
 	if dt <= 0.0 or d.body.status().time < 0.35 or over and d.fighter.doing == "": return
-	d.mind.others = demons; d.mind.covers = _covers(); d.mind.target = eye + Vector3(0, 0.2 * tuck - 0.16 * (1.0 - tuck), 0) if d.fighter.weapon != "gun" else up - Vector3(0, 0.38, 0) if tuck < 0.02 or _hidden() else eye - Vector3(0, 0.2, 0); d.mind.feet = _heads_for(d); d.mind.target = _after(d, d.mind.target)
+	d.mind.others = demons; d.mind.covers = _covers(); d.mind.target = eye + Vector3(0, 0.2 * tuck - 0.16 * (1.0 - tuck), 0) if d.fighter.weapon != "gun" else up - Vector3(0, 0.38, 0) if tuck < 0.02 or _hidden() else eye - Vector3(0, 0.2, 0); d.mind.feet = _heads_for(d)
+	if d.fighter.weapon == "gun" and not _hidden():
+		if clock > look_at.get(d, 0.0) or not shows.has(d): shows[d] = _what_shows(d, d.mind.target) - eye
+		d.mind.target = eye + shows[d]
+	d.mind.target = _after(d, d.mind.target)
 	if clock > look_at.get(d, 0.0): look_at[d] = clock + 0.15; d.mind.sees = _sees(d); if d.mind.sees: seen[d] = clock
 	d.mind.flushed = clock - seen.get(d, clock) > 9.0; d.mind.think()
 
