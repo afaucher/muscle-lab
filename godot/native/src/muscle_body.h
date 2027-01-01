@@ -43,6 +43,7 @@ struct RunGait {                                                          // how
 	static const int N = 49; double *data() { return &stance; } const double *data() const { return &stance; }
 }; extern const GaitInfo strideInfo[RunGait::N];
 inline Gait saving() { Gait g; g.swing[0] = g.swing[1] = .32; g.balance = 150; g.upright = 3; g.pelvisHold = 4; g.crouch = .04; return g; }  // the first step after a shove: quick, and balance matters more than posture
+inline Gait recovery() { Gait g = saving(); g.swing[0] = g.swing[1] = .2; g.lift[0] = g.lift[1] = .07; g.footPush = 250; g.balance = 400; g.backStep = .6; return g; }  // catching itself: long steps, the foot well clear of the floor, and quick (swing: the quickest it can)
 // Coming to a stop out of a run, short of a certain spot: a few strides of slowing down, then long planted steps out in front, then standing. The strides and the steps have settings of their own, and:
 // how hard it brakes on paper (m/s2) and how much sooner than that it starts (m); the slowest it asks for; below which speed the planted steps take over; how uneven it may be then (m/s sideways); how fast the
 // speed it asks for may drop; how far it walks on; how hard it may push back (m/s2); how much of being too fast goes into putting the foot out in front
@@ -69,7 +70,7 @@ struct MuscleBody {
 	struct Push { int body; V3 f; V3 at; double left; }; std::vector<Push> pushes; // a shove or a bullet's kick, for a short time
 
 	// ---- stepping
-	StopGait stopper; enum Mode { STAND, SHIFT, SWING, DOUBLE, FLY }; Mode mode = STAND; Gait gait, rescue = saving(); bool whole = true; bool catching = false; int rescueSteps = 1; bool useBare = false; bool gathering = false; int gathered = 0; const Gait &now() const { return gathering ? stopper.step : catching ? rescue : gait; } // rescue: settings for the steps that save it after a shove
+	StopGait stopper; enum Mode { STAND, SHIFT, SWING, DOUBLE, FLY }; Mode mode = STAND; Gait gait, rescue = recovery(); bool whole = true; bool catching = false; int rescueSteps = 9; bool useBare = false; bool gathering = false; int gathered = 0; const Gait &now() const { return gathering ? stopper.step : catching ? rescue : gait; } // rescue: settings for the steps that save it after a shove
 	 bool autostep = true;    // autostep: take a step when a shove would topple it
 	RunGait stride; bool wantRun = false, run = false; double pace = 0, runZ = 0; V3 runAcc = V3::Zero(), ar[2], av[2], aa[2]; double since[2] = {0, 0}; int strides = 0; void startRun(const V3 &com, const V3 &vc); void planRun(const V3 &com, const V3 &vc); void touchDown(int k, const V3 &com, const V3 &vc);   // running: a foot in the air each, or both
 	double heading = 0, clock = 0, speed = 0; int sw = 0, steps = 0; bool going = false, moved = false; Eigen::Vector2d goal{0, 0}; double arrive = .4; // clock: seconds into this phase; sw: the foot in the air
@@ -97,11 +98,14 @@ struct MuscleBody {
 	double pitch = 0, tall = 0;                                          // standing: trunk leans forward by this (rad); height of the weight if not 0 (m). For getting up out of a squat
 	Vec squat(double knee, double &pitchOut, double &height);            // a balanced squat with this much knee bend (rad)
 	void adopt();                                                        // take over from wherever the body is now: feet stay where they are and it stands on them
+	void step();                                                         // one step of the physics, with the shoves and touches of the moment
 	void drive();                                                        // run the physics for one tick on the activations already chosen
 public:   // (for the tests)
 	using V2 = Eigen::Vector2d; V2 offC[2], boxLo[2], boxHi[2]; M3 flatR[2]; V3 thrown{0, 0, 0}; double swayed = 0, bent = 0; int knee[2] = {-1, -1}; int bare = 0, caught = 0; double tilt = 0, flatZ = 0, comZ = 0, len = 0, swT = 0, copT = 0; V3 sr, sv, sa; V2 cop0{0, 0}, cop1{0, 0}; double aimYaw = 0;
-	V2 centre(int k) const; void corners(int k, std::vector<V2> &p, double margin) const; V2 capture(const V3 &com, const V3 &vc, double w) const;
-	void plan(const V3 &com, const V3 &vc, double w); void lift(int k); void land(); bool shouldStep(const V3 &com, const V3 &vc, double w); void settle(const V3 &com);
+	V2 centre(int k) const; void corners(int k, std::vector<V2> &p, double margin) const; V2 capture(const V3 &com, const V3 &vc, double w) const; V2 falling(const V3 &com, const V3 &vc, double w); V2 usedTo[2][2] = {{V2(0, 0), V2(0, 0)}, {V2(0, 0), V2(0, 0)}};      // its usual turning over, for each foot in the air and on landing
+	void plan(const V3 &com, const V3 &vc, double w); void lift(int k); void land(); bool shouldStep(const V3 &com, const V3 &vc, double w);
+	// Pushed, it weighs up what each choice leads to: foot -1 stays as it is, 0 or 1 steps with that foot, down again after secs. off: how far outside its feet it will be falling by then (m)
+	struct Choice { int foot = -1; double secs = 0, off = 0; }; Choice ifStay(const V2 &xi, double w) const, ifStep(int k, const V2 &xi, double w, double gone = 0) const, choose(const V2 &xi, double w) const; bool swapped = false, hurried = false; void settle(const V3 &com);
 	struct Col { int k; int idx[64]; double v[64]; };
 	std::vector<Col> C; Mat J, H, Mr; Vec rhs;
 	void place(Vec &q); void flat(Vec &q); double low(int g) const; void fwd(const Vec &q);
@@ -112,5 +116,6 @@ public:   // (for the tests)
 	void solve(const Vec &b, const Vec &prev, const Vec &ub, int nmus, Vec &out);
 };
 // Cut in two at the waist: hips, legs and the lowest of the spine weigh and touch nothing any more. Returns the muscles that ran across the cut or lay past it
+void unpair(mjModel *m, const std::vector<char> &gone);
 std::vector<int> halveModel(mjModel *m, mjData *scratch, std::vector<char> &gone);
 

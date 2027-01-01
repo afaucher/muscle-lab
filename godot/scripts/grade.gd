@@ -2,6 +2,7 @@ extends Node3D
 ## The report card: every movement, tried the same way each time, by the very body and mind that are in the game.
 ##   godot --path godot --headless res://grade.tscn -- grade [tries, 20] [out folder] [only these, by id]
 ## Writes grades.json, adds a line to history.jsonl, and prints a table. An empty floor, nobody shooting, you standing still.
+const SHOVE := 40.0      # N s on the chest, in a tenth of a second: sets a man of 84 kg moving at half a metre a second
 const LEG := "Vastus|Rectus femoris|Biceps femoris|Semimembranosus|Semitendinosus|Gluteus|Gastrocnemius|Soleus|Tibialis|Adductor|Extensor digitorum longus|Extensor hallucis longus|Fibularis|Peroneus|Iliacus|Psoas"
 const HURT := {quads = "Vastus|Rectus femoris", thigh = "Vastus|Rectus femoris|Biceps femoris|Semimembranosus|Semitendinosus", hams = "Biceps femoris|Semimembranosus|Semitendinosus", glutes = "Gluteus medius|Gluteus minimus", shin = "Tibialis anterior|Extensor digitorum longus|Extensor hallucis longus", calf = "Gastrocnemius|Soleus", leg = LEG, arm = "Deltoid|Supraspinatus|Infraspinatus|Subscapularis|Teres|Pectoralis major|Latissimus|Biceps brachii|Triceps|Brachialis|Coracobrachialis|Brachioradialis|Flexor digitorum|Extensor carpi|Flexor carpi"}
 ## id, group, what it is, a pass is..., seconds allowed, what it holds, hurt right, hurt left, kind of test, metres away
@@ -131,12 +132,15 @@ func _live(q: Dictionary, t: Array, c: float) -> void:
 	if c > 0.3 and not q.hurt: q.hurt = true; if not t[6].ends_with("+"): _cripple(d, t[6], "right"); _cripple(d, t[7], "left")
 	if c > 1.5 and t[6].ends_with("+") and q.hurt and not q.pushed: q.pushed = true; _cripple(d, t[6], "right"); q.from = c
 	if q.kind == "up" and c > 0.6 and not q.pushed: q.pushed = true; q.from = c; var a: float = randf() * TAU; d.body.reel(Vector3(0, 1.25, 0), Vector3(cos(a), 0, sin(a)), 60.0); d.body.limp(true)
-	if q.kind == "shove" and c > 1.5 and not q.pushed: q.pushed = true; q.from = c; var a: float = TAU * q.n / 8.0; d.body.reel(Vector3(0, 1.25, 0), Vector3(cos(a), 0, sin(a)), 40.0)
+	if q.kind == "shove" and c > 1.5 and not q.pushed: q.pushed = true; q.from = c; push(d, TAU * q.n / 8.0, SHOVE)
 	if c > 0.5 and not q.kind in ["stand", "shove"] and not (q.kind == "up" and not q.pushed):
 		d.face.step(0.02); d.mind.think(); if q.kind in ["hurry", "run"]: d.manner.fast = true; d.manner.dash = 1.0 if q.kind == "run" else 0.0
 	var w := d.body.walking(); d.gait_mix = move_toward(d.gait_mix, 1.0 if w.going or w.phase != "stand" or d.body.arm_state().aiming or d.pulling_up() or q.kind in ["hit", "haul"] else 0.0, 0.03); var pose := Menace.pose(c, d.beat, true, smoothstep(0.0, 1.0, d.gait_mix))
 	if d.gait_mix > 0.0: var walk := d.manner.add(pose, c, 0.02, d, d.fighter.distance(feet), smoothstep(0.0, 1.0, d.gait_mix)); if walk.size(): d.body.set_walk(walk)
 	var low: float = pose.lower; pose.erase("lower"); d.body.set_pose(pose, low); d.due = 0
+
+## For a tenth of a second, on the chest (0), hips (1) or head (2). way: 0 to its left, a quarter turn is forwards; hard: N s
+static func push(d: DemonView, way: float, hard: float, part := 0) -> void: d.body.press(part, Vector3(cos(way), 0, sin(way)) * hard / 0.1, 0.1)
 
 func _gun(d: DemonView) -> String:
 	if d.fighter.lost_kind == "" or not is_instance_valid(d.fighter.lost): return "holds %s, feet %.2f m from its head, turned %.2f, falls %d" % [d.fighter.weapon, d.mind.floor_distance(), d.body.crawl_state().off, d.mind.falls]

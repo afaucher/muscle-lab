@@ -27,3 +27,18 @@ $(OUT)/api/%.o: $(GCPP)/%.cpp
 $(OUT)/own/%.o: $(N)/%.cpp $(wildcard $(N)/*.h $(N)/*.inc)
 	@cmake -E make_directory $(@D)
 	g++ $(ALL) -ffast-math -march=$(ARCH) -Wa,-muse-unaligned-vector-move -DEIGEN_NO_EXCEPTIONS -D_USE_MATH_DEFINES -I$(N) -I$(KIT)/eigen -I$(KIT)/mjw/include -c $< -o $@
+
+# The trainers, from the same source as the game:  mingw32-make -j3 -f godot/native/Makefile trainers KIT=<native-kit> WALK=26 CRAWL=6 ARMS=3
+# Give each a new number, compare it with the old one on copies of gaits/ (tune.cpp's --check; the others with 0 minutes), then name it in coach/plan.txt.
+WALK ?= 25
+CRAWL ?= 5
+ARMS ?= 2
+TRAINER = g++ -O3 -ffast-math -march=$(ARCH) -Wa,-muse-unaligned-vector-move -std=c++17 -w -D_USE_MATH_DEFINES -I$(N) -I$(KIT)/eigen -I$(KIT)/mjw/include $^ $(KIT)/mjw/lib/mujoco.lib -static -Wl,--strip-all -o $@
+trainers: godot/bin/coach_walk_$(WALK).exe godot/bin/coach_crawl_$(CRAWL).exe godot/bin/coach_arms_$(ARMS).exe
+godot/bin/coach_walk_$(WALK).exe: godot/native/tune/tune.cpp $(addprefix $(N)/,muscle_body.cpp touch.cpp)
+	$(TRAINER)
+godot/bin/coach_crawl_$(CRAWL).exe: godot/native/crawltest.cpp $(addprefix $(N)/,muscle_body.cpp crawl.cpp learned.cpp arms.cpp touch.cpp abilities.cpp)
+	$(TRAINER)
+godot/bin/coach_arms_$(ARMS).exe: godot/native/tune/blows.cpp $(addprefix $(N)/,arms.cpp muscle_body.cpp touch.cpp)
+	$(TRAINER)
+.PHONY: trainers

@@ -4,6 +4,7 @@ walks, blows, wounds and face work on it; everything of the second pair is calle
 Drawn points stay where they are in the game's files. A bone of the physics may carry several drawn ones, each with its own shift: that is how the chest gets longer."""
 import sys,os,json,re,shutil; HERE=os.path.dirname(os.path.abspath(__file__)); ROOT=HERE+"/.."; sys.path[:0]=[ROOT,HERE]
 import numpy as np, mujoco
+from touching import apart
 from scipy.spatial import cKDTree
 IN=ROOT+"/godot/data"; OUT=ROOT+"/godot/bodies/four_arms"; UP=np.array([.0,.105,-.010]); LOW={"r":np.array([-.022,-.063,-.006]),"l":np.array([.022,-.063,-.006]),"m":np.array([0,-.063,-.006])}      # shifts against the human, in the drawn body's metres: x left, y up, z forwards. As in twenty.py
 U=np.array([[1,0,0],[0,0,1],[0,-1,0.]]); TALLER=2.8; CURL=.55      # U: physics axes -> drawn axes. kilograms the longer cage weighs; how far the lower hands are closed (their fingers do not move)
@@ -63,7 +64,7 @@ def model():
                 if gb==T and (o,z) not in G_: s_=geom(o,t,moved(d.geom_xpos[o],z)); t.geoms[-1].name=s_+z; G_[o,z]=s_+z
                 tn.wrap_geom(G_[o,z] if gb==T else G_[o] if o in G_ else N(5,o),site(sd,z) if sd>=0 else "")
         tn.stiffness[0]=M.tendon_stiffness[k0]; tn.damping[0]=M.tendon_damping[k0]; a=sp.add_actuator(); a.name="low_"+n; a.trntype=mujoco.mjtTrn.mjTRN_TENDON; a.target=tn.name; a.dyntype=mujoco.mjtDyn.mjDYN_MUSCLE; a.gaintype=mujoco.mjtGain.mjGAIN_MUSCLE; a.biastype=mujoco.mjtBias.mjBIAS_MUSCLE; a.dynprm=M.actuator_dynprm[u]; a.gainprm=M.actuator_gainprm[u]; a.biasprm=M.actuator_biasprm[u]; a.ctrlrange=[0,1]; a.ctrllimited=1; a.lengthrange=M.actuator_lengthrange[u]; a.gear=M.actuator_gear[u]; made["low_"+n]=u
-    m=sp.compile(); c=mujoco.MjData(m); mujoco.mj_forward(m,c); worst=[]; A=mujoco.mjtObj.mjOBJ_ACTUATOR; L0=d.actuator_length.copy(); d.qpos[:]=q0; mujoco.mj_forward(M,d); L1=d.actuator_length.copy()
+    m=apart(sp,HANG); c=mujoco.MjData(m); mujoco.mj_forward(m,c); worst=[]; A=mujoco.mjtObj.mjOBJ_ACTUATOR; L0=d.actuator_length.copy(); d.qpos[:]=q0; mujoco.mj_forward(M,d); L1=d.actuator_length.copy()
     for k in range(m.nu):                                                                                          # a muscle that got longer or shorter works over a range that did too
         n=mujoco.mj_id2name(m,A,k); low=n in made; u=made[n] if low else mujoco.mj_name2id(M,A,n); r=c.actuator_length[k]/(L1 if low else L0)[u]; m.actuator_lengthrange[k]=M.actuator_lengthrange[u]*r; m.actuator_gainprm[k]=M.actuator_gainprm[u]; m.actuator_biasprm[k]=M.actuator_biasprm[u]; worst.append((abs(r-1),n,round(float(r),3)))
     print(f"{m.nbody-1} bones, {m.nv} joints, {m.nu} muscles, {m.body_mass.sum():.1f} kg (human {M.body_mass.sum():.1f}); left out: {len(skip)}; changed most in length:",[x[1:] for x in sorted(worst)[::-1][:6]]); print("finite",np.isfinite(c.qacc).all(),"head at",c.xpos[mujoco.mj_name2id(m,1,"head")].round(3),"low hands",c.xpos[mujoco.mj_name2id(m,1,"low_thirdmc_r")].round(3)); return m
@@ -140,4 +141,4 @@ def drawn(m):
 HANG={k:np.radians(v) for k,v in dict(elbow_flexion=70,shoulder_elv=22,elv_angle=50,pro_sup=20).items()}
 if __name__=="__main__":
     import warnings; warnings.filterwarnings("ignore"); os.makedirs(OUT,exist_ok=True); m=model(); mujoco.mj_saveModel(m,OUT+"/demon.mjb"); drawn(m)
-    shutil.copy(IN+"/run_ref.txt",OUT); shutil.copytree(IN+"/gaits",OUT+"/gaits",dirs_exist_ok=True,copy_function=lambda a,b: b if os.path.exists(b) else shutil.copy2(a,b)); [shutil.copy(f"{IN}/{f}",OUT) for f in ("getup_fold.txt","getup_knee.txt")]
+    shutil.copy(IN+"/run_ref.txt",OUT); shutil.copytree(IN+"/gaits",OUT+"/gaits",dirs_exist_ok=True,copy_function=lambda a,b: b if os.path.exists(b) else shutil.copy2(a,b)); [shutil.copy(f"{IN}/{f}",OUT) for f in ("getup_fold.txt","getup_knee.txt")]; shutil.copy(HERE+"/four_arms_getup.bin",OUT+"/getup.bin")      # how he gets up, learned (lab/learn/getup.py); train again if his joints change, or the game refuses it

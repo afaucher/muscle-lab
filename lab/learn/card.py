@@ -37,6 +37,7 @@ class Body:
         s.hands = [k for k in (body(p + "thirdmc" + z) for p in ("", "low_") for z in ("_r", "_l")) if k > 0]
         s.mass = float(m.body_mass.sum()); s.X0 = d.xmat[s.torso].reshape(3, 3).copy(); s.P0 = d.xmat[s.pelvis].reshape(3, 3).copy()
         s.tall = float(d.xipos[s.head][2]); s.com = float(d.subtree_com[0][2]); s.ankle = float(d.xpos[s.feet[0]][2]); s.toe = float(d.xpos[s.feet[2]][2])
+        s.gap = d.xpos[s.feet[1]] - d.xpos[s.feet[0]]          # left foot from right foot when it stands
         lo, hi = m.jnt_range[s.led].T; s.lo, s.hi = np.where(m.jnt_limited[s.led] == 1, lo, -1.), np.where(m.jnt_limited[s.led] == 1, hi, 1.)
         s.reach = np.clip((s.hi - s.lo) / 2, .15, 1.2)                                         # how far one unit of the controller's wish moves a joint
         s.nobs = 2 * len(s.led) + 15 + 3 * (4 + len(s.hands)) + 4; s.nact = len(s.led)
