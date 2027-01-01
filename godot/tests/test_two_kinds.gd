@@ -2,11 +2,12 @@ extends TestCase
 ## Two kinds of body in one game: a man and a Four-armed man, each on his own muscles and with his own shape, both walking, and the lower arms land a blow.
 
 const TEST_TIMEOUT := 90
+const FOUR := "res://bodies/four_arms"
 
 
 func setup() -> void:
 	var both: Array[DemonView] = []
-	for kind: String in ["res://data", DemonView.FOUR]:
+	for kind: String in ["res://data", FOUR]:
 		var d := DemonView.new()
 		d.kind = kind
 		add_child(d)

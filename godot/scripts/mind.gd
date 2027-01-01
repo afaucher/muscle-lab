@@ -155,7 +155,7 @@ func choose_attack(far: float) -> Dictionary:
 		if OS.has_environment("ATT") and a != OS.get_environment("ATT"): continue
 		for side: int in [demon.fighter.armed] if demon.fighter.weapon == "club" else [0, 1]:
 			if not demon.fighter.able(a, side): continue
-			var z: String = Fighter.HANDS[side]; var s: float = nature.likes.get(a, 1.0) * (1.0 if a in ["club", "grab"] or demon.fighter.attacks[a].has("learned") else 0.3) * (0.3 + 0.7 * minf(can["swing" + z], can["reach" + z])) * randf_range(0.5, 1.0) * (0.35 if a == last_blow else 1.0); if s > top: top = s; best = {name = a, side = side}
+			var z: String = demon.plan.hands[side]; var s: float = nature.likes.get(a, 1.0) * (1.0 if a in ["club", "grab"] or demon.fighter.attacks[a].has("learned") else 0.3) * (0.3 + 0.7 * minf(can["swing" + z], can["reach" + z])) * randf_range(0.5, 1.0) * (0.35 if a == last_blow else 1.0); if s > top: top = s; best = {name = a, side = side}
 	if far < 0.66 and demon.fighter.weapon == "bare" and demon.face.alive and (best.is_empty() or demon.fighter.holding and randf() < 0.35): best = {name = "bite", side = 0}     # teeth: when the arms are gone, or once it has hold of you
 	_pick = best; _until = t + 0.6; if best.size(): last_blow = best.name
 	return best

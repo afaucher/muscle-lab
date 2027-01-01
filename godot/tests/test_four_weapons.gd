@@ -1,10 +1,11 @@
 extends TestCase
 ## The Four-armed man with a weapon in every hand, and with his lower arms shot off.
 const TEST_TIMEOUT := 90
+const FOUR := "res://bodies/four_arms"
 
 func setup() -> void:
-	if not FileAccess.file_exists(DemonView.FOUR + "/demon.mjb"): return
-	var d := DemonView.new(); d.kind = DemonView.FOUR; add_child(d); d.setup(); var f := d.fighter; var shots := {n = 0}; f.fired.connect(func(_a, _b, _c): shots.n += 1)
+	if not FileAccess.file_exists(FOUR + "/demon.mjb"): return
+	var d := DemonView.new(); d.kind = FOUR; add_child(d); d.setup(); var f := d.fighter; var shots := {n = 0}; f.fired.connect(func(_a, _b, _c): shots.n += 1)
 	# four pistols: the pairs take turns
 	f.equip("pistols"); eq(f.more.size(), 3, "a pistol in every hand"); var led := {}; var at := Vector3(0, 1.4, 6)
 	for i in 500:

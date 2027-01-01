@@ -8,7 +8,7 @@ const STAND := Vector3(0, 1.55, 4.3)
 var staged := false; var high := true; var torch: SpotLight3D; var dock: Dockyard; var halls: Array[Dockyard] = [null, null, null, null]; var hall := 0; var lap := 0
 var gun: FirstPerson; var you: PlayerBody; var hud: Hud; var warn: Warning; var cross: Control; var dark: ColorRect; var fx: Impact; var loose: Loose
 var pool: Array[DemonView] = []      # every body made so far; `demons` are the ones in play
-var rare: Array[DemonView] = []      # and those of another kind than usual: one Four-armed man, where his body is there
+var rare: Array[DemonView] = []      # and those of another kind than usual: one of each body that comes in waves (body.json), where its body is there
 func _all_out() -> bool: return pool.all(func(p): return demons.has(p))
 var most := 6                        # bodies thinking and walking at once, for the PC's sake
 var clock := 0.0; var over := false; var watching := false; var was_down := {}
@@ -145,8 +145,9 @@ func _warm_up() -> void:
 	while pool.size() < most + 2:
 		var d := DemonView.new(); add_child(d); if not d.setup(): d.queue_free(); break
 		pool.append(d); _hooks(d); _park(d); await get_tree().process_frame
-	if rare.is_empty() and FileAccess.file_exists(DemonView.FOUR + "/demon.mjb") and DemonView.home != DemonView.FOUR:
-		var d := DemonView.new(); d.kind = DemonView.FOUR; add_child(d)
+	if rare.is_empty(): for p in BodyPlan.all():
+		if p.waves.is_empty() or p.folder == DemonView.home or not FileAccess.file_exists(p.folder + "/demon.mjb"): continue
+		var d := DemonView.new(); d.kind = p.folder; add_child(d)
 		if d.setup(): rare.append(d); _hooks(d); _park(d); await get_tree().process_frame
 		else: d.queue_free()
 	if OS.has_environment("NO_WARM_UP"): _ready_now(); return      # pictures on a machine without a graphics card, which runs out of memory making every shader
@@ -287,7 +288,7 @@ func _write(q: Dictionary) -> void:
 
 func _threat(d: DemonView) -> float:
 	if d.dead: return 0.0
-	var c: Dictionary = d.fighter.can_do(); var far: float = d.fighter.distance(Vector3(eye.x, 0, eye.z)); var arm := maxf(minf(c.reach_r, c.swing_r), minf(c.reach_l, c.swing_l)); var side: String = Fighter.HANDS[d.body.arm_state().weapon_side]
+	var c: Dictionary = d.fighter.can_do(); var far: float = d.fighter.distance(Vector3(eye.x, 0, eye.z)); var arm := d.plan.best_arm(c); var side: String = d.plan.hands[d.body.arm_state().weapon_side]
 	if not nearest.has(d) or far < nearest[d][0] - 0.2: nearest[d] = [far, clock]
 	var shoots: bool = d.fighter.weapon == "gun" and c["reach" + side] > 0.25 and c["grip" + side] > 0.25; var stuck: bool = clock - nearest[d][1] > 9.0
 	if not d.body.is_limp(): return 0.0 if stuck and far > 2.0 and not shoots else 1.0                       # on its feet: arms or teeth will do
@@ -315,14 +316,22 @@ func _send() -> void:
 	_show_risen(); var alive := demons.filter(func(d): return not d.dead).size(); var want := (2.1 + 0.4 * hall + 0.6 * lap + 0.12 * mini(hud.combo, 8)) * (0.45 if clock < calm_until else 1.0)
 	if left_here > 0 and clock > next_at and alive < most and danger < want:
 		left_here -= 1
+		var guest := _guest()
 		if (randf() < 0.09 and hall + lap > 0 or OS.has_environment("TORN")) and rising.is_empty() and demons.all(func(d): return d.dead or not d.clings): _enter_torn("gun" if randf() < 0.4 else "bare")
 		elif (randf() < 0.07 and hall + 4 * lap > 1 or OS.has_environment("TWO")) and demons.all(func(d): return d.dead or d.twin == null): _enter_two(_who())
-		elif rare.size() and (randf() < 0.08 and hall + lap > 0 or OS.has_environment("FOUR")) and not demons.has(rare[0]): _enter(["bare", "bare", "pipes", "pistols", "both"].pick_random(), null, rare[0].kind)
+		elif guest: _enter(guest.waves.get("with", ["bare"]).pick_random(), null, guest.folder)
 		else: _enter(_who())
 		next_at = clock + (0.35 if randf() < 0.45 else randf_range(0.8, 1.9)) / (1.0 + 0.2 * lap)    # often two at once, from different sides
 	if left_here <= 0 and danger <= 0.05 and moving.is_empty() and trip == "" and not over:
 		if clear_at == 0.0: clear_at = clock + 1.6; _say("%s clear" % Dockyard.NAMES[hall]); hud.score += 3000 + 1000 * lap; tally.halls += 1; tally.score = hud.score
 		elif clock > clear_at: _set_off()
+
+## Another kind of body whose turn it is, or null: each comes as often as its plan says, one of a kind at a time. GUEST=four_arms in the environment: that one every time.
+func _guest() -> BodyPlan:
+	for d in rare:
+		var p := BodyPlan.of(d.kind)
+		if not demons.has(d) and (randf() < p.waves.share and hall + lap >= p.waves.from or OS.get_environment("GUEST") == p.folder.get_file()): return p
+	return null
 
 ## Nobody is spare for the next one: let go of the longest dead now, and hold the next one back while its body is put right on its own thread.
 func _make_room() -> void:
@@ -352,7 +361,7 @@ func _covers() -> Array:   # where one of them can hide
 func _enter(weapon: String, at = null, kind := DemonView.home) -> void:
 	var d: DemonView = null; var mine := pool if kind == DemonView.home else rare
 	for p in mine:
-		if not demons.has(p): d = p
+		if not demons.has(p) and p.kind == kind: d = p
 	if d == null and warmed:   # take over the longest dead: making a new body takes a second, and everything stands still for it
 		for q in demons: if q.dead and q.kind == kind and (d == null or gone_at.get(q, 0.0) < gone_at.get(d, 0.0)): d = q
 		if d: _leave(d)

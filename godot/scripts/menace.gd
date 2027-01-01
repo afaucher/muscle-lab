@@ -65,7 +65,7 @@ class Gait extends RefCounted:
 			if changed.has("run") and randf() > (dash if dash >= 0.0 else float(d.mind.nature.runs)): changed.erase("run")     # it still falls about one time in three, so not every rush is a run; dash: how often, for tests
 		var s: Dictionary = Menace.styles[now]; mix = minf(1.0, mix + dt / 2.2); var m := smoothstep(0.0, 1.0, mix)
 		var w := d.body.walking(); if d.fighter.grip_side < 0: grab = 0.0
-		var wild: float = d.mind.nature.wild * SHAMBLE * (SecondArms.LURCH if d.four_arms() else 1.0) * (0.3 if weapon == "gun" else 1.0) * (0.45 if hurry else 1.0) * (1.0 if w.limp == "" else 0.6)
+		var wild: float = d.mind.nature.wild * SHAMBLE * d.plan.lurch * (0.3 if weapon == "gun" else 1.0) * (0.45 if hurry else 1.0) * (1.0 if w.limp == "" else 0.6)
 		if w.steps != step_was: _lurch(w.foot, wild)
 		if w.steps != step_was: step_was = w.steps; beat_to = 1.0 if w.foot == 0 else -1.0
 		beat = move_toward(beat, beat_to, dt * 3.4)                         # -1..1 with the steps: the arm swings against its leg

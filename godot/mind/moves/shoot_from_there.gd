@@ -7,7 +7,7 @@ func _init() -> void: what = "shoot from there"; aims = true
 func fits(d: DemonView, _board: Blackboard, can: Dictionary) -> bool:
 	if d.fighter.weapon != "gun" or not d.mind.sees or d.body.status().time < d.mind.no_shot_until: return false
 	if not d.fighter.lead_with("gun", [0, 1]): return false      # lying on its chest, a lower arm is under it
-	var c: Dictionary = d.body.crawl_state(); var z: String = Fighter.HANDS[d.body.arm_state().weapon_side]
+	var c: Dictionary = d.body.crawl_state(); var z: String = d.plan.hands[d.body.arm_state().weapon_side]
 	return can["reach" + z] > 0.25 and (c.doing == "shooting" and absf(c.off) < 1.2 or c.doing == "crawling" and absf(c.off) < 0.5 and c.chest_down > 0.5)
 
 func _begin(_d: DemonView, _board: Blackboard) -> void: last_gain = began

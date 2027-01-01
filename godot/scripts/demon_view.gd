@@ -59,8 +59,7 @@ var beat := 0.0   # so a row of them doesn't move in step
 var ready_ok := false
 static var home := _home()      # the usual body: a folder with demon.mjb and the rest
 var kind := home      # and this one's, to be changed before setup()
-const FOUR := "res://bodies/four_arms"
-func four_arms() -> bool: return kind == FOUR
+func four_arms() -> bool: return plan.more_arms()
 static func _home() -> String:      # body=four_arms on the command line, for trying one out in the range
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("body=") and FileAccess.file_exists("res://bodies/%s/demon.mjb" % a.substr(5)): return "res://bodies/" + a.substr(5)
@@ -91,7 +90,7 @@ static func _unpack(dir: String) -> void:
 			else: push_error("could not write %s" % at)
 
 func setup() -> bool:
-	_unpack(kind); body = Demon.new()
+	_unpack(kind); body = Demon.new(); plan = BodyPlan.of(kind)
 	if not body.setup(kind): return false
 	parts = body.parts(); add_child(skel); add_child(head); var bl := body.bones()
 	if kinds.has(kind): shared = kinds[kind]
@@ -181,7 +180,7 @@ var _pulled := -9.0; const CALM := 0.6
 var twin: TwoHeads = null
 func grow_head() -> void:
 	if twin: return
-	plan = BodyPlan.two; twin = TwoHeads.new(); add_child(twin); twin.setup(self); for n in twin.necks: n.eyes.style = eyes.style
+	plan = BodyPlan.of(kind, halved(), true); twin = TwoHeads.new(); add_child(twin); twin.setup(self); for n in twin.necks: n.eyes.style = eyes.style
 ## One of its heads has been shot out from beside it.
 func enrage() -> void:
 	mind.nature_name = "furious"; eyes.fear = 1.0; say("scream"); body.stun(_bone("torso"), 0.8, 0.5); mind.shaken = body.status().time + 0.9
@@ -216,9 +215,9 @@ var harm := {}; var ripped := {}; var broken := {}
 ## Which limb a bullet on this line goes through first: {bone, name, i, distance, at (on the bone, in my space), off (how far from its middle, 1 = the edge)} or {}
 func limb_on(from: Vector3, dir: Vector3, far: float) -> Dictionary:
 	var o := to_local(from); var d := (global_basis.inverse() * dir).normalized(); var best := {}
-	for wz: Array in [["", "_r"], ["", "_l"], ["low_", "_r"], ["low_", "_l"]] if four_arms() else [["", "_r"], ["", "_l"]]:
+	for wz: Array in plan.arms.map(func(a: Dictionary) -> Array: return [a.joints, a.side, [0, 1]]) + BodyPlan.of(kind).legs.map(func(z: String) -> Array: return ["", z, [2, 3]]):
 		var w: String = wz[0]; var z: String = wz[1]
-		for i in (LIMBS.size() if w == "" else 2):
+		for i: int in wz[2]:
 			var l: Array = LIMBS[i]; var b := _bone(w + l[0] + z); var a := body.bone_pose(b).origin; var e := body.bone_pose(_bone(w + l[1] + z)).origin; var p := Geometry3D.get_closest_points_between_segments(o, o + d * far, a, e); var off := p[0].distance_to(p[1]) / float(l[2])
 			if off < 1.0: _nearer(best, {bone = b, name = w + l[0] + z, i = i, distance = o.distance_to(p[0]), at = p[1], off = off})
 	var h := body.bone_pose(head_bone).origin; var c := h - body.bone_pose(_bone("torso")).basis.y.normalized() * 0.11; var q := Geometry3D.get_closest_points_between_segments(o, o + d * far, c, h); var off2 := q[0].distance_to(q[1]) / 0.06
@@ -294,7 +293,7 @@ var guts: Guts = null
 func halved() -> bool: return cuts.any(func(c): return c.limb == 6)
 func halve() -> void:
 	if halved(): return
-	cuts.append({limb = 6, at = Vector3(0, WAIST, 0), dir = Vector3.DOWN}); body.halve(WAIST); plan = BodyPlan.half_two if twin else BodyPlan.half; if not body.is_limp(): body.limp(true)
+	cuts.append({limb = 6, at = Vector3(0, WAIST, 0), dir = Vector3.DOWN}); body.halve(WAIST); plan = BodyPlan.of(kind, true, twin != null); if not body.is_limp(): body.limp(true)
 	_show_cuts(); guts = Guts.new(); add_child(guts); guts.setup(self, WAIST)
 
 const FOLLOW := ["wound", "wound_2", "wound_3", "wound_age", "tear", "seized", "jaw", "head_x", "head_y", "head_z"]
@@ -309,8 +308,8 @@ func _off(which: int, at: Vector3, l: Dictionary, dir: Vector3, force: float) ->
 	else: tip = body.bone_middle(head_bone)
 	return _loose(l.limb, to_global(X * at), to_global(tip), dir, force)
 
-## The hand at the end of a limb, as the arms count them (0 right, 1 left, 2 and 3 the lower pair), or -1: limbs 1 and 2 are the arms, 7 and 8 a lower pair.
-static func hand_of(limb: int) -> int: return limb - 1 if limb in [1, 2] else limb - 5 if limb in [7, 8] else -1
+## The hand at the end of a limb, as the arms count them (0 right, 1 left, 2 and 3 a lower pair), or -1.
+func hand_of(limb: int) -> int: return plan.arm_of(limb)
 ## What has come off, as a thing of its own that falls and lies about.
 func _loose(limb: int, a: Vector3, c: Vector3, dir: Vector3, force: float) -> RigidBody3D:
 	var piece := RigidBody3D.new(); piece.mass = [0.0, 2.5, 2.5, 6.0, 6.0, 4.5, 28.0, 2.5, 2.5][limb]; get_parent().add_child(piece); piece.global_position = (a + c) * 0.5
@@ -365,7 +364,7 @@ func cramp(i: int) -> void: flinch(i); body.seize(i, true); wounded[i] = true
 func rest() -> void: fighter.hold("bare"); body.reset_soon()
 
 func restore() -> void:
-	dead = false; fallen = false; plan = BodyPlan.human; heads_gone = 0; settled = 0.0; mind.forget(); fighter.hold("bare"); fighter.forget(); body.reset(); acc = 0.0; wounded.clear(); chips.clear(); chip(Vector3.ZERO, 0.0); chips.clear(); inner.visible = layer > 1
+	dead = false; fallen = false; plan = BodyPlan.of(kind); heads_gone = 0; settled = 0.0; mind.forget(); fighter.hold("bare"); fighter.forget(); body.reset(); acc = 0.0; wounded.clear(); chips.clear(); chip(Vector3.ZERO, 0.0); chips.clear(); inner.visible = layer > 1
 	for i in own: body.set_instance(i, RID()); own[i].queue_free()
 	own.clear(); harm.clear(); ripped.clear(); broken.clear(); _rejoin(); face.restore()
 

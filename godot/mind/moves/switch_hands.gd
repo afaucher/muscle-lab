@@ -5,11 +5,11 @@ func _init() -> void: what = "switch hands"
 
 func fits(d: DemonView, _board: Blackboard, can: Dictionary) -> bool:
 	var f := d.fighter; if f.weapon == "bare": return false
-	var z: String = Fighter.HANDS[d.body.arm_state().weapon_side]; return can["reach" + z] < 0.25 or can["grip" + z] < 0.3 or (f.weapon == "club" and not f.able("club", d.body.arm_state().weapon_side))
+	var z: String = d.plan.hands[d.body.arm_state().weapon_side]; return can["reach" + z] < 0.25 or can["grip" + z] < 0.3 or (f.weapon == "club" and not f.able("club", d.body.arm_state().weapon_side))
 
 func _do(d: DemonView, t: float, board: Blackboard) -> int:
 	var f := d.fighter; if f.more.size(): f.let_go(); return SUCCESS      # it has others
-	var other: int = d.body.arm_state().weapon_side ^ 1; var z: String = Fighter.HANDS[other]; var can: Dictionary = board.get_value("can")
+	var other: int = d.body.arm_state().weapon_side ^ 1; var z: String = d.plan.hands[other]; var can: Dictionary = board.get_value("can")
 	if can["reach" + z] < 0.35 or can["grip" + z] < 0.3: return FAILURE
 	if f.doing != "": return RUNNING
 	if d.body.is_limp(): return FAILURE

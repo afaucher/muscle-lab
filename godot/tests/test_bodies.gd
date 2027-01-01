@@ -25,7 +25,14 @@ func _file(p: BodyPlan, blows: Dictionary) -> void:
 	check(p.heads >= 1, "%s has a head" % p.name)
 	check(not BodyPlan.of(p.folder, true).moves.is_empty(), "%s: what it can do cut in two is written down" % p.name)
 	if p.waves.size():
+		for w: String in p.waves.get("with", ["bare"]):
+			check(w in ["bare", "club"] or Fighter.GUNS.has(w) or p.loads.has(w), "%s can come with '%s'" % [p.name, w])
 		check(p.waves.share > 0.0 and p.waves.share <= 1.0 and p.waves.from >= 0, "%s comes in waves now and then" % p.name)
+	for l: String in p.loads:
+		eq(p.loads[l].size(), p.arms.size(), "%s: '%s' says what is in each hand" % [p.name, l])
+		check(p.loads[l].all(func(w: String) -> bool: return w in ["bare", "club"] or Fighter.GUNS.has(w)), "%s: '%s' is made of weapons" % [p.name, l])
+	if p.folder != BodyPlan.HOME:
+		check(FileAccess.get_file_as_string("res://export_presets.cfg").count(p.folder.trim_prefix("res://") + "/*") == 2, "%s goes into both packages (export_presets.cfg)" % p.name)
 	var cuts := p.arms.map(func(a: Dictionary) -> int: return int(a.cut))
 	for a: Dictionary in p.arms:
 		eq(p.hands.count(a.end), 1, "%s: one hand ends in %s" % [p.name, a.end])
@@ -70,6 +77,9 @@ func _four() -> void:
 	var p := BodyPlan.of("res://bodies/four_arms")
 	eq(str(p.arms_for("swipe")), "[0, 1, 2, 3]", "all four arms claw")
 	eq(str(p.arms_for("overhead")), "[0, 1]", "the upper pair strikes from above")
+	eq(str(p.arms_for("club")), "[0, 1, 2, 3]", "all four swing a pipe")
+	eq(str([p.arm_of(1), p.arm_of(8), p.arm_of(3)]), "[0, 3, -1]", "a cut takes off its own arm")
+	check(BodyPlan.of(p.folder, true).more_arms(), "cut in two he still has them all")
 	var no_top := {reach_r = 0.0, swing_r = 0.0, reach_l = 0.0, swing_l = 0.0}
 	check(not p.can_strike(no_top), "lower arms nobody measured don't count")
 	no_top.merge({reach_low_r = 1.0, swing_low_r = 1.0})

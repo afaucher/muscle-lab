@@ -15,5 +15,3 @@ static func lift(q: Dictionary, up := 1.0, sides := "rl") -> void:
 		if q.has("elv_angle_" + z): q["elv_angle_" + z] -= 26.0 * up
 		if q.has("elbow_flexion_" + z): q["elbow_flexion_" + z] = minf(q["elbow_flexion_" + z] + 12.0 * up, 125.0)
 
-## How much of the usual lurch he can take: the longer chest carries more weight high up. In full it tipped him over in 2 walks of 4, at half in none.
-const LURCH := 0.5

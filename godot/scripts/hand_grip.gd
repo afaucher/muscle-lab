@@ -24,8 +24,8 @@ var _view: DemonView; var _sides: Array[Dictionary] = []; var _shut := [0.0, 0.0
 
 func _init(v: DemonView) -> void:
 	_view = v
-	for s in (4 if v.four_arms() else 2):
-		var z: String = ["_r", "_l"][s % 2]; var w := "low_" if s > 1 else ""; var find := func(n: String) -> int: return v._bone(w + n + z)
+	for s in v.plan.arms.size():
+		var z: String = v.plan.arms[s].side; var w: String = v.plan.arms[s].joints; var find := func(n: String) -> int: return v._bone(w + n + z)
 		var chains := [THUMB.map(find)]; for f: Array in FINGERS: chains.append(f.map(find))
 		var all := WRIST.map(find); for c: Array in chains: all.append_array(c)
 		# the way each bone points, in its own space: to the next joint, and the last one to its own middle

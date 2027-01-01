@@ -10,6 +10,7 @@ the new version and the section becomes the GitHub release notes.
 - Four-armed man can hold a weapon in every hand: four pipes, four pistols, or two of each. Pistols fire two at a time and the other pair takes over while they reload; pipes swing in turn. His lower arms can be broken and shot off, and a hand that is lost drops what it held (`tests/test_four_weapons.gd`).
 - Seven lessons in the trainer: swinging a pipe (`club`), and for a body with lower arms `low_rake`, `low_overhead`, `low_backhand`, `low_jab`, `low_club` and `crawl4`, a crawl in which each pair of arms pulls in its own time. Each kind of body uses the blows it has learned itself.
 - Each kind of body says what it is made of in one file, `body.json` in its own folder: legs, hands, heads, what each arm can land, what it has left when cut in two, and how often it comes (`tests/test_bodies.gd` checks them all). The game's scripts do not read all of it yet.
+- The game reads each body's `body.json` for its arms, blows, loads of weapons and when it comes in waves; no script names the Four-armed man any more. `GUEST=four_arms` in the environment brings him every time.
 - Four-armed man can turn up in a wave from the second hall on, one at a time. He strikes with all four arms. His body is in `bodies/four_arms` and in the packaged game.
 - Different kinds of body can be in one game, each on its own muscles and movements (`tests/test_two_kinds.gd`).
 - The trainer (`coach.ps1`) practises several lessons side by side, and bodies listed in `coach/bodies.txt` as well as the human.

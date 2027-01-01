@@ -13,10 +13,11 @@ var KINDS := {
 	"half": func(): _enter_torn("bare"),
 	"half, pistol": func(): _enter_torn("gun"),
 	"two-headed": func(): _enter_two("bare"),
-	"four arms": func(): _enter("bare", null, DemonView.FOUR),
-	"four pipes": func(): _enter("pipes", null, DemonView.FOUR),
-	"four pistols": func(): _enter("pistols", null, DemonView.FOUR),
-	"pistols and pipes": func(): _enter("both", null, DemonView.FOUR)}
+	"four arms": func(): _enter("bare", null, FOUR),
+	"four pipes": func(): _enter("pipes", null, FOUR),
+	"four pistols": func(): _enter("pistols", null, FOUR),
+	"pistols and pipes": func(): _enter("both", null, FOUR)}
+const FOUR := "res://bodies/four_arms"
 const LIMIT := 90.0      # seconds, and it is called off
 var man: Gunner; var bill := 0.0; var how := {}; var born_at := {}; var gone := []; var to_come := 0; var kind := ""; var up_to := 3; var died_at := -1.0; var began_at := 0.0; var heads := {}; var guess := []
 
