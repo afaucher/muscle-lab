@@ -27,7 +27,7 @@ static Move unpack(const VectorXd &p) {
 }
 struct Out { double score = 0, speed = 0; bool good = false; const char *why = ""; };
 static Out blow(const VectorXd &p, int seed) {
-	mt19937 r(seed * 7919 + 13); uniform_real_distribution<double> u; Out o; mjModel *m = mj_copyModel(nullptr, BASE); { MuscleBody b; b.init(m); b.start(STAND); b.autostep = false; Arms a(b, m); Move mv = unpack(p); VectorXd hold = b.qr; int side = seed & 1; const char *z = side ? "_l" : "_r", *y = side ? "_r" : "_l";
+	mt19937 r(seed * 7919 + 13); uniform_real_distribution<double> u; Out o; mjModel *m = mj_copyModel(nullptr, BASE); { MuscleBody b; b.init(m); b.touch.init(m); b.start(STAND); b.autostep = false; Arms a(b, m); Move mv = unpack(p); VectorXd hold = b.qr; int side = seed & 1; const char *z = side ? "_l" : "_r", *y = side ? "_r" : "_l";
 		for (const char *w : {z, y}) { struct { const char *n; double v; } J[] = {{"shoulder_elv", w == y ? 60 + 30 * u(r) : 40 + 30 * u(r)}, {"elbow_flexion", 45 + 50 * u(r)}, {"elv_angle", 50 + 30 * u(r)}}; for (auto &e : J) { int j = b.jointIndex(string(e.n) + w); if (j >= 0) hold[j] = e.v / 57.3; } }
 		VectorXd q = hold; for (int i = 0; i < 50; i++) b.tick(hold, 0); double D = .40 + .16 * u(r), X = .12 * (u(r) - .5) * 2, Z = 1.28 + .16 * u(r); a.strike(mv, side, V3(X, -D, Z)); bool up = true; double sway = 0; int T = int(mv.keys.back().t * 100) + 40;
 		for (int i = 0; i < T && up; i++) { q = hold; q[a.jTwist] += a.twist; q[a.jLean] += a.lean; b.tick(q, 0); a.after(); sway = max(sway, b.comerr.head<2>().norm()); if (!(b.d->subtree_com[2] > .78)) up = false; }
