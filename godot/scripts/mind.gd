@@ -42,17 +42,19 @@ func think() -> void:   # only while the body's physics is idle
 	if demon.body.walking().steps > 6: falls = 0   # walking again: it may try getting up afresh next time
 	demon.body.look_at_point(demon.to_local(target), 0.0 if demon.dead else 1.0); _mouth(); if demon.body.status().time < shaken and not demon.dead: threat = 0.0; demon.fighter.spoil(); demon.fighter.halt(); return
 	if not demon.body.walking().running: catching = false
-	demon.body.charge(not nature.stops or catching); demon.manner.fast = wants_run(); _dodge(demon.body.status().time); threat = 0.0; _ram(); run_in(demon.fighter.distance(target)); var was := now; tree.tick(); if now != was: trail.push_front(now); if trail.size() > 6: trail.pop_back()
+	demon.body.charge(not nature.stops or catching); demon.manner.fast = wants_run(); _dodge(demon.body.status().time); threat = 0.0; _ram(); run_in(demon.fighter.distance(target)); step_in(demon.fighter.distance(target)); var was := now; tree.tick(); if now != was: trail.push_front(now); if trail.size() > 6: trail.pop_back()
 
 var _cry := 0.0
 func _call() -> void:   # a scream, and the ones near enough take it up
 	demon.say("scream"); var at := demon.to_global(demon.body.position())
 	for o in others: if o != demon and not o.dead and o.to_global(o.body.position()).distance_to(at) < 7.0: o.mind.heard = o.body.status().time
+## Within reach of you it saves its breath, unless it has just hit you.
+func hushed() -> bool: return demon.fighter.distance(target) < 1.5 and demon.body.status().time - demon.fighter.landed_at > 1.5
 func _mouth() -> void:   # teeth bared as it closes in, and a scream now and then
 	var t: float = demon.body.status().time; demon.face.snarl(clampf((3.0 - demon.fighter.distance(target)) / 2.0, 0.1, 1.0)); demon.eyes.aiming = move != null and move.aims
 	if move and move.strain > 0.0: demon.face.strain(move.strain)
 	if _cry == 0.0: _cry = t + randf_range(0.5, 5.0)
-	if t > _cry and demon.fighter.doing == "": _cry = t + randf_range(6.0, 14.0); _call() if randf() < 0.45 else demon.say("growl")
+	if t > _cry and demon.fighter.doing == "": _cry = t + randf_range(6.0, 14.0); _call() if randf() < 0.45 and not hushed() else demon.say("growl")
 
 ## The next corner on the way to somewhere, or the place itself. Worked out again now and then, not every moment, so it walks in straight stretches.
 var _corners := []; var _path_at := -9.0; var _path_to := Vector3.INF
@@ -180,7 +182,22 @@ func run_in(far: float) -> void:
 	if a.is_empty() or a.name in ["bite", "grab"]: return
 	var blow: Dictionary = demon.fighter.attacks[a.name]; var when: float = blow.keys[int(blow.strike)][0] / nature.pace
 	if far - _pace * when * 0.9 < float(blow.range) - 0.05: f.start(a.name, a.side if f.grip_side < 0 else 1 - f.grip_side, aim_point(), nature.pace); demon.body.run_in(); _blow = ""
-const LET_GO := 0.6      # this close it stops running and starts stopping (m)
+
+## Walking up to you it does not stop, settle and only then draw back: the arm goes back during the last steps, so that the blow lands as it comes to a stand.
+## GLIDE: how far it still comes on after the blow has begun (m).
+const GLIDE := 0.25
+func step_in(far: float) -> void:
+	var f := demon.fighter; var w := demon.body.walking()
+	if demon.dead or demon.body.is_limp() or f.weapon == "gun" or f.doing != "" or f.holding or f.grip_side >= 0 or demon.pulling_up() or w.phase == "stand" and not w.going: return
+	if far > 1.08 + GLIDE or far < 0.5 or _pace < 0.1 or absf(demon.body.off_heading(demon.to_local(target))) > 0.35: return
+	if _step.is_empty() or not f.able(_step.name, _step.side):      # one choice for the whole approach, apart from what it would do standing where it is now
+		var was := [_pick, _until]; _until = -1.0; _step = choose_attack(0.6); _pick = was[0]; _until = was[1]
+		if _step.is_empty() or _step.name in ["bite", "grab"]: _step = {}; return
+	var a := _step
+	var blow: Dictionary = f.attacks[a.name]; var when: float = blow.keys[int(blow.strike)][0] / nature.pace
+	if far - minf(_pace * when * 0.9, GLIDE) < float(blow.range) - 0.05: f.start(a.name, a.side, aim_point(), nature.pace); _step = {}
+var _step := {}
+const LET_GO := 1.4      # this close it stops running and starts stopping (m)
 var _hand := -1; var _blow := ""
 ## Which hand goes out for you: whichever still can, and not always the same one.
 func can_reach() -> int:
