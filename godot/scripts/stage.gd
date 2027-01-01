@@ -13,7 +13,7 @@ var clock := 0.0; var over := false; var watching := false; var was_down := {}
 
 # you
 var eye := STAND; var face_yaw := 0.0; var face_pitch := -0.04; var life := 1.0; var left := Guns.each("rounds"); var spare := _spare(0); var owned := Guns.each("take").map(func(t): return t == "")     # spare rounds; -1 = never runs out
-var reloading := 0.0; var combo_until := 0.0; var bob := 0.0; var held_by: DemonView = null; var tug := 0.0; var since_mouse := 9.0
+var reloading := 0.0; var loading := 0; var combo_until := 0.0; var bob := 0.0; var held_by: DemonView = null; var tug := 0.0; var since_mouse := 9.0
 
 # ---- setting up
 
@@ -454,10 +454,11 @@ func _take(kind: int) -> void:
 
 func _reload() -> void:
 	if reloading > 0.0 or left[tool] >= Guns.ALL[tool].rounds or over or spare[tool] == 0: return
-	reloading = Guns.ALL[tool].reload; gun.reload(reloading); hud.reload(false); _play("clack")
+	loading = Guns.ALL[tool].rounds - left[tool]; if spare[tool] >= 0: loading = mini(loading, spare[tool])
+	reloading = Guns.reload_time(tool, loading); gun.reload(reloading, loading); hud.reload(false); _play("clack")
 
 func _loaded() -> void:
-	var n: int = Guns.ALL[tool].rounds - left[tool]; if spare[tool] >= 0: n = mini(n, spare[tool]); spare[tool] -= n
+	var n := mini(loading, Guns.ALL[tool].rounds - left[tool]); if spare[tool] >= 0: spare[tool] -= n      # finding the same gun on the way fills it
 	left[tool] += n; _count_rounds()
 	if spare[tool] == 0 and n > 0: _say("Last of the %s" % Guns.ALL[tool].ammo)
 

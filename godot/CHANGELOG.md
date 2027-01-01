@@ -52,6 +52,9 @@ the new version and the section becomes the GitHub release notes.
 - A temperament is one line in a table and a move is one small script, so either can be added without touching the rest. Demons behave exactly as before.
 
 ### Fixed
+- Demons with a pistol hold the same pistol as yours, where they had a few plain boxes. Their rifle has its magazine.
+- Demons hold what they carry: fingers and thumb close round the grip or the pipe, the index finger lies at the trigger, and on a long gun the other palm is up under the barrel. Hands used to stay open beside it.
+- Reloading the shotgun puts in only the shells that are missing (or that you have left), and topping up takes less time. From empty it still takes 3.2 seconds.
 - `threat.cmd` runs again: the stand-in player's test would not start since shotgun pellets were spread over several frames.
 - Every practice try of a walk starts from a clean body. What the last try left behind used to carry over, so the same walk was marked differently from one check to the next.
 - The trainer built with the new compiler crashed while practising running: a scratch list kept per thread was freed twice when the thread ended. It is an ordinary list now, in the source the game shares.

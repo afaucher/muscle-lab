@@ -30,10 +30,24 @@ func setup() -> void:
 		check(g.model == i or g.model < i and Guns.ALL[g.model].model == g.model, "'%s' has parts, its own or an earlier gun's" % g.n)
 		check(g.model != i or g.parts.size() > 0, "'%s' has parts of its own" % g.n)
 		check(Guns.ALL[g.model].works == g.works, "'%s' moves the way its parts do" % g.n)
+	var shotgun := Guns.named("Shotgun")
+	var all: int = Guns.ALL[shotgun].rounds
+	view.hold(shotgun, true)
+	for n in [1, 3, all]:
+		var secs := Guns.reload_time(shotgun, n)
+		view.reload(secs, n)
+		var went_in := 0
+		for i in ceili(secs / 0.01) + 1:
+			view.sway(0.01)
+			went_in = maxi(went_in, view._bumped)
+		eq(went_in, n, "the hand puts in as many shells as are missing (%d)" % n)
+		check(view._re < 0.0, "and is done when the reload is (%d)" % n)
+	near(Guns.reload_time(shotgun, all), Guns.ALL[shotgun].reload, 0.001, "a whole shotgun takes as long as the table says")
+	check(Guns.reload_time(shotgun, 1) < Guns.reload_time(shotgun, all) * 0.5, "one shell takes much less")
+	eq(Guns.reload_time(0, 1), Guns.ALL[0].reload, "a magazine takes the same however many are missing")
 	view.free()
 	for what: String in Fighter.GUNS:
-		if Fighter.GUNS[what].has("look"):
-			check(Guns.lying(Fighter.GUNS[what].look) >= 0, "a demon's %s looks like one of your guns" % what)
+		check(Guns.named(Fighter.GUNS[what].get("look", "")) >= 0, "a demon's %s looks like one of your guns" % what)
 	var shader: String = load("res://player/hud_round.gdshader").code
 	check(shader.contains("LONG[%d] = float[](%s)" % [Hud.LONG.size(), ", ".join(Hud.LONG.map(func(x: float) -> String: return str(x)))]), "the shader draws cartridges as long as the HUD thinks")
 	finish()

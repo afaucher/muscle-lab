@@ -4,6 +4,7 @@ extends Node3D
 
 var body: Demon
 var skel := Skeleton3D.new()
+var hands: HandGrip      # shuts its hands on what it holds
 var own := {}            # hurt parts get a mesh of their own, so they can have holes
 var outer := MeshInstance3D.new()   # everything you can see on an unhurt body
 var inner := MeshInstance3D.new()   # muscles completely covered by others; drawn once something is opened up
@@ -95,7 +96,7 @@ func setup() -> bool:
 	for i in bl.size(): skel.add_bone(bl[i].n); if bl[i].n == "head": head_bone = i
 	state = ImageTexture.create_from_image(Image.create_from_data(parts.size(), 2, false, Image.FORMAT_RGBAF, body.state_bytes(false))); var mm := ShaderMaterial.new(); mm.shader = shared.merged; mm.set_shader_parameter("state", state); var bm := ShaderMaterial.new(); bm.shader = shared.bone
 	for q in [[outer, shared.outer, mm], [inner, shared.inner, mm], [bone, shared.bones, bm]]: q[0].mesh = q[1]; q[0].material_override = q[2]; _hang(q[0])
-	inner.visible = false; inner.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _eyes(); fighter = Fighter.new(self); add_child(fighter); mind = Mind.new(self, Mind.NATURES.keys().filter(func(n): return Mind.NATURES[n].comes > 0).pick_random()); add_child(mind); refresh(1.0); ready_ok = true; return true
+	inner.visible = false; inner.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _eyes(); fighter = Fighter.new(self); add_child(fighter); mind = Mind.new(self, Mind.NATURES.keys().filter(func(n): return Mind.NATURES[n].comes > 0).pick_random()); add_child(mind); hands = HandGrip.new(self); refresh(1.0); ready_ok = true; return true
 
 func _hang(o: MeshInstance3D) -> void: o.skin = shared.skin; skel.add_child(o); o.skeleton = o.get_path_to(skel); o.custom_aabb = AABB(Vector3(-12, -0.3, -12), Vector3(24, 2.8, 24))
 
@@ -125,7 +126,7 @@ func _lids() -> void:   # the frantic stare has its eyelid muscle stripped away,
 
 ## Move everything you see to where the physics is; k blends between the last two physics ticks.
 func refresh(k: float) -> void:
-	body.show_on(skel, k)
+	body.show_on(skel, k); hands.close(skel)
 	head.transform = body.bone_pose(head_bone) * body.bind(head_bone); state.update(Image.create_from_data(parts.size(), 2, false, Image.FORMAT_RGBAF, body.state_bytes(glow))); body.push_state(1.0, glow); face.push()
 
 var born := 0.0; var clings := false      # flesh it came without; holds on to its gun when it goes down

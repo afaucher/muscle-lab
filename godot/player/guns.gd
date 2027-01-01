@@ -6,7 +6,7 @@ class_name Guns
 ## What a round does (scripts/range.gd):
 ##   joules, soak, rip, bone, skull, blast, hole, kick, stun, rate, pellets, spread    d = one line about it, for the range
 ## Loading and finding:
-##   rounds = how many it holds   reload = seconds   ammo = what its rounds are called   short = its name in the row of guns
+##   rounds = how many it holds   reload = seconds, from empty (loaded shell by shell, fewer take less: reload_time)   ammo = what its rounds are called   short = its name in the row of guns
 ##   take = what it is called lying in a hall ("" = you start with it, and it never runs out)   long = how long it lies there (m)
 ##   found = spare rounds that come with it   box = rounds from a case of ammunition   lots = spare rounds from the key 0
 ## Firing:
@@ -16,6 +16,7 @@ class_name Guns
 ##   works = what moves when it fires and how it is loaded: "slide" (pistol), "bolt" (magazine in front), "pump" (shells one by one)
 ##   model = the gun whose parts it uses (its own number, or an earlier gun's)   parts = [mesh, ink]   hot = red stripe and red-tipped rounds
 ##   muzzle, port, throw, at, still, push, tip, fire = the barrel's end, where cases leave and how fast, where it is held, the still hand, recoil back and up, muzzle flash
+const SHELLS := 0.72      # the share of a whole shell-by-shell reload in which shells go in; the rest is reaching for them and working the pump
 const ALL := [
 	{n = "Pistol", d = "One clean hole",
 		joules = 500.0, soak = 0.03, rip = 0.22, bone = 0.6, skull = 1.0, blast = 0.0, hole = 0.021, kick = 8.0, stun = Vector2(0.7, 0.12), rate = 0.0, pellets = 1, spread = 0.0,
@@ -46,6 +47,19 @@ const ALL := [
 ## The number of the gun that lies in the halls under this name, or -1 if it isn't one.
 static func lying(what: String) -> int:
 	return ALL.find_custom(func(g: Dictionary) -> bool: return g.take != "" and g.take == what)
+
+
+## The number of the gun with this name (`n`), or -1.
+static func named(what: String) -> int:
+	return ALL.find_custom(func(g: Dictionary) -> bool: return g.n == what)
+
+
+## How long this gun takes to load so many rounds. A magazine takes the same however many are missing; shells go in one by one.
+static func reload_time(which: int, many: int) -> float:
+	var g: Dictionary = ALL[which]
+	if g.works != "pump":
+		return g.reload
+	return g.reload * (1.0 - SHELLS + SHELLS * many / g.rounds)
 
 
 ## One thing about every gun, in order.

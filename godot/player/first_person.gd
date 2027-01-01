@@ -2,7 +2,7 @@ class_name FirstPerson extends Node3D
 ## The player's gun and hands. Add it as a child of the camera. The meshes are made by the python files in player/make.
 ##   hold(kind)  its number in Guns.ALL (player/guns.gd), which also says how each one looks and moves
 ##   fire(last)  one shot. `last` true leaves the pistol's slide locked back
-##   reload(s)   the whole reload, lasting s seconds; firing or changing gun cuts it short
+##   reload(s, n)  the whole reload, lasting s seconds, n shells going in (a full load if left out; only a gun loaded shell by shell cares); firing or changing gun cuts it short
 ##   aim(point)  a point in the world to turn towards; call it every frame
 ##   sway(dt)    moves everything on. It runs by itself; call it yourself only to drive the clock (slow motion, stills), and then it stops running by itself
 ##   muzzle()    where the barrel ends, in the world
@@ -176,9 +176,10 @@ func fire(last := false) -> void:
 	for i in (3 if _works == "pump" else 2):
 		_puff(_mm(g.muzzle) + Vector3(0, 0.004, -0.03 - 0.03 * i), Vector3(randf_range(-0.05, 0.03), 0.07 + 0.03 * i, -0.30 + 0.11 * i), 0.9 + 0.3 * i, 0.05 + 0.02 * i, 0.8 * g.fire)
 
-func reload(seconds: float) -> void:
+func reload(seconds: float, shells := 0) -> void:
 	_re = 0.0; _re_long = maxf(seconds, 0.2); _bumped = 0; _dry = _locked
-	_shells = clampi(roundi(seconds / 0.5), 1, 6)
+	var most: int = Guns.ALL[kind].rounds
+	_shells = clampi(shells, 1, most) if shells > 0 else most
 
 func aim(point: Vector3) -> void:
 	var cam := get_parent() as Node3D
@@ -272,11 +273,11 @@ func _run_action() -> void:
 	else:
 		var rack := _ease(0.20, 0.31, _shot) * (1.0 - _ease(0.36, 0.48, _shot))
 		if _re >= 0.0:
-			var u := _re
+			var u := _full_reload(_re)
 			rack = _ease(0.88, 0.925, u) * (1.0 - _ease(0.945, 0.99, u))
 		var z := 0.058 * rack
 		p.sg_pump.position.z = z; p.sg_bolt.position.z = 0.055 * rack
-		if _re < 0.0 or _re > 0.86:
+		if _re < 0.0 or _full_reload(_re) > 0.86:
 			_cup.position.z += z
 		if not _thrown and _shot > 0.29:
 			_throw()
@@ -291,6 +292,14 @@ func _place_hands() -> void:
 		_parts[0].round.visible = true; _parts[0].bullet.visible = true
 		_mags[_works].transform = Transform3D.IDENTITY; _mags[_works].visible = true
 
+## How far along a shell-by-shell reload is, as if it were a full one: reaching for the shells and working the pump take
+## as long for one shell as for all of them.
+func _full_reload(t: float) -> float:
+	var open := 0.12; var part: float = Guns.SHELLS * _shells / Guns.ALL[kind].rounds; var x := t * (1.0 - Guns.SHELLS + part)
+	if x < open: return x
+	if x < open + part: return open + (x - open) / part * Guns.SHELLS
+	return x - part + Guns.SHELLS
+
 ## The reload, from 0 to 1. Gives back how the whole gun moves with it.
 func _run_reload(dt: float) -> Array:
 	_re += dt / _re_long
@@ -298,6 +307,8 @@ func _run_reload(dt: float) -> Array:
 	if t >= 1.0:
 		_re = -1.0; _locked = false; _open = 0.0; _place_hands()
 		return [Vector3.ZERO, Vector3.ZERO]
+	if _works == "pump":
+		t = _full_reload(t)
 	var up := _ease(0.0, 0.14, t) * (1.0 - _ease(0.84, 1.0, t))
 	if _works == "pump":
 		return _reload_shells(t, up)
@@ -334,7 +345,7 @@ func _run_reload(dt: float) -> Array:
 	return [(Vector3(-0.055, 0.115, -0.05) if _works == "slide" else Vector3(-0.03, 0.095, -0.05)) * up, Vector3(0.30 * s, 0.10, -0.42 * s) * up]
 
 func _reload_shells(t: float, up: float) -> Array:
-	var span := 0.72 / _shells; var u := (t - 0.12) / span; var port := Vector3(0, -0.052, -0.118)
+	var span := Guns.SHELLS / _shells; var u := (t - 0.12) / span; var port := Vector3(0, -0.052, -0.118)
 	var low := port + Vector3(-0.04, -0.17, 0.06)
 	var rest: Vector3 = _mm(Guns.ALL[kind].still); var at := rest; var tip := 0.0
 	if t < 0.12:
