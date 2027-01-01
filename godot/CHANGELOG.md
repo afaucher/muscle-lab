@@ -7,6 +7,7 @@ the new version and the section becomes the GitHub release notes.
 ## [Unreleased]
 
 ### Added
+- `tools/trailer.py` films the trailer's shots in the game's own scenes, out of sight, and `tools/trailer_cut.py` edits them together with sound.
 - `lab/push_map.py`: which pushes a body recovers from. It is pushed on the chest from eight sides, harder and harder, standing, walking and running, twelve times each, and the result is drawn as a map. It can also push one shoulder, which twists him, or trip him.
 - `lab/learn/`: a trainer on the graphics card. A body practises getting up thousands of times at once, on its own muscles, and it stops by itself while a game is open. First tried on Four-armed man; not in the game.
 - Four-armed man gets up from the floor by himself in the test range, with a movement he learned (`creatures/four_arms_getup.bin`). He got up from 96 of 96 falls and still stood 5 seconds later in 93. When the game has him walk at once he often falls again: 14 of 24 in its own test. A body without such a file gets up as before. The game's library is rebuilt, the first with the scratch-list fix of the muscle solver.

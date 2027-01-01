@@ -254,7 +254,7 @@ func _draw_title() -> void:
 # ---- the game, played by a bot
 var _mark: DemonView; var _since := 0.0; var _part_aim := "torso"; var _v := Vector2.ZERO; var _react := 0.0
 func _game_start() -> void:
-	hall = HALL.get(shot, 0); owned = [true, true, true, true]; spare = [-1, 60, 300, 60]; tool = {load = 3, pump = 2, cold = 2}[shot]; gun.hold(tool, true); left = ROUNDS.duplicate(); _count_rounds(); hud_name()
+	hall = HALL.get(shot, 0); owned = [true, true, true, true]; spare = [-1, 60, 300, 60]; tool = {load = 3, pump = 2, cold = 2}[shot]; gun.hold(tool, true); left = Guns.each("rounds"); _count_rounds(); hud_name()
 	left_here = 99; next_at = 1e9; hud.score = {load = 1200, pump = 14600, cold = 38200}[shot]; lap = 0; cam.make_current()
 	for q in {load = [["bare", 0.7, 0.6], ["bare", -1.3, -0.6], ["club", 1.7, -1.6]], pump = [["bare", 0.4, 0.0], ["club", 1.6, -1.0], ["bare", -1.2, -1.4], ["bare", 0.6, -3.0]], cold = [["club", 0.8, 0.6], ["bare", -1.4, -0.4], ["shotgun", 1.9, -1.8], ["bare", 0.2, -2.6], ["bare", -0.6, -3.6], ["club", 1.0, -4.2]]}[shot]:
 		_enter(q[0], Vector3(q[1] + randf_range(-0.2, 0.2), 0, q[2])); demons[-1].mind.nature_name = "reckless"; demons[-1].mind.nature = Mind.NATURES.reckless
