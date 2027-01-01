@@ -13,11 +13,13 @@ static var room: AStarGrid2D = null
 const CELL := 0.2
 static func map(solids: Array, area: Rect2, clear := 0.4) -> void:
 	room = AStarGrid2D.new(); room.region = Rect2i(Vector2i((area.position / CELL).floor()), Vector2i((area.size / CELL).ceil())); room.cell_size = Vector2(CELL, CELL); room.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES; room.update(); var r := room.region
-	for x in range(r.position.x, r.end.x):
-		for y in range(r.position.y, r.end.y):
-			for s in solids:
-				var q: Vector3 = s.x.affine_inverse() * Vector3(x * CELL, s.x.origin.y, y * CELL); var out: Vector3 = (q.abs() - s.hs).max(Vector3.ZERO)      # all three ways: a barrel on its side is not a wall
-				if out.length() < clear: room.set_point_solid(Vector2i(x, y)); break
+	for s in solids:
+		var inv: Transform3D = s.x.affine_inverse(); var b: Basis = s.x.basis; var o: Vector3 = s.x.origin; var wide := Vector2(absf(b.x.x) * s.hs.x + absf(b.y.x) * s.hs.y + absf(b.z.x) * s.hs.z, absf(b.x.z) * s.hs.x + absf(b.y.z) * s.hs.y + absf(b.z.z) * s.hs.z) + Vector2.ONE * clear
+		var from := Vector2i(((Vector2(o.x, o.z) - wide) / CELL).floor()).max(r.position); var to := Vector2i(((Vector2(o.x, o.z) + wide) / CELL).ceil() + Vector2.ONE).min(r.end)      # only the squares it can reach
+		for x in range(from.x, to.x):
+			for y in range(from.y, to.y):
+				var q: Vector3 = inv * Vector3(x * CELL, o.y, y * CELL); var out: Vector3 = (q.abs() - s.hs).max(Vector3.ZERO)      # all three ways: a barrel on its side is not a wall
+				if out.length() < clear: room.set_point_solid(Vector2i(x, y))
 
 static func open(a: Vector3, b: Vector3) -> bool: return _open(Vector2(a.x, a.z), Vector2(b.x, b.z))
 static func _open(a: Vector2, b: Vector2) -> bool:

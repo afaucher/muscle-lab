@@ -12,6 +12,7 @@ var most := 6                        # bodies thinking and walking at once, for 
 var clock := 0.0; var over := false; var watching := false; var was_down := {}
 
 # you
+var stand := STAND; var hide_at := HIDE; var stroll := 3.4      # where you stand, where you get down, and how fast you walk on
 var eye := STAND; var face_yaw := 0.0; var face_pitch := -0.04; var life := 1.0; var left := Guns.each("rounds"); var spare := _spare(0); var owned := Guns.each("take").map(func(t): return t == "")     # spare rounds; -1 = never runs out
 var reloading := 0.0; var combo_until := 0.0; var bob := 0.0; var held_by: DemonView = null; var tug := 0.0; var since_mouse := 9.0
 
@@ -290,7 +291,9 @@ func _threat(d: DemonView) -> float:
 	return 0.5 * clampf(1.2 - far / 9.0, 0.2, 1.0)
 
 var came_from := INF; var left_here := 8; var out_here := 0; var next_at := 1.2; var clear_at := 0.0; var calm_until := 0.0; var danger := 0.0; var idle_since := {}; var gone_at := {}
-func _direct() -> void:
+func _direct() -> void: _tend(); _send()
+## Who is still dangerous, who is done for, and who can be cleared away.
+func _tend() -> void:
 	danger = 0.0
 	for d in demons.duplicate():
 		if d.dead:
@@ -301,6 +304,7 @@ func _direct() -> void:
 		if t > 0.0: idle_since.erase(d); continue
 		if not idle_since.has(d): idle_since[d] = clock
 		if clock - idle_since[d] > 5.0: _kill(d, "helpless")                   # it lies there, and the next one comes
+func _send() -> void:
 	if left_here > 0 and warmed and demons.size() >= pool.size(): _make_room()
 	_show_risen(); var alive := demons.filter(func(d): return not d.dead).size(); var want := (2.1 + 0.4 * hall + 0.6 * lap + 0.12 * mini(hud.combo, 8)) * (0.45 if clock < calm_until else 1.0)
 	if left_here > 0 and clock > next_at and alive < most and danger < want:
@@ -428,7 +432,7 @@ func _duck(dt: float) -> void:
 	var was := tuck; tuck = move_toward(tuck, 1.0 if ducking else 0.0, dt / (DOWN if ducking else UP) * (0.4 if held_by else 1.0))
 	if was < 1.0 and tuck >= 1.0: _reload()
 	if was == 0.0 and tuck > 0.0: trigger = false; fx.sound("step%d" % (randi() % 4), Vector3(eye.x, 0.1, eye.z), -6.0)
-	var k := smoothstep(0.0, 1.0, tuck); eye = up.lerp(HIDE, k); gun.position = Vector3(0, -0.16, 0.04) * k; gun.rotation.x = 0.35 * k; cross.visible = tuck < 0.35
+	var k := smoothstep(0.0, 1.0, tuck); eye = up.lerp(hide_at, k); gun.position = Vector3(0, -0.16, 0.04) * k; gun.rotation.x = 0.35 * k; cross.visible = tuck < 0.35
 func _hidden() -> bool: return tuck > 0.55
 
 func _walk_on(dt: float) -> void:
@@ -438,10 +442,10 @@ func _walk_on(dt: float) -> void:
 func _step(dt: float) -> void:
 	if moving.is_empty() and not over and not watching:
 		var go_ := signf(Input.get_axis("move_left", "move_right")); if held_by: go_ *= 0.24
-		slide = move_toward(slide, go_ * 2.4, dt * 14.0); var x := clampf(eye.x + slide * dt, STAND.x - SIDE, STAND.x + SIDE); bob += absf(x - eye.x) * 3.0; eye.x = x
+		slide = move_toward(slide, go_ * 2.4, dt * 14.0); var x := clampf(eye.x + slide * dt, stand.x - SIDE, stand.x + SIDE); bob += absf(x - eye.x) * 3.0; eye.x = x
 	_on_the_way(dt); fade = maxf(0.0, fade - dt * 1.5)
 	if moving.is_empty(): pace = pace.move_toward(Vector3.ZERO, dt * 9.0); return
-	var to: Vector3 = moving[0]; var gap := Vector3(to.x - eye.x, 0, to.z - eye.z); var l := gap.length(); var want := gap / maxf(l, 0.001) * (3.4 if moving.size() > 1 else clampf(l * 2.6, 0.35, 3.4)) * (0.32 if held_by else 1.0); pace = pace.lerp(want, 1.0 - exp(-dt * 7.0))      # leans into the corners and slows down to stop
+	var to: Vector3 = moving[0]; var gap := Vector3(to.x - eye.x, 0, to.z - eye.z); var l := gap.length(); var want := gap / maxf(l, 0.001) * (stroll if moving.size() > 1 else clampf(l * 2.6, 0.35, stroll)) * (0.32 if held_by else 1.0); pace = pace.lerp(want, 1.0 - exp(-dt * 7.0))      # leans into the corners and slows down to stop
 	if since_mouse > 0.35 and l > 0.1 and pace.length() > 0.3: var on := gap if moving.size() < 2 else gap.lerp(Vector3(moving[1].x - eye.x, 0, moving[1].z - eye.z), clampf(1.0 - l / 3.2, 0.0, 1.0)); var turn := atan2(-on.x, -on.z); face_yaw = wrapf(face_yaw + angle_difference(face_yaw, turn) * (1.0 - exp(-dt * 3.2)), -PI, PI); face_pitch = move_toward(face_pitch, -0.03, dt * 0.5)     # it looks where it is going unless you do
 	eye += pace * dt; bob += pace.length() * dt * 2.35; if l < (0.35 if moving.size() > 1 else 0.05): moving.pop_front()
 	var f := floori(bob / PI); if f != _foot: _foot = f; fx.sound("step%d" % (randi() % 4), Vector3(eye.x, 0.1, eye.z), -9.0)
@@ -628,9 +632,12 @@ func _drive(d: DemonView, dt: float) -> void:
 	if d.dead:
 		d.body.look_at_point(Vector3.ZERO, 0.0); return
 	if dt <= 0.0 or d.body.status().time < 0.35 or over and d.fighter.doing == "": return
-	d.mind.others = demons; d.mind.covers = _covers(); d.mind.target = eye + Vector3(0, 0.2 * tuck - 0.16 * (1.0 - tuck), 0) if d.fighter.weapon != "gun" else up - Vector3(0, 0.38, 0) if tuck < 0.02 or _hidden() else eye - Vector3(0, 0.2, 0); d.mind.feet = Vector3(eye.x, 0, eye.z)
+	d.mind.others = demons; d.mind.covers = _covers(); d.mind.target = eye + Vector3(0, 0.2 * tuck - 0.16 * (1.0 - tuck), 0) if d.fighter.weapon != "gun" else up - Vector3(0, 0.38, 0) if tuck < 0.02 or _hidden() else eye - Vector3(0, 0.2, 0); d.mind.feet = _heads_for(d); d.mind.target = _after(d, d.mind.target)
 	if clock > look_at.get(d, 0.0): look_at[d] = clock + 0.15; d.mind.sees = _sees(d); if d.mind.sees: seen[d] = clock
 	d.mind.flushed = clock - seen.get(d, clock) > 9.0; d.mind.think()
+
+func _heads_for(_d: DemonView) -> Vector3: return Vector3(eye.x, 0, eye.z)      # where one on the floor crawls to
+func _after(_d: DemonView, you_: Vector3) -> Vector3: return you_      # what it goes for
 
 func _warnings() -> void:
 	var on := false; var f := -cam.global_basis.z

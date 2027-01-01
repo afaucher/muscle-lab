@@ -14,6 +14,9 @@ vec2 face_uv(vec2 uv) {
 	vec3 d = hs - abs(lp); if (min(d.x, min(d.y, d.z)) > 0.02) return uv; vec3 p = vec3(lp.x, wp.y, lp.z);
 	return d.x < d.y && d.x < d.z ? p.zy : d.y < d.z ? p.xz : p.xy; }
 
+// Leans a surface by a slope (height gained per metre along u and along v, the way UV runs).
+vec3 lean(vec3 n, vec3 t, vec3 b, vec2 slope) { return normalize(n - t * slope.x - b * slope.y); }
+
 // Real relief from any height in metres (cracks, broken edges, flaked paint), worked out from how it changes between neighbouring pixels: no pictures to make and no extra look-ups. v = VERTEX. Fades before the detail gets finer than the pixels.
 vec3 press(vec3 n, vec3 v, float h, float most) {
 	vec3 px = dFdx(v), py = dFdy(v); vec3 a = cross(py, n), b = cross(n, px); float det = dot(px, a); vec3 g = (dFdx(h) * a + dFdy(h) * b) * sign(det) / max(abs(det), 1e-10);

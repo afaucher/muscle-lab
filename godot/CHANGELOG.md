@@ -7,6 +7,10 @@ the new version and the section becomes the GitHub release notes.
 ## [Unreleased]
 
 ### Added
+- The hospital ward, the first room of the campaign (`ward.cmd`; not in the menu yet): a 36 m ward with two places to fight from, somebody behind a curtain whose shadow turns to follow you, curtains you can shoot through, one that drags itself along under the beds, and three kinds of cover. Who comes and when is a list at the top of `scripts/ward_stage.gd`.
+- The ward is lit only by what you can see (ceiling panels, moonlight between the planks, the lift, bedside lamps), with shadows under the beds and the panels mirrored in the floor. Tiles, ceiling, vinyl, sheets and curtains have real relief; curtains have pleats and a net along the top.
+- The barricade by the lift, the second room of the campaign (`barricade.cmd`; not in the menu yet): a corridor packed to the ceiling with furniture, with somebody shooting at you through a gap in it, others coming from the porters' room and from behind you, and a mattress beside the gap that falls over once it has been shot through. When it is quiet the kitchen doors open.
+- `-- trial [seed]` after a campaign room's scene (`ward.tscn`, `barricade.tscn`): a stand-in player goes through the room by itself, without a window, and says what happened when.
 - Bullets carry energy, and muscle, bone and soft organs each soak some of it up; what a muscle soaks up is what tears it. A pistol round mostly stays in the chest, a machine-gun round goes through and on into whoever stands behind, and exploding rounds burst where they land.
 - `peak_test.tscn`: plays the game by itself and lists the worst frames and what each was doing.
 - `gpu.cmd`: what the graphics card spends its time on, one effect at a time. It measures at the window size and edge smoothing you play with, and says so when another program was using the card. While you play, `coach/frames.jsonl` now also gets a line every ten seconds, slow or not.
